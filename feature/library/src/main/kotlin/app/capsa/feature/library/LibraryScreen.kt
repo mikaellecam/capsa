@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
-import app.capsa.core.designsystem.CapsaFilterChipRow
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.model.ReadingCollection
@@ -75,8 +74,6 @@ import app.capsa.feature.library.components.libraryDragAndDropGesture
 import app.capsa.feature.library.components.rememberLibraryDragDropState
 import app.capsa.feature.library.dialogs.AddWorksToCollectionDialog
 import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
-
-private val LibraryFilterOptions = listOf("All", "Collections", "Books", "Manga", "Webtoons", "Tracked")
 
 private val SupportedImportMimeTypes = arrayOf(
     "application/epub+zip",
@@ -169,8 +166,7 @@ fun LibraryScreen(
         Box(modifier = Modifier.weight(1f)) {
             LibraryContentGrid(
                 uiState = uiState,
-                onSelectFilter = viewModel::selectFilter,
-                onResetFilter = viewModel::resetFilters,
+                onClearSearch = viewModel::clearSearch,
                 onOpenCollection = viewModel::openCollection,
                 onCreateCollection = { parentId ->
                     editingCollection = null
@@ -334,8 +330,7 @@ private fun handleLibraryDrop(
 @Composable
 private fun LibraryContentGrid(
     uiState: LibraryUiState,
-    onSelectFilter: (String) -> Unit,
-    onResetFilter: () -> Unit,
+    onClearSearch: () -> Unit,
     onOpenCollection: (String?) -> Unit,
     onCreateCollection: (String?) -> Unit,
     onEditActiveCollection: () -> Unit,
@@ -357,9 +352,7 @@ private fun LibraryContentGrid(
     }
     val currentDraggableItems = when {
         uiState.activeCollectionId != null -> uiState.activeCollectionItems
-        uiState.selectedFilter == "Collections" ->
-            uiState.rootCollections.map { LibraryShelfItem.CollectionTile(it) }
-        uiState.selectedFilter == "All" && uiState.searchQuery.isBlank() -> uiState.homeShelfItems
+        uiState.searchQuery.isBlank() -> uiState.homeShelfItems
         else -> emptyList()
     }
     val displayedDraggableItems = dragState.previewItems ?: currentDraggableItems
@@ -420,18 +413,6 @@ private fun LibraryContentGrid(
                 }
             }
 
-            item(
-                key = "filter_chips",
-                span = { GridItemSpan(maxLineSpan) },
-            ) {
-                CapsaFilterChipRow(
-                    options = LibraryFilterOptions,
-                    selected = uiState.selectedFilter,
-                    onSelect = onSelectFilter,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
             if (uiState.isInCollectionView) {
                 libraryCollectionSection(
                     uiState = uiState,
@@ -445,11 +426,11 @@ private fun LibraryContentGrid(
                     onOpenWork = onOpenWork,
                 )
             } else {
-                libraryShelfOrFilteredSection(
+                libraryHomeOrSearchSection(
                     uiState = uiState,
                     displayedHomeItems = displayedDraggableItems,
                     dragState = dragState,
-                    onResetFilter = onResetFilter,
+                    onClearSearch = onClearSearch,
                     onOpenCollection = { onOpenCollection(it) },
                     onOpenWork = onOpenWork,
                     onImportFile = onImportFile,
@@ -521,7 +502,7 @@ private fun LazyGridScope.libraryCollectionSection(
         CollectionBrowserHeader(
             breadcrumbs = uiState.collectionBreadcrumbs,
             activeCollection = uiState.activeCollection,
-            rootLabel = if (uiState.selectedFilter == "Collections") "Collections" else "Library",
+            rootLabel = "Library",
             onNavigateToCollection = onOpenCollection,
             onCreateSubCollection = { onCreateCollection(uiState.activeCollectionId) },
             onManageBooksInCollection = onAddWorksToActiveCollection,
@@ -546,24 +527,22 @@ private fun LazyGridScope.libraryCollectionSection(
     }
 }
 
-private fun LazyGridScope.libraryShelfOrFilteredSection(
+private fun LazyGridScope.libraryHomeOrSearchSection(
     uiState: LibraryUiState,
     displayedHomeItems: List<LibraryShelfItem>,
     dragState: LibraryDragDropState,
-    onResetFilter: () -> Unit,
+    onClearSearch: () -> Unit,
     onOpenCollection: (String) -> Unit,
     onOpenWork: (String) -> Unit,
     onImportFile: () -> Unit,
     onImportFolder: () -> Unit,
 ) {
-    val isHomeShelf = uiState.selectedFilter == "All" && uiState.searchQuery.isBlank()
-    if (isHomeShelf) {
+    if (uiState.searchQuery.isBlank()) {
         if (displayedHomeItems.isEmpty()) {
             item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryEmptyStateCard(
                     hasSearchQuery = false,
-                    selectedFilter = uiState.selectedFilter,
-                    onResetFilter = onResetFilter,
+                    onClearSearch = onClearSearch,
                     onImportFile = onImportFile,
                     onImportFolder = onImportFolder,
                 )
@@ -578,18 +557,17 @@ private fun LazyGridScope.libraryShelfOrFilteredSection(
         }
         return
     }
-    if (uiState.filteredWorks.isEmpty()) {
+    if (uiState.searchResults.isEmpty()) {
         item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
             LibraryEmptyStateCard(
-                hasSearchQuery = uiState.searchQuery.isNotBlank(),
-                selectedFilter = uiState.selectedFilter,
-                onResetFilter = onResetFilter,
+                hasSearchQuery = true,
+                onClearSearch = onClearSearch,
                 onImportFile = onImportFile,
                 onImportFolder = onImportFolder,
             )
         }
     } else {
-        items(items = uiState.filteredWorks, key = { it.id }) { work ->
+        items(items = uiState.searchResults, key = { it.id }) { work ->
             LibraryCoverGridCard(work = work, onClick = { onOpenWork(work.id) })
         }
     }

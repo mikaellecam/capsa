@@ -83,15 +83,6 @@ class LibraryViewModel(
         initialValue = LibraryUiState(),
     )
 
-    fun selectFilter(filter: String) {
-        controls.update { current ->
-            current.copy(
-                selectedFilter = filter,
-                activeCollectionId = if (filter == "Collections") current.activeCollectionId else null,
-            )
-        }
-    }
-
     fun openCollection(collectionId: String?) {
         controls.update { current ->
             current.copy(activeCollectionId = collectionId)
@@ -244,9 +235,9 @@ class LibraryViewModel(
         controls.update { it.copy(searchQuery = query) }
     }
 
-    fun resetFilters() {
+    fun clearSearch() {
         controls.update {
-            it.copy(searchQuery = "", selectedFilter = "All", activeCollectionId = null)
+            it.copy(searchQuery = "", searchExpanded = false)
         }
     }
 

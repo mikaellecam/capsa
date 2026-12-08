@@ -153,15 +153,13 @@ private fun CompactRatingBadge(
 @Composable
 internal fun LibraryEmptyStateCard(
     hasSearchQuery: Boolean,
-    selectedFilter: String,
-    onResetFilter: () -> Unit,
+    onClearSearch: () -> Unit,
     onImportFile: () -> Unit,
     onImportFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
     val cardShape = RoundedCornerShape(16.dp)
-    val isFiltered = hasSearchQuery || selectedFilter != "All"
 
     Column(
         modifier = modifier
@@ -191,11 +189,7 @@ internal fun LibraryEmptyStateCard(
         }
 
         Text(
-            text = when {
-                hasSearchQuery -> "No matching works"
-                selectedFilter != "All" -> "Nothing in $selectedFilter yet"
-                else -> "Your Capsa is empty"
-            },
+            text = if (hasSearchQuery) "No matching works" else "Your Capsa is empty",
             color = colors.onSurface,
             style = MaterialTheme.typography.titleMedium,
         )
@@ -214,8 +208,8 @@ internal fun LibraryEmptyStateCard(
         Spacer(modifier = Modifier.height(6.dp))
 
         EmptyStateActions(
-            isFiltered = isFiltered,
-            onResetFilter = onResetFilter,
+            hasSearchQuery = hasSearchQuery,
+            onClearSearch = onClearSearch,
             onImportFile = onImportFile,
             onImportFolder = onImportFolder,
         )
@@ -224,23 +218,23 @@ internal fun LibraryEmptyStateCard(
 
 @Composable
 private fun EmptyStateActions(
-    isFiltered: Boolean,
-    onResetFilter: () -> Unit,
+    hasSearchQuery: Boolean,
+    onClearSearch: () -> Unit,
     onImportFile: () -> Unit,
     onImportFolder: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
-    if (isFiltered) {
+    if (hasSearchQuery) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(colors.accent)
-                .clickable(onClick = onResetFilter)
+                .clickable(onClick = onClearSearch)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Show All Library",
+                text = "Clear Search",
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )

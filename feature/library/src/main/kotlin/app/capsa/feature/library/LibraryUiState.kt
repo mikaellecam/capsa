@@ -1,7 +1,6 @@
 package app.capsa.feature.library
 
 import app.capsa.core.model.CollectionEntry
-import app.capsa.core.model.MediaType
 import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityReport
@@ -9,14 +8,13 @@ import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 
 data class LibraryUiState(
-    val selectedFilter: String = "All",
     val searchExpanded: Boolean = false,
     val searchQuery: String = "",
     val wishlistCount: Int = 0,
     val continueWork: Work? = null,
     val continueFormatLabel: String = "READ",
     val allLibraryWorks: List<Work> = emptyList(),
-    val filteredWorks: List<Work> = emptyList(),
+    val searchResults: List<Work> = emptyList(),
     val homeShelfItems: List<LibraryShelfItem> = emptyList(),
     val allShelfCollections: List<ReadingCollection> = emptyList(),
     val rootCollections: List<CollectionNodeSummary> = emptyList(),
@@ -30,15 +28,13 @@ data class LibraryUiState(
     val lastImportedWorkId: String? = null,
 ) {
     val isInCollectionView: Boolean
-        get() = activeCollectionId != null || selectedFilter == "Collections"
+        get() = activeCollectionId != null
 
     val isDragOrganizeEnabled: Boolean
-        get() = searchQuery.isBlank() &&
-            (activeCollectionId != null || selectedFilter == "All" || selectedFilter == "Collections")
+        get() = searchQuery.isBlank()
 }
 
 internal data class LibraryControlState(
-    val selectedFilter: String = "All",
     val searchExpanded: Boolean = false,
     val searchQuery: String = "",
     val activeCollectionId: String? = null,
@@ -84,19 +80,17 @@ internal fun buildLibraryUiState(
     val parentName = activeCollection?.parentCollectionId?.let { shelvesById[it]?.name }
 
     return LibraryUiState(
-        selectedFilter = control.selectedFilter,
         searchExpanded = control.searchExpanded,
         searchQuery = control.searchQuery,
         wishlistCount = wishlistCount,
         continueWork = selectContinueWork(libraryWorks),
         continueFormatLabel = continueFormatLabel,
         allLibraryWorks = libraryWorks,
-        filteredWorks = filterLibraryWorks(
-            libraryWorks = libraryWorks,
-            allWorks = allWorks,
-            selectedFilter = control.selectedFilter,
-            searchQuery = control.searchQuery,
-        ),
+        searchResults = if (query.isEmpty()) {
+            libraryWorks
+        } else {
+            libraryWorks.filter { it.matchesQuery(query) }
+        },
         homeShelfItems = homeShelfItems,
         allShelfCollections = shelves,
         rootCollections = rootCollections,
@@ -118,31 +112,6 @@ internal fun selectContinueWork(libraryWorks: List<Work>): Work? =
     libraryWorks.firstOrNull { it.status == ReadingStatus.READING && it.progressPercent > 0f }
         ?: libraryWorks.firstOrNull { it.status == ReadingStatus.READING }
         ?: libraryWorks.firstOrNull()
-
-private fun filterLibraryWorks(
-    libraryWorks: List<Work>,
-    allWorks: List<Work>,
-    selectedFilter: String,
-    searchQuery: String,
-): List<Work> {
-    val baseList = when (selectedFilter) {
-        "Books" -> libraryWorks.filter {
-            it.mediaType == MediaType.BOOK || it.mediaType == MediaType.AUDIOBOOK
-        }
-        "Manga" -> libraryWorks.filter { it.mediaType == MediaType.MANGA }
-        "Webtoons" -> libraryWorks.filter { it.mediaType == MediaType.WEBTOON }
-        "Tracked" -> allWorks.filter { isTrackedWork(it) }
-        else -> libraryWorks
-    }
-    val query = searchQuery.trim()
-    return if (query.isEmpty()) baseList else baseList.filter { it.matchesQuery(query) }
-}
-
-private fun isTrackedWork(work: Work): Boolean {
-    val hasExternalLabel = !work.externalSourceLabel.isNullOrBlank() &&
-        work.externalSourceLabel != "Local Storage"
-    return work.externalIds.isNotEmpty() || hasExternalLabel
-}
 
 private fun Work.matchesQuery(query: String): Boolean =
     title.contains(query, ignoreCase = true) ||
