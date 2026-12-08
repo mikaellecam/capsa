@@ -49,6 +49,7 @@ import app.capsa.feature.library.components.WorkDetailsHeroSection
 import app.capsa.feature.library.components.WorkDetailsTopBar
 import app.capsa.feature.library.components.WorkSynopsisAndTagsSection
 import app.capsa.feature.library.dialogs.CompleteWorkPromptDialog
+import app.capsa.feature.library.dialogs.CoverZoomDialog
 import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
 import app.capsa.feature.library.dialogs.EditProgressDialog
 import app.capsa.feature.library.dialogs.ManageWorkCollectionsDialog
@@ -90,6 +91,7 @@ fun WorkDetailsScreen(
     var showSecurityDialog by remember { mutableStateOf(false) }
     var showCollectionsDialog by remember { mutableStateOf(false) }
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
+    var showCoverZoomDialog by remember { mutableStateOf(false) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -119,6 +121,7 @@ fun WorkDetailsScreen(
                     uiState = uiState,
                     synopsisExpanded = synopsisExpanded,
                     onToggleSynopsis = { synopsisExpanded = !synopsisExpanded },
+                    onOpenCoverZoom = { showCoverZoomDialog = true },
                     onOpenStatusPicker = { showStatusDialog = true },
                     onOpenRatingDialog = { showRatingDialog = true },
                     onOpenProgressDialog = { showProgressDialog = true },
@@ -249,6 +252,13 @@ fun WorkDetailsScreen(
                     onDismiss = { showSecurityDialog = false },
                 )
             }
+
+            if (showCoverZoomDialog) {
+                CoverZoomDialog(
+                    work = currentWork,
+                    onDismiss = { showCoverZoomDialog = false },
+                )
+            }
         }
     }
 }
@@ -275,6 +285,7 @@ private fun WorkDetailsBody(
     uiState: WorkDetailsUiState,
     synopsisExpanded: Boolean,
     onToggleSynopsis: () -> Unit,
+    onOpenCoverZoom: () -> Unit,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
     onOpenProgressDialog: () -> Unit,
@@ -323,6 +334,7 @@ private fun WorkDetailsBody(
             WorkDetailsHeroSection(
                 work = work,
                 primarySource = uiState.primarySource,
+                onCoverClick = onOpenCoverZoom,
                 onOpenStatusPicker = onOpenStatusPicker,
                 onOpenRatingDialog = onOpenRatingDialog,
                 onOpenProgressDialog = onOpenProgressDialog,

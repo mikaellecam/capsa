@@ -89,6 +89,39 @@ private fun resolveCoverImageModel(
 }
 
 @Composable
+fun CapsaFullCoverImage(
+    title: String,
+    author: String?,
+    coverLocalPath: String?,
+    coverRemoteUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    val imageModel = remember(coverLocalPath, coverRemoteUrl) {
+        resolveCoverImageModel(coverLocalPath, coverRemoteUrl)
+    }
+    var imageFailed by remember(imageModel) { mutableStateOf(false) }
+
+    if (imageModel != null && !imageFailed) {
+        AsyncImage(
+            model = imageModel,
+            contentDescription = title,
+            contentScale = ContentScale.Fit,
+            onError = { imageFailed = true },
+            modifier = modifier,
+        )
+    } else {
+        CapsaCoverArtwork(
+            title = title,
+            author = author,
+            coverLocalPath = null,
+            coverRemoteUrl = null,
+            formatBadge = null,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
 fun CapsaCoverArtwork(
     title: String,
     author: String?,

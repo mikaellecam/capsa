@@ -128,6 +128,7 @@ internal fun WorkDetailsTopBar(
 internal fun WorkDetailsHeroSection(
     work: Work,
     primarySource: WorkSource?,
+    onCoverClick: () -> Unit,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
     onOpenProgressDialog: () -> Unit,
@@ -151,7 +152,10 @@ internal fun WorkDetailsHeroSection(
             coverLocalPath = work.coverLocalPath,
             coverRemoteUrl = work.coverRemoteUrl,
             formatBadge = primarySource?.format?.name ?: work.mediaType.shortBadge(),
-            modifier = Modifier.width(122.dp),
+            modifier = Modifier
+                .width(122.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onCoverClick),
         )
 
         Column(
