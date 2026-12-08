@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
@@ -63,12 +65,19 @@ internal fun MangaPagerCanvas(
     onNavigatePrevious: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (uiState.archiveSource == null || uiState.spreads.isEmpty()) {
+        EmptyMangaArchiveNotice(
+            onToggleHud = onToggleHud,
+            modifier = modifier.fillMaxSize(),
+        )
+        return
+    }
     HorizontalPager(
         state = pagerState,
         reverseLayout = uiState.isRtl,
         userScrollEnabled = uiState.activeZoomScale <= 1.02f,
         beyondViewportPageCount = 1,
-        key = { idx -> "${uiState.activeChapterId ?: "sample"}:${uiState.prefs.layoutMode}:$idx" },
+        key = { idx -> "${uiState.activeChapterId ?: "archive"}:${uiState.prefs.layoutMode}:$idx" },
         modifier = modifier.fillMaxSize(),
     ) { spreadIndex ->
         val spread = uiState.spreads.getOrNull(spreadIndex) ?: return@HorizontalPager
@@ -220,14 +229,7 @@ private fun MangaPageSurface(
     val archiveSource = uiState.archiveSource
     val autoCrop = uiState.prefs.autoCropMargins
     if (archiveSource == null) {
-        SampleSamuraiMangaPage(
-            pageIndex = pageIndex,
-            totalPages = uiState.totalPages,
-            workTitle = uiState.workTitle,
-            chapterTitle = uiState.chapterTitle,
-            autoCropMargins = autoCrop,
-            modifier = modifier,
-        )
+        EmptyMangaArchiveNotice(onToggleHud = {}, modifier = modifier)
         return
     }
 
@@ -257,13 +259,41 @@ private fun MangaPageSurface(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
-            else -> SampleSamuraiMangaPage(
-                pageIndex = pageIndex,
-                totalPages = uiState.totalPages,
-                workTitle = uiState.workTitle,
-                chapterTitle = uiState.chapterTitle,
-                autoCropMargins = autoCrop,
-                modifier = Modifier.fillMaxSize(),
+            else -> Text(
+                text = "Unable to decode page ${pageIndex + 1}",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyMangaArchiveNotice(
+    onToggleHud: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    Box(
+        modifier = modifier
+            .clickable(onClick = onToggleHud)
+            .padding(horizontal = 28.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "No Local Archive Linked",
+                color = colors.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = "Link a local CBZ comic archive from Work Details to read pages here.",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
             )
         }
     }

@@ -83,7 +83,7 @@ class StaticPdfRenderer private constructor(
             pathOrUri: String,
             fallbackTitle: String,
         ): StaticPdfRenderer? = withContext(Dispatchers.IO) {
-            if (pathOrUri.isBlank() || pathOrUri.startsWith("sample://")) return@withContext null
+            if (pathOrUri.isBlank()) return@withContext null
 
             val pfd = openDescriptor(context, pathOrUri) ?: return@withContext null
             runCatching {

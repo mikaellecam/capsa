@@ -3,15 +3,15 @@ package app.capsa.feature.reader.image
 import app.capsa.core.model.Chapter
 
 data class WebtoonReaderUiState(
-    val workTitle: String = "Solo Leveling",
-    val episodeTitle: String = "Episode 89",
+    val workTitle: String = "Untitled Webtoon",
+    val episodeTitle: String = "Episode 1",
     val nextEpisodeTitle: String? = null,
     val chapters: List<Chapter> = emptyList(),
     val activeChapterIndex: Int = 0,
     val activeChapterId: String? = null,
     val archiveSource: ComicArchivePageSource? = null,
     val realTiles: List<ComicStripTile> = emptyList(),
-    val stripCount: Int = SAMPLE_WEBTOON_STRIP_COUNT,
+    val stripCount: Int = 0,
     val targetStripIndex: Int = 0,
     val scrollSyncToken: Int = 0,
     val sidePaddingDp: Int = 0,
@@ -29,7 +29,6 @@ data class WebtoonReaderUiState(
         }
 
     companion object {
-        const val SAMPLE_WEBTOON_STRIP_COUNT = 12
         const val DEFAULT_AUTO_SCROLL_SPEED = 1.5f
     }
 }

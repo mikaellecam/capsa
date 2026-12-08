@@ -142,8 +142,7 @@ internal object ComicArchiveUtils {
     }
 
     private fun isRemoteOrPlaceholderUri(raw: String): Boolean {
-        return raw.startsWith("sample://") ||
-            raw.startsWith("content://") ||
+        return raw.startsWith("content://") ||
             raw.startsWith("http")
     }
 

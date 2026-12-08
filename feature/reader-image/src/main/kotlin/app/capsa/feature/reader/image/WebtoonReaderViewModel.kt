@@ -123,7 +123,7 @@ class WebtoonReaderViewModel(
         val activeChapter = latestChapters.getOrNull(clampedIndex)
         val nextChapter = latestChapters.getOrNull(clampedIndex + 1)
         val realTiles = current.archiveSource?.webtoonTiles.orEmpty()
-        val stripCount = resolveStripCount(realTiles.size, activeChapter)
+        val stripCount = resolveStripCount(realTiles.size)
 
         val chapterChanged = activeChapter?.id != lastInitializedChapterId
         val nextTargetStrip = if (chapterChanged) {
@@ -136,8 +136,8 @@ class WebtoonReaderViewModel(
 
         _uiState.update { state ->
             state.copy(
-                workTitle = latestWork?.title ?: "Solo Leveling",
-                episodeTitle = activeChapter?.title ?: latestWork?.currentChapterLabel ?: "Episode 89",
+                workTitle = latestWork?.title ?: "Untitled Webtoon",
+                episodeTitle = activeChapter?.title ?: latestWork?.currentChapterLabel ?: "Episode 1",
                 nextEpisodeTitle = nextChapter?.title,
                 chapters = latestChapters,
                 activeChapterIndex = clampedIndex,
@@ -169,7 +169,7 @@ class WebtoonReaderViewModel(
         } else {
             episodeProgress.coerceIn(0f, 1f)
         }
-        val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Ep. 89"
+        val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Episode 1"
 
         viewModelScope.launch {
             if (chapter != null) {
@@ -331,13 +331,7 @@ private fun clampEpisodeIndex(activeIndex: Int, chapters: List<Chapter>): Int {
     }
 }
 
-private fun resolveStripCount(realTileCount: Int, activeChapter: Chapter?): Int {
-    return when {
-        realTileCount > 0 -> realTileCount
-        activeChapter != null && activeChapter.pageCount > 0 -> activeChapter.pageCount.coerceIn(8, 24)
-        else -> WebtoonReaderUiState.SAMPLE_WEBTOON_STRIP_COUNT
-    }
-}
+private fun resolveStripCount(realTileCount: Int): Int = realTileCount.coerceAtLeast(0)
 
 private fun resolveSavedStripIndex(activeChapter: Chapter?, stripCount: Int): Int {
     val saved = activeChapter?.currentPage ?: 0

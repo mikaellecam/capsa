@@ -43,9 +43,12 @@ internal data class BookReaderUiState(
 internal sealed interface ActiveBookContent {
     data object Loading : ActiveBookContent
 
+    data class Unavailable(
+        val message: String,
+    ) : ActiveBookContent
+
     data class Epub(
         val engine: BookReaderEngine,
-        val isSampleFallback: Boolean,
     ) : ActiveBookContent
 
     data class Pdf(
@@ -88,7 +91,7 @@ internal fun isBookFormat(format: FileFormat): Boolean =
 internal fun selectPrimaryBookSource(sources: List<WorkSource>): WorkSource? =
     sources.firstOrNull { source ->
         val hasRealTarget = !source.localCachePath.isNullOrBlank() ||
-            !source.uriOrRemoteId.startsWith("sample://")
+            source.uriOrRemoteId.isNotBlank()
         isBookFormat(source.format) && hasRealTarget
     } ?: sources.firstOrNull { isBookFormat(it.format) }
 
@@ -96,11 +99,11 @@ internal suspend fun resolveActiveBookContent(
     appContext: Context,
     input: EngineInput,
 ): ActiveBookContent {
-    val fallbackTitle = input.work?.title ?: "Red Rising"
+    val fallbackTitle = input.work?.title ?: "Untitled Book"
     val source = input.primarySource
     val candidatePath = source?.localCachePath?.takeIf { it.isNotBlank() }
         ?: source?.uriOrRemoteId.orEmpty()
-    val isLocalPath = candidatePath.isNotBlank() && !candidatePath.startsWith("sample://")
+    val isLocalPath = candidatePath.isNotBlank()
 
     return when {
         source?.format == FileFormat.PDF && isLocalPath -> {
@@ -109,7 +112,9 @@ internal suspend fun resolveActiveBookContent(
                 ActiveBookContent.Pdf(pdf)
             } else {
                 pdf?.close()
-                sampleFallbackContent(input)
+                ActiveBookContent.Unavailable(
+                    "This PDF file could not be opened. Re-link a local PDF from Work Details.",
+                )
             }
         }
         source?.format == FileFormat.EPUB && isLocalPath -> {
@@ -119,27 +124,27 @@ internal suspend fun resolveActiveBookContent(
                 fallbackTitle = fallbackTitle,
             )
             if (epub != null && epub.chapters.isNotEmpty()) {
-                ActiveBookContent.Epub(epub, isSampleFallback = false)
+                ActiveBookContent.Epub(epub)
             } else {
                 epub?.close()
-                sampleFallbackContent(input)
+                ActiveBookContent.Unavailable(
+                    "This EPUB file could not be opened. Re-link a local EPUB from Work Details.",
+                )
             }
         }
-        else -> sampleFallbackContent(input)
+        else -> ActiveBookContent.Unavailable(
+            "No local EPUB or PDF file is linked to this work yet. Go back and link a file to read.",
+        )
     }
 }
-
-private fun sampleFallbackContent(input: EngineInput): ActiveBookContent =
-    ActiveBookContent.Epub(
-        engine = SampleBookReaderEngine(input.work, input.dbChapters),
-        isSampleFallback = true,
-    )
 
 internal fun closeActiveBookContent(content: ActiveBookContent) {
     when (content) {
         is ActiveBookContent.Epub -> content.engine.close()
         is ActiveBookContent.Pdf -> content.renderer.close()
-        ActiveBookContent.Loading -> Unit
+        is ActiveBookContent.Unavailable,
+        ActiveBookContent.Loading,
+        -> Unit
     }
 }
 
@@ -149,7 +154,9 @@ internal fun resolveTotalUnits(
 ): Int = when (content) {
     is ActiveBookContent.Epub -> content.engine.chapters.size.coerceAtLeast(1)
     is ActiveBookContent.Pdf -> content.renderer.pageCount.coerceAtLeast(1)
-    ActiveBookContent.Loading -> dbChapters.size.coerceAtLeast(1)
+    is ActiveBookContent.Unavailable,
+    ActiveBookContent.Loading,
+    -> dbChapters.size.coerceAtLeast(1)
 }
 
 internal fun resolveBookTitle(content: ActiveBookContent, work: Work?): String {
@@ -157,6 +164,7 @@ internal fun resolveBookTitle(content: ActiveBookContent, work: Work?): String {
     return when (content) {
         is ActiveBookContent.Epub -> workTitle ?: content.engine.bookTitle
         is ActiveBookContent.Pdf -> workTitle ?: content.renderer.documentTitle
+        is ActiveBookContent.Unavailable -> workTitle ?: "Untitled Book"
         ActiveBookContent.Loading -> workTitle ?: "Loading…"
     }
 }
@@ -170,6 +178,7 @@ internal fun resolveUnitLabel(
     is ActiveBookContent.Epub -> {
         content.engine.chapters.getOrNull(safeIndex)?.title ?: "Ch. ${safeIndex + 1}"
     }
+    is ActiveBookContent.Unavailable -> "No file linked"
     ActiveBookContent.Loading -> "Ch. ${safeIndex + 1}"
 }
 
@@ -178,7 +187,9 @@ internal fun buildTocEntries(content: ActiveBookContent): List<BookChapterEntry>
     is ActiveBookContent.Pdf -> List(content.renderer.pageCount) { idx ->
         BookChapterEntry(index = idx, title = "Page ${idx + 1}", href = "pdf://$idx")
     }
-    ActiveBookContent.Loading -> emptyList()
+    is ActiveBookContent.Unavailable,
+    ActiveBookContent.Loading,
+    -> emptyList()
 }
 
 internal fun computeOverallProgress(

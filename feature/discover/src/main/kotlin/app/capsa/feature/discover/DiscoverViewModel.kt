@@ -108,13 +108,7 @@ internal class DiscoverViewModel(
     private val catalogClient: PublicCatalogClient = PublicCatalogClient(),
 ) : ViewModel() {
 
-    private val initialCatalog = catalogClient.featuredCatalog()
-    private val _uiState = MutableStateFlow(
-        DiscoverUiState(
-            catalogItems = initialCatalog,
-            catalogRows = initialCatalog.chunked(3),
-        ),
-    )
+    private val _uiState = MutableStateFlow(DiscoverUiState())
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
@@ -139,13 +133,12 @@ internal class DiscoverViewModel(
         val sources = filterSources(_uiState.value.selectedFilter, query)
 
         if (trimmed.isEmpty()) {
-            val featured = catalogClient.featuredCatalog()
             _uiState.update {
                 it.copy(
                     searchQuery = query,
                     filteredSources = sources,
-                    catalogItems = featured,
-                    catalogRows = featured.chunked(3),
+                    catalogItems = emptyList(),
+                    catalogRows = emptyList(),
                     isSearching = false,
                     statusNote = null,
                 )

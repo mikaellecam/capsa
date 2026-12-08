@@ -62,6 +62,36 @@ internal fun WebtoonStripCanvas(
     onReplayEpisode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val activeArchive = uiState.archiveSource
+    if (activeArchive == null || uiState.realTiles.isEmpty()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .pointerInput(Unit) { detectTapGestures(onTap = { onToggleHud() }) }
+                .padding(horizontal = 28.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val colors = LocalCapsaColors.current
+                Text(
+                    text = "No Local Strip Archive Linked",
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "Link a local CBZ archive from Work Details to read continuous strips here.",
+                    color = colors.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        return
+    }
+
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -72,31 +102,15 @@ internal fun WebtoonStripCanvas(
                 detectTapGestures(onTap = { onToggleHud() })
             },
     ) {
-        val activeArchive = uiState.archiveSource
-        if (activeArchive != null && uiState.realTiles.isNotEmpty()) {
-            itemsIndexed(
-                items = uiState.realTiles,
-                key = { _, tile -> tile.id },
-            ) { _, tile ->
-                RealWebtoonTileStrip(
-                    tile = tile,
-                    archiveSource = activeArchive,
-                    sidePaddingDp = uiState.sidePaddingDp,
-                )
-            }
-        } else {
-            items(
-                count = uiState.stripCount,
-                key = { idx -> "${uiState.activeChapterId ?: "sample"}:strip:$idx" },
-            ) { stripIdx ->
-                SampleDarkFantasyWebtoonStrip(
-                    stripIndex = stripIdx,
-                    totalStrips = uiState.stripCount,
-                    workTitle = uiState.workTitle,
-                    episodeTitle = uiState.episodeTitle,
-                    sidePaddingDp = uiState.sidePaddingDp,
-                )
-            }
+        itemsIndexed(
+            items = uiState.realTiles,
+            key = { _, tile -> tile.id },
+        ) { _, tile ->
+            RealWebtoonTileStrip(
+                tile = tile,
+                archiveSource = activeArchive,
+                sidePaddingDp = uiState.sidePaddingDp,
+            )
         }
 
         item(key = "end_of_episode_footer_${uiState.activeChapterId ?: uiState.activeChapterIndex}") {

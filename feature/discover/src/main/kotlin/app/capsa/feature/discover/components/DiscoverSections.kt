@@ -224,6 +224,7 @@ internal fun CatalogSectionHeader(
 
 @Composable
 internal fun EmptyCatalogCard(
+    isSearchActive: Boolean,
     onSearchInBrowser: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -240,12 +241,17 @@ internal fun EmptyCatalogCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "No matching titles found",
+            text = if (isSearchActive) "No matching titles found" else "Search Open Library & AniList",
             color = colors.onSurface,
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            text = "Try another title or search directly in the Hardened Smart Browser.",
+            text = if (isSearchActive) {
+                "Try another title or search directly in the Hardened Smart Browser."
+            } else {
+                "Type any book, manga, or webtoon above to search open metadata catalogs, " +
+                    "or open your configured sources."
+            },
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -258,7 +264,7 @@ internal fun EmptyCatalogCard(
                 .padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
             Text(
-                text = "Search in Smart Browser",
+                text = if (isSearchActive) "Search in Smart Browser" else "Open Smart Browser",
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )

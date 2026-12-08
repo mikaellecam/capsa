@@ -171,6 +171,7 @@ private fun DiscoverContentList(
         if (uiState.catalogItems.isEmpty() && !uiState.isSearching) {
             item(key = "catalog_empty") {
                 EmptyCatalogCard(
+                    isSearchActive = uiState.searchQuery.isNotBlank(),
                     onSearchInBrowser = {
                         onOpenSmartBrowser(buildSmartBrowserSearchUrl(uiState.searchQuery))
                     },

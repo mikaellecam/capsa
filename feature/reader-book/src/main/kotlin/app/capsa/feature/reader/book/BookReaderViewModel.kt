@@ -380,6 +380,7 @@ internal class BookReaderViewModel(
                 totalVirtualPages = 1,
                 overallProgressFraction = computeOverallProgress(safeIndex, totalUnits, 0f, resolved),
                 styledHtml = null,
+                hudVisible = if (resolved is ActiveBookContent.Unavailable) true else state.hudVisible,
                 isBookmarked = findCurrentBookmark(latestAnnotations, safeIndex) != null,
                 tocEntries = buildTocEntries(resolved),
                 canSearchInBook = resolved is ActiveBookContent.Epub,

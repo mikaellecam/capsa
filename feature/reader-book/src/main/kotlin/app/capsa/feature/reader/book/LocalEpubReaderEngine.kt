@@ -240,7 +240,7 @@ class LocalEpubReaderEngine private constructor(
             pathOrUri: String,
             fallbackTitle: String,
         ): LocalEpubReaderEngine? = withContext(Dispatchers.IO) {
-            if (pathOrUri.isBlank() || pathOrUri.startsWith("sample://")) return@withContext null
+            if (pathOrUri.isBlank()) return@withContext null
 
             val resolvedLocalFile = resolveLocalFile(pathOrUri)
             if (resolvedLocalFile != null) {

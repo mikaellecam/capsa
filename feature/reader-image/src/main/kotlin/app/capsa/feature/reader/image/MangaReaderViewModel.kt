@@ -105,7 +105,7 @@ class MangaReaderViewModel(
         val current = _uiState.value
         val clampedChapterIndex = clampChapterIndex(current.activeChapterIndex, latestChapters)
         val activeChapter = latestChapters.getOrNull(clampedChapterIndex)
-        val totalPages = resolveTotalPages(current.archiveSource, activeChapter)
+        val totalPages = resolveTotalPages(current.archiveSource)
         val spreads = buildMangaSpreads(totalPages, current.prefs.layoutMode)
 
         val chapterChanged = activeChapter?.id != lastInitializedChapterId
@@ -123,8 +123,8 @@ class MangaReaderViewModel(
 
         _uiState.update { state ->
             state.copy(
-                workTitle = latestWork?.title ?: "Vagabond",
-                chapterTitle = activeChapter?.title ?: latestWork?.currentChapterLabel ?: "Ch. 142",
+                workTitle = latestWork?.title ?: "Untitled Manga",
+                chapterTitle = activeChapter?.title ?: latestWork?.currentChapterLabel ?: "Chapter 1",
                 chapters = latestChapters,
                 activeChapterIndex = clampedChapterIndex,
                 activeChapterId = activeChapter?.id,
@@ -167,7 +167,7 @@ class MangaReaderViewModel(
         } else {
             chapterFraction.coerceIn(0f, 1f)
         }
-        val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Ch. 142"
+        val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Chapter 1"
 
         viewModelScope.launch {
             if (chapter != null) {
@@ -320,17 +320,8 @@ private fun clampChapterIndex(activeIndex: Int, chapters: List<Chapter>): Int {
     }
 }
 
-private fun resolveTotalPages(
-    archiveSource: ComicArchivePageSource?,
-    activeChapter: Chapter?,
-): Int {
-    val cbzCount = archiveSource?.pages?.size ?: 0
-    return when {
-        cbzCount > 0 -> cbzCount
-        activeChapter != null && activeChapter.pageCount > 0 -> activeChapter.pageCount.coerceIn(8, 60)
-        else -> MangaReaderUiState.DEFAULT_SAMPLE_PAGE_COUNT
-    }
-}
+private fun resolveTotalPages(archiveSource: ComicArchivePageSource?): Int =
+    (archiveSource?.pages?.size ?: 0).coerceAtLeast(0)
 
 private fun resolveSavedPageZeroBased(activeChapter: Chapter?, totalPages: Int): Int {
     val saved = activeChapter?.currentPage ?: 1

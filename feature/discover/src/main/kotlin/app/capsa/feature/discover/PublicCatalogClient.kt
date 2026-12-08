@@ -27,8 +27,6 @@ data class CatalogSearchResult(
  * 100% FOSS public metadata search client ("IMDb for reading") powered by:
  * - Open Library Search API (Books)
  * - AniList Public GraphQL API (Manga & Webtoons, no authentication required)
- *
- * Includes a graceful offline fallback catalog whenever the device is offline or unreachable.
  */
 class PublicCatalogClient(
     private val httpClient: OkHttpClient = defaultHttpClient,
@@ -41,8 +39,7 @@ class PublicCatalogClient(
     ): CatalogSearchResult = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) {
-            val featured = featuredCatalog().filter { mediaFilter == null || it.mediaType == mediaFilter }
-            return@withContext CatalogSearchResult(items = featured, isOfflineFallback = false)
+            return@withContext CatalogSearchResult(items = emptyList(), isOfflineFallback = false)
         }
 
         val outcome = fetchFromProviders(trimmed, mediaFilter, limitPerProvider)
@@ -52,11 +49,10 @@ class PublicCatalogClient(
                 isOfflineFallback = false,
             )
         } else {
-            val offlineMatches = searchOfflineFallback(trimmed, mediaFilter)
             CatalogSearchResult(
-                items = offlineMatches,
+                items = emptyList(),
                 isOfflineFallback = true,
-                statusNote = "Offline mode · Showing cached reference catalog",
+                statusNote = "Offline · Unable to reach Open Library or AniList",
             )
         }
     }
@@ -110,8 +106,6 @@ class PublicCatalogClient(
             parseAniListResponse(response.body?.string().orEmpty())
         }
     }
-
-    fun featuredCatalog(): List<CatalogSearchItem> = CURATED_CATALOG
 
     private suspend fun fetchFromProviders(
         query: String,
@@ -268,27 +262,6 @@ class PublicCatalogClient(
         return null
     }
 
-    private fun searchOfflineFallback(
-        query: String,
-        mediaFilter: MediaType?,
-    ): List<CatalogSearchItem> {
-        val needle = query.lowercase(Locale.ROOT)
-        val filteredByType = CURATED_CATALOG.filter { mediaFilter == null || it.mediaType == mediaFilter }
-        val exactMatches = filteredByType.filter { item -> matchesOfflineQuery(item, needle) }
-        return exactMatches.ifEmpty { filteredByType.take(6) }
-    }
-
-    private fun matchesOfflineQuery(
-        item: CatalogSearchItem,
-        needle: String,
-    ): Boolean {
-        val directMatch = item.title.contains(needle, ignoreCase = true) ||
-            item.provider.contains(needle, ignoreCase = true)
-        if (directMatch) return true
-        return item.authors.any { it.contains(needle, ignoreCase = true) } ||
-            item.tags.any { it.contains(needle, ignoreCase = true) }
-    }
-
     private fun interleave(
         first: List<CatalogSearchItem>,
         second: List<CatalogSearchItem>,
@@ -341,7 +314,5 @@ class PublicCatalogClient(
                 .writeTimeout(10, TimeUnit.SECONDS)
                 .build()
         }
-
-        val CURATED_CATALOG: List<CatalogSearchItem> = DefaultCuratedCatalog
     }
 }

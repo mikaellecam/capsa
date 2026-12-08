@@ -6,18 +6,15 @@ import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
 
 data class MangaReaderUiState(
-    val workTitle: String = "Vagabond",
-    val chapterTitle: String = "Ch. 142",
+    val workTitle: String = "Untitled Manga",
+    val chapterTitle: String = "Chapter 1",
     val chapters: List<Chapter> = emptyList(),
     val activeChapterIndex: Int = 0,
     val activeChapterId: String? = null,
     val prefs: ImageReaderPreferences = ImageReaderPreferences(),
     val archiveSource: ComicArchivePageSource? = null,
-    val totalPages: Int = DEFAULT_SAMPLE_PAGE_COUNT,
-    val spreads: List<MangaSpread> = buildMangaSpreads(
-        totalPages = DEFAULT_SAMPLE_PAGE_COUNT,
-        layoutMode = MangaLayoutMode.SINGLE,
-    ),
+    val totalPages: Int = 0,
+    val spreads: List<MangaSpread> = emptyList(),
     val currentPageZeroBased: Int = 0,
     val targetSpreadIndex: Int = 0,
     val pagerSyncToken: Int = 0,
@@ -41,16 +38,13 @@ data class MangaReaderUiState(
         }
 
     fun pageCounterText(spreadIndex: Int): String {
+        if (totalPages <= 0 || spreads.isEmpty()) return "0 / 0"
         val spread = spreads.getOrNull(spreadIndex) ?: MangaSpread(0, null)
         return if (spread.secondPageIndex != null) {
             "${spread.primaryPageNumber}–${spread.lastPageNumber} / $totalPages"
         } else {
             "${spread.primaryPageNumber} / $totalPages"
         }
-    }
-
-    companion object {
-        const val DEFAULT_SAMPLE_PAGE_COUNT = 21
     }
 }
 
@@ -66,14 +60,14 @@ internal fun buildMangaSpreads(
     totalPages: Int,
     layoutMode: MangaLayoutMode,
 ): List<MangaSpread> {
-    val count = totalPages.coerceAtLeast(1)
+    if (totalPages <= 0) return emptyList()
     if (layoutMode == MangaLayoutMode.SINGLE) {
-        return List(count) { idx -> MangaSpread(firstPageIndex = idx, secondPageIndex = null) }
+        return List(totalPages) { idx -> MangaSpread(firstPageIndex = idx, secondPageIndex = null) }
     }
     val spreads = mutableListOf<MangaSpread>()
     var i = 0
-    while (i < count) {
-        val second = if (i + 1 < count) i + 1 else null
+    while (i < totalPages) {
+        val second = if (i + 1 < totalPages) i + 1 else null
         spreads += MangaSpread(firstPageIndex = i, secondPageIndex = second)
         i += 2
     }

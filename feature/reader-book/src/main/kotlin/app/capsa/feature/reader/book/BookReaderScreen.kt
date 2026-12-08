@@ -12,7 +12,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,7 +106,10 @@ fun BookReaderScreen(
             viewModel = viewModel,
         )
 
-        if (!uiState.hudVisible && uiState.activeContent !is ActiveBookContent.Loading) {
+        if (!uiState.hudVisible &&
+            uiState.activeContent !is ActiveBookContent.Loading &&
+            uiState.activeContent !is ActiveBookContent.Unavailable
+        ) {
             ReaderMinimalPageFooter(
                 uiState = uiState,
                 palette = palette,
@@ -220,6 +226,10 @@ private fun ReaderCanvasContent(
 ) {
     when (val content = uiState.activeContent) {
         ActiveBookContent.Loading -> CenteredLoadingIndicator(palette = palette)
+        is ActiveBookContent.Unavailable -> UnavailableBookNotice(
+            message = content.message,
+            palette = palette,
+        )
         is ActiveBookContent.Epub -> {
             val html = uiState.styledHtml
             if (html != null) {
@@ -270,6 +280,36 @@ private fun CenteredLoadingIndicator(palette: ReaderChromePalette) {
             strokeWidth = 2.dp,
             modifier = Modifier.size(28.dp),
         )
+    }
+}
+
+@Composable
+private fun UnavailableBookNotice(
+    message: String,
+    palette: ReaderChromePalette,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "File Unavailable",
+                color = palette.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                text = message,
+                color = palette.muted,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

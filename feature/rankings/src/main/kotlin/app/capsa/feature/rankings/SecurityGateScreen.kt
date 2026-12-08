@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,10 +33,9 @@ import app.capsa.core.model.SecurityStatus
 import app.capsa.core.security.PreImportSecurityGate
 import app.capsa.core.security.SecurityGateLimits
 import app.capsa.feature.rankings.components.PipelineStatusCard
-import app.capsa.feature.rankings.components.SanitizationAuditLogCard
+import app.capsa.feature.rankings.components.SecurityEmptyHistoryCard
 import app.capsa.feature.rankings.components.SecurityFooterNoteCard
 import app.capsa.feature.rankings.components.SecurityGateTopBar
-import app.capsa.feature.rankings.components.buildShowcaseSecurityReports
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,10 +50,9 @@ fun SecurityGateScreen(
     val scope = rememberCoroutineScope()
     val limits = remember { SecurityGateLimits() }
     val gate = remember(limits) { PreImportSecurityGate(limits) }
-    val showcase = remember { buildShowcaseSecurityReports() }
 
     var liveReport by remember { mutableStateOf<SecurityReport?>(null) }
-    var hiddenShowcaseKeys by remember { mutableStateOf(setOf<String>()) }
+    var scanHistory by remember { mutableStateOf<List<SecurityReport>>(emptyList()) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -68,7 +67,9 @@ fun SecurityGateScreen(
                 headline = "Scanning $displayName...",
                 summary = "Running local magic-byte, archive safety, and content sanitization checks.",
             )
-            liveReport = scanDocumentUri(context, uri, displayName, gate)
+            val result = scanDocumentUri(context, uri, displayName, gate)
+            liveReport = result
+            scanHistory = listOf(result) + scanHistory.take(19)
         }
     }
 
@@ -78,9 +79,12 @@ fun SecurityGateScreen(
             .background(colors.background),
     ) {
         SecurityGateTopBar(
-            canRestoreExamples = hiddenShowcaseKeys.isNotEmpty(),
+            canClearHistory = scanHistory.isNotEmpty(),
             onBack = onBack,
-            onRestoreExamples = { hiddenShowcaseKeys = emptySet() },
+            onClearHistory = {
+                liveReport = null
+                scanHistory = emptyList()
+            },
         )
 
         HorizontalDivider(color = colors.border.copy(alpha = 0.7f), thickness = 1.dp)
@@ -113,56 +117,35 @@ fun SecurityGateScreen(
                 }
             }
 
-            item(key = "states_header") {
+            item(key = "history_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Gate Verification States",
+                        text = "Recent Local Scans",
                         color = colors.onBackground,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        text = "Every file is inspected in milliseconds before reaching your library.",
+                        text = "Every imported or tested file is verified on-device before entering your library.",
                         color = colors.muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
 
-            if ("checking" !in hiddenShowcaseKeys) {
-                item(key = "state_checking") {
-                    SecurityGateBannerCard(
-                        report = showcase.checking,
-                        onDismiss = { hiddenShowcaseKeys = hiddenShowcaseKeys + "checking" },
-                    )
+            if (scanHistory.isEmpty()) {
+                item(key = "empty_history") {
+                    SecurityEmptyHistoryCard()
                 }
-            }
-
-            if ("verified" !in hiddenShowcaseKeys) {
-                item(key = "state_verified") {
+            } else {
+                itemsIndexed(
+                    items = scanHistory,
+                    key = { idx, item -> "scan_${idx}_${item.fileName}_${item.status}" },
+                ) { idx, report ->
                     SecurityGateBannerCard(
-                        report = showcase.verified,
-                        onDismiss = { hiddenShowcaseKeys = hiddenShowcaseKeys + "verified" },
-                    )
-                }
-            }
-
-            if ("sanitized" !in hiddenShowcaseKeys) {
-                item(key = "state_sanitized") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SecurityGateBannerCard(
-                            report = showcase.sanitized,
-                            onDismiss = { hiddenShowcaseKeys = hiddenShowcaseKeys + "sanitized" },
-                        )
-                        SanitizationAuditLogCard()
-                    }
-                }
-            }
-
-            if ("rejected" !in hiddenShowcaseKeys) {
-                item(key = "state_rejected") {
-                    SecurityGateBannerCard(
-                        report = showcase.rejected,
-                        onDismiss = { hiddenShowcaseKeys = hiddenShowcaseKeys + "rejected" },
+                        report = report,
+                        onDismiss = {
+                            scanHistory = scanHistory.filterIndexed { i, _ -> i != idx }
+                        },
                     )
                 }
             }

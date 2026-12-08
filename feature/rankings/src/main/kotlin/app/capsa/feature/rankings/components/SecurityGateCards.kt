@@ -15,10 +15,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -29,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.LocalCapsaColors
@@ -37,9 +35,9 @@ import app.capsa.core.security.SecurityGateLimits
 
 @Composable
 internal fun SecurityGateTopBar(
-    canRestoreExamples: Boolean,
+    canClearHistory: Boolean,
     onBack: () -> Unit,
-    onRestoreExamples: () -> Unit,
+    onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -69,11 +67,11 @@ internal fun SecurityGateTopBar(
             )
         }
 
-        if (canRestoreExamples) {
-            IconButton(onClick = onRestoreExamples) {
+        if (canClearHistory) {
+            IconButton(onClick = onClearHistory) {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Restore examples",
+                    imageVector = Icons.Rounded.DeleteSweep,
+                    contentDescription = "Clear scan history",
                     tint = colors.muted,
                 )
             }
@@ -198,7 +196,7 @@ internal fun PipelineStatusCard(
 }
 
 @Composable
-internal fun SanitizationAuditLogCard(
+internal fun SecurityEmptyHistoryCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -207,43 +205,20 @@ internal fun SanitizationAuditLogCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(colors.surfaceLow)
-            .border(1.dp, colors.sanitized.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-            .padding(12.dp),
+            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.GppMaybe,
-                contentDescription = null,
-                tint = colors.sanitized,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = "SANITIZATION AUDIT LOG · Dune_Frank_Herbert.epub",
-                color = colors.sanitized,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 10.sp,
-                ),
-            )
-        }
         Text(
-            text = """
-                [00:01.004] MAGIC   PK\x03\x04 -> application/epub+zip OK
-                [00:01.011] STRIP   <script> in OEBPS/Text/chapter01.xhtml (removed)
-                [00:01.018] BLOCK   https://analytics.example/p.gif (remote 1x1 pixel)
-                [00:01.023] STRIP   <iframe> in OEBPS/Text/appendix.xhtml (removed)
-                [00:01.028] OUTPUT  Re-packed sanitized EPUB · SHA-256 verified
-            """.trimIndent(),
-            color = colors.onSurface.copy(alpha = 0.88f),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.5.sp,
-                lineHeight = 16.sp,
-            ),
+            text = "No files scanned in this session yet",
+            color = colors.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            text = "Tap \"Scan a Local File Now\" above to inspect any EPUB, CBZ, or PDF for " +
+                "magic-byte integrity, Zip Slip paths, decompression bombs, and embedded scripts.",
+            color = colors.muted,
+            style = MaterialTheme.typography.bodySmall,
         )
     }
 }
@@ -270,8 +245,8 @@ internal fun SecurityFooterNoteCard(
             modifier = Modifier.size(16.dp),
         )
         Text(
-            text = "EPUB WebViews run with JavaScript disabled, file/content URL access " +
-                "blocked, and network loads intercepted locally.",
+            text = "EPUB WebViews isolate book HTML with strict CSP nonces, block file/content URL " +
+                "access, and intercept all external network requests.",
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,
         )

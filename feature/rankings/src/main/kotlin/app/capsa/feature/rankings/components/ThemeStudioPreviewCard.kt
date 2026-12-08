@@ -138,8 +138,8 @@ private fun PreviewContinueReadingRow() {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CapsaCoverArtwork(
-            title = "Red Rising",
-            author = "Pierce Brown",
+            title = "Book Title",
+            author = "Author Name",
             coverLocalPath = null,
             coverRemoteUrl = null,
             formatBadge = null,
@@ -156,7 +156,7 @@ private fun PreviewContinueReadingRow() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Red Rising",
+                    text = "Book Title",
                     color = colors.onSurface,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
@@ -180,7 +180,7 @@ private fun PreviewContinueReadingRow() {
             }
 
             Text(
-                text = "Ch. 24 · The Institute",
+                text = "Chapter 1 · Reading Preview",
                 color = colors.muted,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
