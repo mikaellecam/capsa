@@ -347,7 +347,7 @@ private fun buildSelectionJs(): String = """
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
         if (lastNotifiedKey !== '') {
           lastNotifiedKey = '';
-          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '');
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '', '');
         }
         return;
       }
@@ -355,7 +355,7 @@ private fun buildSelectionJs(): String = """
       if (!rawText) {
         if (lastNotifiedKey !== '') {
           lastNotifiedKey = '';
-          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '');
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '', '');
         }
         return;
       }
@@ -370,8 +370,9 @@ private fun buildSelectionJs(): String = """
       lastHighlightSpan = existing ? existing.span : null;
       const hlClass = existing ? existing.cssClass : '';
       const hlText = existing ? (existing.span.textContent || '').replace(/\s+/g, ' ').trim() : '';
-      lastNotifiedKey = rawText + '|' + hlClass;
-      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio, centerXRatio, hlClass, hlText);
+      const hlId = existing ? (existing.span.getAttribute('data-annotation-id') || '') : '';
+      lastNotifiedKey = rawText + '|' + hlClass + '|' + hlId;
+      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio, centerXRatio, hlClass, hlText, hlId);
     }
 
     function clearSelection() {
@@ -381,7 +382,7 @@ private fun buildSelectionJs(): String = """
       if (lastNotifiedKey !== '') {
         lastNotifiedKey = '';
         if (window.CapsaBridge && window.CapsaBridge.onSelectionChanged) {
-          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '');
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '', '');
         }
       }
     }

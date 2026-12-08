@@ -269,6 +269,11 @@ fun BookReaderScreen(
     )
 }
 
+private data class PendingSelectionNote(
+    val selection: ReaderTextSelection,
+    val existingAnnotation: Annotation?,
+)
+
 @Composable
 private fun ReaderAnnotationOverlays(
     uiState: BookReaderUiState,
@@ -278,7 +283,7 @@ private fun ReaderAnnotationOverlays(
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
 ) {
-    var pendingNoteSelection by remember { mutableStateOf<ReaderTextSelection?>(null) }
+    var pendingNote by remember { mutableStateOf<PendingSelectionNote?>(null) }
     var editingInlineNote by remember { mutableStateOf<Annotation?>(null) }
 
     val activeSelection = uiState.activeSelection
@@ -305,7 +310,13 @@ private fun ReaderAnnotationOverlays(
                 }
                 viewModel.onSelectionChanged(null)
             },
-            onAddNote = { pendingNoteSelection = activeSelection },
+            onAddNote = {
+                val existing = viewModel.annotations.findExistingAnnotationForSelection(activeSelection)
+                pendingNote = PendingSelectionNote(
+                    selection = activeSelection,
+                    existingAnnotation = existing,
+                )
+            },
             onDefine = {
                 epubController.clearSelection()
                 viewModel.lookupWord(activeSelection.cleanLookupWord)
@@ -352,26 +363,45 @@ private fun ReaderAnnotationOverlays(
         )
     }
 
-    pendingNoteSelection?.let { selection ->
+    pendingNote?.let { target ->
+        val existing = target.existingAnnotation
+        val hasExistingNote = !existing?.noteText.isNullOrBlank()
         SelectionNoteDialog(
-            selectedQuote = selection.text,
+            selectedQuote = existing?.quoteText?.takeIf { it.isNotBlank() } ?: target.selection.text,
             palette = palette,
+            title = if (hasExistingNote) "Edit Note" else "Add Note",
+            initialNoteText = existing?.noteText.orEmpty(),
+            initialColorHex = existing?.colorHex,
             onSave = { noteText, colorHex ->
-                val newId = viewModel.annotations.addSelectionNote(
-                    selection = selection,
-                    quote = selection.text,
-                    note = noteText,
-                    colorHex = colorHex,
-                )
-                epubController.highlightSelection(
-                    cssClass = highlightColorHexToCssClass(colorHex),
-                    annotationId = newId,
-                    hasNote = true,
-                )
+                if (existing != null && hasExistingNote) {
+                    viewModel.annotations.updateInlineNote(
+                        annotation = existing,
+                        newNoteText = noteText,
+                        newColorHex = colorHex,
+                    )
+                    epubController.updateAnnotationStyle(
+                        annotationId = existing.id,
+                        cssClass = highlightColorHexToCssClass(colorHex),
+                        hasNote = true,
+                    )
+                    epubController.clearSelection()
+                } else {
+                    val newId = viewModel.annotations.addSelectionNote(
+                        selection = target.selection,
+                        quote = target.selection.text,
+                        note = noteText,
+                        colorHex = colorHex,
+                    )
+                    epubController.highlightSelection(
+                        cssClass = highlightColorHexToCssClass(colorHex),
+                        annotationId = newId,
+                        hasNote = true,
+                    )
+                }
                 viewModel.onSelectionChanged(null)
-                pendingNoteSelection = null
+                pendingNote = null
             },
-            onDismiss = { pendingNoteSelection = null },
+            onDismiss = { pendingNote = null },
         )
     }
 

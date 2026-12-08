@@ -69,13 +69,23 @@ internal class EpubTouchGestureListener(
         },
     )
 
+    private val doubleTapSlop = ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat()
+    private var lastUnzoomedTapUpMs = 0L
+    private var lastUnzoomedTapX = 0f
+    private var lastUnzoomedTapY = 0f
+    private var expectingDoubleTapZoomIn = false
+    private var pendingSingleTap: Runnable? = null
+
     fun resetZoom(webView: WebView?, animated: Boolean = true) {
+        cancelPendingSingleTap(webView)
         val wasZoomed = zoomScale > 1.005f || panXCss != 0f || panYCss != 0f
         zoomScale = 1f
         panXCss = 0f
         panYCss = 0f
         pinchingInGesture = false
         panningWhileZoomed = false
+        expectingDoubleTapZoomIn = false
+        lastUnzoomedTapUpMs = 0L
         if (wasZoomed) {
             webView?.evaluateJavascript("window.__capsa && window.__capsa.setZoom(1, 0, 0, $animated);", null)
             onZoomChanged(1f)
@@ -101,7 +111,7 @@ internal class EpubTouchGestureListener(
         }
 
         return when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> handleDown(event)
+            MotionEvent.ACTION_DOWN -> handleDown(webView, event)
             MotionEvent.ACTION_MOVE -> handleMove(webView, event, density)
             MotionEvent.ACTION_UP -> handleUp(webView, event, density)
             MotionEvent.ACTION_CANCEL -> handleCancel(webView)
@@ -200,18 +210,45 @@ internal class EpubTouchGestureListener(
         candidatePanY: Float,
         vwCss: Float,
         vhCss: Float,
+        animated: Boolean = false,
     ) {
         val maxPanX = ((vwCss * (zoomScale - 1f)) / 2f).coerceAtLeast(0f)
         val maxPanY = ((vhCss * (zoomScale - 1f)) / 2f).coerceAtLeast(0f)
         panXCss = candidatePanX.coerceIn(-maxPanX, maxPanX)
         panYCss = candidatePanY.coerceIn(-maxPanY, maxPanY)
         webView.evaluateJavascript(
-            "window.__capsa && window.__capsa.setZoom($zoomScale, $panXCss, $panYCss, false);",
+            "window.__capsa && window.__capsa.setZoom($zoomScale, $panXCss, $panYCss, $animated);",
             null,
         )
     }
 
+    private fun zoomInAtPoint(webView: WebView, tapX: Float, tapY: Float, density: Float) {
+        val vwCss = (webView.width.coerceAtLeast(1) / density)
+        val vhCss = (webView.height.coerceAtLeast(1) / density)
+        val fxCss = (tapX / density) - vwCss / 2f
+        val fyCss = (tapY / density) - vhCss / 2f
+        zoomScale = DOUBLE_TAP_ZOOM_SCALE
+        lastZoomTapUpMs = 0L
+        lastUnzoomedTapUpMs = 0L
+        clampAndApplyZoom(
+            webView = webView,
+            candidatePanX = fxCss * (1f - zoomScale),
+            candidatePanY = fyCss * (1f - zoomScale),
+            vwCss = vwCss,
+            vhCss = vhCss,
+            animated = true,
+        )
+        onZoomChanged(zoomScale)
+    }
+
+    private fun cancelPendingSingleTap(webView: WebView?) {
+        pendingSingleTap?.let { webView?.removeCallbacks(it) }
+        pendingSingleTap = null
+    }
+
     private fun cancelPendingPageDragAndLongPress(webView: WebView, event: MotionEvent) {
+        cancelPendingSingleTap(webView)
+        expectingDoubleTapZoomIn = false
         cancelWebViewGesture(webView, event)
         releaseVelocityTracker()
         gestureDelegatedToSelection = false
@@ -221,13 +258,35 @@ internal class EpubTouchGestureListener(
         }
     }
 
-    private fun handleDown(event: MotionEvent): Boolean {
+    private fun handleDown(webView: WebView, event: MotionEvent): Boolean {
         downX = event.x
         downY = event.y
         downTimeMs = event.eventTime
         draggingHorizontally = false
         webViewGestureCancelled = false
         gestureDelegatedToSelection = hasActiveSelection()
+
+        val isFastSecondTap = !gestureDelegatedToSelection &&
+            pendingSingleTap != null &&
+            (event.eventTime - lastUnzoomedTapUpMs) <= DOUBLE_TAP_ZOOM_WINDOW_MS &&
+            abs(event.x - lastUnzoomedTapX) <= doubleTapSlop &&
+            abs(event.y - lastUnzoomedTapY) <= doubleTapSlop
+
+        if (isFastSecondTap) {
+            cancelPendingSingleTap(webView)
+            expectingDoubleTapZoomIn = true
+            releaseVelocityTracker()
+            // Consume second tap so Chromium never triggers double-tap word selection.
+            return true
+        }
+
+        // If a previous tap was still waiting and the user tapped elsewhere, fire it immediately.
+        pendingSingleTap?.let { pending ->
+            cancelPendingSingleTap(webView)
+            pending.run()
+        }
+        expectingDoubleTapZoomIn = false
+
         velocityTracker?.recycle()
         velocityTracker = if (gestureDelegatedToSelection) {
             null
@@ -238,6 +297,12 @@ internal class EpubTouchGestureListener(
     }
 
     private fun handleMove(webView: WebView, event: MotionEvent, density: Float): Boolean {
+        if (expectingDoubleTapZoomIn) {
+            if (!isWithinTapSlop(event.x - downX, event.y - downY)) {
+                expectingDoubleTapZoomIn = false
+            }
+            return true
+        }
         if (gestureDelegatedToSelection || hasActiveSelection()) {
             gestureDelegatedToSelection = true
             return false
@@ -264,6 +329,14 @@ internal class EpubTouchGestureListener(
     }
 
     private fun handleUp(webView: WebView, event: MotionEvent, density: Float): Boolean {
+        if (expectingDoubleTapZoomIn) {
+            expectingDoubleTapZoomIn = false
+            releaseVelocityTracker()
+            if (isWithinTapSlop(event.x - downX, event.y - downY)) {
+                zoomInAtPoint(webView, event.x, event.y, density)
+            }
+            return true
+        }
         val hadSelection = gestureDelegatedToSelection || hasActiveSelection()
         gestureDelegatedToSelection = false
         if (hadSelection) {
@@ -285,13 +358,34 @@ internal class EpubTouchGestureListener(
             isWithinTapSlop(dx, dy) -> {
                 // Cancel Chromium's pending tap/long-press so single taps never select text or buzz.
                 cancelWebViewGesture(webView, event)
-                handleTap(webView, event.x, event.y, density)
+                scheduleOrHandleTap(webView, event.x, event.y, event.eventTime, density)
             }
             else -> {
                 cancelWebViewGesture(webView, event)
                 true
             }
         }
+    }
+
+    private fun scheduleOrHandleTap(
+        webView: WebView,
+        tapX: Float,
+        tapY: Float,
+        eventTimeMs: Long,
+        density: Float,
+    ): Boolean {
+        if (webView.hitTestResult.type == WebView.HitTestResult.SRC_ANCHOR_TYPE) return false
+        lastUnzoomedTapUpMs = eventTimeMs
+        lastUnzoomedTapX = tapX
+        lastUnzoomedTapY = tapY
+        cancelPendingSingleTap(webView)
+        val task = Runnable {
+            pendingSingleTap = null
+            handleTap(webView, tapX, tapY, density)
+        }
+        pendingSingleTap = task
+        webView.postDelayed(task, DOUBLE_TAP_ZOOM_WINDOW_MS)
+        return true
     }
 
     private fun finishHorizontalDrag(webView: WebView, dxCss: Float, vxCss: Float): Boolean {
@@ -332,6 +426,8 @@ internal class EpubTouchGestureListener(
     }
 
     private fun handleCancel(webView: WebView): Boolean {
+        cancelPendingSingleTap(webView)
+        expectingDoubleTapZoomIn = false
         releaseVelocityTracker()
         gestureDelegatedToSelection = false
         webViewGestureCancelled = false
@@ -372,8 +468,10 @@ internal class EpubTouchGestureListener(
         private const val LEFT_TAP_ZONE = 0.28f
         private const val RIGHT_TAP_ZONE = 0.72f
         private const val MAX_ZOOM_SCALE = 4.5f
+        private const val DOUBLE_TAP_ZOOM_SCALE = 2.4f
         private const val ZOOM_ACTIVE_THRESHOLD = 1.02f
         private const val SNAP_RESET_ZOOM_THRESHOLD = 1.06f
+        private const val DOUBLE_TAP_ZOOM_WINDOW_MS = 220L
         private const val DOUBLE_TAP_RESET_WINDOW_MS = 300L
     }
 }

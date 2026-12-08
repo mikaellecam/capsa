@@ -181,6 +181,7 @@ private class CapsaWebViewBridge(
         centerXRatio: Float,
         highlightCssClass: String,
         highlightText: String,
+        annotationId: String,
     ) {
         val cleaned = text.trim()
         val selection = if (cleaned.isEmpty()) {
@@ -193,6 +194,7 @@ private class CapsaWebViewBridge(
                 centerXRatio = centerXRatio.coerceIn(0f, 1f),
                 activeHighlightCssClass = highlightCssClass.trim().takeIf { it.isNotEmpty() },
                 activeHighlightText = highlightText.trim().takeIf { it.isNotEmpty() },
+                activeAnnotationId = annotationId.trim().takeIf { it.isNotEmpty() },
             )
         }
         postToUi { onSelectionChanged.invoke(selection) }

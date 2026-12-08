@@ -61,6 +61,15 @@ internal class BookReaderAnnotationController(
         }
     }
 
+    fun findExistingAnnotationForSelection(selection: ReaderTextSelection): Annotation? {
+        val byId = selection.activeAnnotationId?.let { id ->
+            annotationsProvider().firstOrNull { it.id == id }
+        }
+        if (byId != null) return byId
+        val matches = findMatchingHighlightAnnotations(selection)
+        return matches.firstOrNull { !it.noteText.isNullOrBlank() } ?: matches.firstOrNull()
+    }
+
     fun addSelectionNote(
         selection: ReaderTextSelection?,
         quote: String,

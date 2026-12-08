@@ -78,6 +78,7 @@ internal data class ReaderTextSelection(
     val centerXRatio: Float = 0.5f,
     val activeHighlightCssClass: String? = null,
     val activeHighlightText: String? = null,
+    val activeAnnotationId: String? = null,
 ) {
     val isSingleWord: Boolean
         get() {
