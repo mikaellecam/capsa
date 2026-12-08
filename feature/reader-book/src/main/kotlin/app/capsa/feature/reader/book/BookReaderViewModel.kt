@@ -306,8 +306,20 @@ internal class BookReaderViewModel(
             }
         }
         viewModelScope.launch {
-            dictionary.installedPacks.collect { packs ->
-                _uiState.update { it.copy(installedDictionaries = packs) }
+            combine(
+                dictionary.installedPacks,
+                dictionary.downloadingPackId,
+                dictionary.downloadProgress,
+            ) { packs, downloadingId, progress ->
+                Triple(packs, downloadingId, progress)
+            }.collect { (packs, downloadingId, progress) ->
+                _uiState.update {
+                    it.copy(
+                        installedDictionaries = packs,
+                        downloadingDictionaryPackId = downloadingId,
+                        dictionaryDownloadProgress = progress,
+                    )
+                }
             }
         }
         observeAnnotations()

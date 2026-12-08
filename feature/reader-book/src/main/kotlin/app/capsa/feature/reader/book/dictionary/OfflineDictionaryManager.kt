@@ -6,10 +6,14 @@ import android.provider.OpenableColumns
 import app.capsa.core.security.PreImportSecurityGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 
 internal data class InstalledDictionaryPack(
@@ -32,9 +36,15 @@ internal data class DictionaryLookupResult(
  */
 internal class OfflineDictionaryManager(context: Context) {
 
+    private val appCacheDir = context.applicationContext.cacheDir
     private val rootDir = File(context.applicationContext.filesDir, DICTIONARIES_DIR)
     private val cacheLock = Any()
     private val loadedDictionaries = LinkedHashMap<String, StarDictDictionary>()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
 
     suspend fun listPacks(): List<InstalledDictionaryPack> = withContext(Dispatchers.IO) {
         ensureLoaded()
@@ -120,6 +130,118 @@ internal class OfflineDictionaryManager(context: Context) {
                 wordCount = opened.entryCount,
             ),
         )
+    }
+
+    suspend fun installFromCatalogPack(
+        pack: CatalogDictionaryPack,
+        onProgress: (Float) -> Unit,
+    ): Result<InstalledDictionaryPack> = withContext(Dispatchers.IO) {
+        rootDir.mkdirs()
+        val tempZip = File(appCacheDir, "${pack.id}_download.zip")
+        val stagingDir = File(rootDir, "${pack.id}_tmp")
+        val finalDir = File(rootDir, pack.id)
+        try {
+            stagingDir.deleteRecursively()
+            stagingDir.mkdirs()
+            downloadPackZip(pack.downloadUrl, tempZip, onProgress)
+            extractZipFileInto(tempZip, stagingDir)
+
+            val verified = StarDictDictionary.open(pack.id, stagingDir)
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Downloaded archive did not contain a valid StarDict pack"),
+                )
+            if (verified.entryCount == 0) {
+                verified.close()
+                return@withContext Result.failure(
+                    IllegalStateException("Downloaded StarDict pack contained zero entries"),
+                )
+            }
+            verified.close()
+
+            synchronized(cacheLock) {
+                loadedDictionaries.remove(pack.id)?.close()
+            }
+            if (finalDir.exists()) finalDir.deleteRecursively()
+            check(stagingDir.renameTo(finalDir)) { "Could not finalize dictionary directory" }
+
+            val opened = StarDictDictionary.open(pack.id, finalDir)
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Could not open installed dictionary"),
+                )
+            synchronized(cacheLock) {
+                loadedDictionaries[pack.id] = opened
+            }
+            onProgress(1f)
+            Result.success(
+                InstalledDictionaryPack(
+                    id = pack.id,
+                    name = opened.metadata.bookName.ifBlank { pack.title },
+                    wordCount = opened.entryCount,
+                ),
+            )
+        } catch (err: Exception) {
+            stagingDir.deleteRecursively()
+            Result.failure(err)
+        } finally {
+            tempZip.delete()
+        }
+    }
+
+    private fun downloadPackZip(
+        url: String,
+        destFile: File,
+        onProgress: (Float) -> Unit,
+    ) {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", DOWNLOAD_USER_AGENT)
+            .get()
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "Download failed (HTTP ${response.code})" }
+            val body = response.body ?: error("Empty download response")
+            copyDownloadStream(body.byteStream(), destFile, body.contentLength(), onProgress)
+        }
+    }
+
+    private fun copyDownloadStream(
+        input: java.io.InputStream,
+        destFile: File,
+        totalBytes: Long,
+        onProgress: (Float) -> Unit,
+    ) {
+        var downloaded = 0L
+        input.use { stream ->
+            FileOutputStream(destFile).use { out ->
+                val buf = ByteArray(COPY_BUFFER_BYTES)
+                while (true) {
+                    val read = stream.read(buf)
+                    if (read <= 0) break
+                    downloaded += read
+                    check(downloaded <= MAX_DOWNLOAD_ZIP_BYTES) {
+                        "Dictionary download exceeds 80 MB safety limit"
+                    }
+                    out.write(buf, 0, read)
+                    if (totalBytes > 0L) {
+                        onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 0.92f))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun extractZipFileInto(zipFile: File, targetDir: File) {
+        var totalWritten = 0L
+        FileInputStream(zipFile).use { fis ->
+            ZipInputStream(fis).use { zis ->
+                var entry = zis.nextEntry
+                while (entry != null) {
+                    totalWritten += extractZipEntryIfSupported(zis, entry, targetDir, totalWritten)
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        }
     }
 
     suspend fun deletePack(packId: String) = withContext(Dispatchers.IO) {
@@ -238,8 +360,10 @@ internal class OfflineDictionaryManager(context: Context) {
 
     companion object {
         private const val DICTIONARIES_DIR = "dictionaries"
+        private const val DOWNLOAD_USER_AGENT = "CapsaReader/1.0 (FOSS)"
         private const val MAX_SUGGESTIONS = 8
         private const val COPY_BUFFER_BYTES = 16_384
+        private const val MAX_DOWNLOAD_ZIP_BYTES = 80L * 1024L * 1024L
         private const val MAX_TOTAL_EXTRACT_BYTES = 160L * 1024L * 1024L
     }
 }

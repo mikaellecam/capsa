@@ -707,9 +707,12 @@ private fun ReaderModalSheets(
             OfflineDictionarySheet(
                 initialQuery = uiState.dictionaryQuery,
                 installedPacks = uiState.installedDictionaries,
+                downloadingPackId = uiState.downloadingDictionaryPackId,
+                downloadProgress = uiState.dictionaryDownloadProgress,
                 bookGlossary = uiState.bookGlossary,
                 palette = palette,
                 onLookup = viewModel.dictionary::lookup,
+                onDownloadCatalogPack = viewModel.dictionary::downloadCatalogPack,
                 onImportPacks = { dictionaryPicker.launch(arrayOf("*/*")) },
                 onDeletePack = viewModel.dictionary::deletePack,
                 onSaveGlossaryTerm = viewModel.dictionary::saveGlossaryTerm,

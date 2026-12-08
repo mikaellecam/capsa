@@ -35,6 +35,8 @@ internal data class BookReaderUiState(
     val tocInitialSearchQuery: String = "",
     val dictionaryQuery: String = "",
     val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),
+    val downloadingDictionaryPackId: String? = null,
+    val dictionaryDownloadProgress: Float = 0f,
     val bookGlossary: List<BookGlossaryEntry> = emptyList(),
     val statusFeedback: String? = null,
     val tocEntries: List<BookChapterEntry> = emptyList(),

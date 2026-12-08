@@ -28,11 +28,36 @@ internal class BookReaderDictionaryController(
     private val _installedPacks = MutableStateFlow<List<InstalledDictionaryPack>>(emptyList())
     val installedPacks: StateFlow<List<InstalledDictionaryPack>> = _installedPacks.asStateFlow()
 
+    private val _downloadingPackId = MutableStateFlow<String?>(null)
+    val downloadingPackId: StateFlow<String?> = _downloadingPackId.asStateFlow()
+
+    private val _downloadProgress = MutableStateFlow(0f)
+    val downloadProgress: StateFlow<Float> = _downloadProgress.asStateFlow()
+
     init {
         refreshPacks()
     }
 
     suspend fun lookup(query: String): DictionaryLookupResult = manager.lookup(query)
+
+    fun downloadCatalogPack(pack: CatalogDictionaryPack) {
+        if (_downloadingPackId.value != null) return
+        _downloadingPackId.value = pack.id
+        _downloadProgress.value = 0f
+        scope.launch {
+            val result = manager.installFromCatalogPack(pack) { progress ->
+                _downloadProgress.value = progress
+            }
+            _downloadingPackId.value = null
+            _downloadProgress.value = 0f
+            result.onSuccess { installed ->
+                refreshPacks()
+                onFeedback("Installed ${pack.title} (${installed.wordCount} entries)")
+            }.onFailure { err ->
+                onFeedback(err.message ?: "Could not download ${pack.title}")
+            }
+        }
+    }
 
     fun importUris(uris: List<Uri>) {
         if (uris.isEmpty()) return

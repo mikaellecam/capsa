@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import app.capsa.feature.reader.book.BookGlossaryEntry
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.readerTextFieldColors
+import app.capsa.feature.reader.book.dictionary.CatalogDictionaryPack
 import app.capsa.feature.reader.book.dictionary.DictionaryLookupResult
 import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
 
@@ -50,9 +51,12 @@ import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
 internal fun OfflineDictionarySheet(
     initialQuery: String,
     installedPacks: List<InstalledDictionaryPack>,
+    downloadingPackId: String?,
+    downloadProgress: Float,
     bookGlossary: List<BookGlossaryEntry>,
     palette: ReaderChromePalette,
     onLookup: suspend (String) -> DictionaryLookupResult,
+    onDownloadCatalogPack: (CatalogDictionaryPack) -> Unit,
     onImportPacks: () -> Unit,
     onDeletePack: (String) -> Unit,
     onSaveGlossaryTerm: (String, String) -> Unit,
@@ -252,6 +256,20 @@ internal fun OfflineDictionarySheet(
                     }
                 }
 
+                item(key = "catalog_packs") {
+                    val installedIds = remember(installedPacks) {
+                        installedPacks.mapTo(HashSet()) { it.id }
+                    }
+                    DictionaryCatalogCard(
+                        installedPackIds = installedIds,
+                        downloadingPackId = downloadingPackId,
+                        downloadProgress = downloadProgress,
+                        initiallyExpanded = installedPacks.isEmpty(),
+                        palette = palette,
+                        onDownloadPack = onDownloadCatalogPack,
+                    )
+                }
+
                 item(key = "installed_packs") {
                     InstalledDictionariesCard(
                         packs = installedPacks,
@@ -319,9 +337,8 @@ private fun NoLocalDefinitionCard(
                 "No entry for \"$query\" in your installed StarDict packs. You can look it up " +
                     "in an external dictionary app or save a custom note in this book's glossary."
             } else {
-                "No offline StarDict dictionary installed yet. Import a StarDict pack below " +
-                    "for instant in-app definitions, use an external dictionary app, or add " +
-                    "story terms to this book's glossary."
+                "No offline StarDict dictionary installed yet. Download a free pack below " +
+                    "in one tap for instant offline definitions & translations, or import your own."
             },
             style = MaterialTheme.typography.bodySmall,
             color = palette.muted,
