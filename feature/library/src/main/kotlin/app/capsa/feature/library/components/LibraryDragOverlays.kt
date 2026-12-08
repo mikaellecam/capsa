@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -25,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,8 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -70,9 +72,6 @@ internal fun DraggableShelfCardSlot(
             item is LibraryShelfItem.WorkTile && item.orderId == hover.targetWork.id
         else -> false
     }
-    val reorderSide = (hover as? LibraryDropTarget.ReorderAt)
-        ?.takeIf { it.targetKey == item.gridKey }
-        ?.side
 
     val targetScale by animateFloatAsState(
         targetValue = if (isDropContainerTarget) 1.04f else 1f,
@@ -88,12 +87,12 @@ internal fun DraggableShelfCardSlot(
             .onGloballyPositioned { coords ->
                 dragState.registerItemBounds(item, coords.boundsInRoot())
             }
-            .scale(targetScale)
-            .alpha(if (isBeingDragged) 0.24f else 1f),
+            .scale(targetScale),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .alpha(if (isBeingDragged) 0f else 1f)
                 .then(
                     if (isDropContainerTarget) {
                         Modifier
@@ -108,28 +107,44 @@ internal fun DraggableShelfCardSlot(
             content()
         }
 
-        if (reorderSide != null) {
-            val barAlign = if (reorderSide == DragSlotSide.BEFORE) {
-                Alignment.CenterStart
-            } else {
-                Alignment.CenterEnd
-            }
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(vertical = 8.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(barAlign)
-                        .width(3.5.dp)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(colors.accent),
-                )
-            }
+        if (isBeingDragged) {
+            ShelfDropPlaceholder(
+                modifier = Modifier.matchParentSize(),
+            )
         }
     }
+}
+
+@Composable
+private fun ShelfDropPlaceholder(
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    val shape = RoundedCornerShape(14.dp)
+    val dashStrokeColor = colors.accent.copy(alpha = 0.55f)
+    val fillColor = colors.accent.copy(alpha = 0.08f)
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(fillColor)
+            .drawBehind {
+                val strokeWidth = 1.5.dp.toPx()
+                val dashLength = 7.dp.toPx()
+                val gapLength = 5.dp.toPx()
+                drawRoundRect(
+                    color = dashStrokeColor,
+                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                    style = Stroke(
+                        width = strokeWidth,
+                        pathEffect = PathEffect.dashPathEffect(
+                            intervals = floatArrayOf(dashLength, gapLength),
+                            phase = 0f,
+                        ),
+                    ),
+                )
+            },
+    )
 }
 
 @Composable
@@ -320,10 +335,6 @@ private fun resolveActionBadge(target: LibraryDropTarget?): DragActionBadge? = w
     is LibraryDropTarget.GroupBooks -> DragActionBadge(
         icon = Icons.Rounded.CreateNewFolder,
         label = "Group collection",
-    )
-    is LibraryDropTarget.ReorderAt -> DragActionBadge(
-        icon = Icons.Rounded.SwapHoriz,
-        label = "Reorder",
     )
     LibraryDropTarget.NewCollectionDock -> DragActionBadge(
         icon = Icons.Rounded.CreateNewFolder,

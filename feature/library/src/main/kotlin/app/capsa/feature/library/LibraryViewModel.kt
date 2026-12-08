@@ -148,21 +148,10 @@ class LibraryViewModel(
         }
     }
 
-    fun reorderShelf(draggedKey: String, targetKey: String, insertAfter: Boolean) {
-        val state = uiState.value
-        val activeColId = state.activeCollectionId
-        val currentItems = when {
-            activeColId != null -> state.activeCollectionItems
-            state.selectedFilter == "Collections" -> state.rootCollections.map { LibraryShelfItem.CollectionTile(it) }
-            else -> state.homeShelfItems
-        }
-        val reordered = reorderShelfItems(
-            items = currentItems,
-            draggedKey = draggedKey,
-            targetKey = targetKey,
-            insertAfter = insertAfter,
-        ) ?: return
-        val orderPayload = reordered.map { it.toShelfOrderItem() }
+    fun commitShelfOrder(orderedItems: List<LibraryShelfItem>) {
+        if (orderedItems.isEmpty()) return
+        val activeColId = uiState.value.activeCollectionId
+        val orderPayload = orderedItems.map { it.toShelfOrderItem() }
         viewModelScope.launch {
             if (activeColId != null) {
                 repository.reorderCollectionContents(activeColId, orderPayload)

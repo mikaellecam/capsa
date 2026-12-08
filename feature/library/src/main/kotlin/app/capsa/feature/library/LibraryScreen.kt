@@ -62,11 +62,11 @@ import app.capsa.core.model.Work
 import app.capsa.feature.library.components.CollectionBrowserHeader
 import app.capsa.feature.library.components.CollectionFolderCard
 import app.capsa.feature.library.components.ContinueReadingHeroCard
-import app.capsa.feature.library.components.DragSlotSide
 import app.capsa.feature.library.components.DraggableShelfCardSlot
 import app.capsa.feature.library.components.LibraryCoverGridCard
 import app.capsa.feature.library.components.LibraryDragDropState
 import app.capsa.feature.library.components.LibraryDragFloatingPreview
+import app.capsa.feature.library.components.LibraryDragResult
 import app.capsa.feature.library.components.LibraryDragTopDock
 import app.capsa.feature.library.components.LibraryDropTarget
 import app.capsa.feature.library.components.LibraryEmptyStateCard
@@ -189,10 +189,9 @@ fun LibraryScreen(
                     uiState.activeCollection?.let(viewModel::deleteCollection)
                 },
                 onAddWorksToActiveCollection = { showAddWorksDialog = true },
-                onCommitDrop = { dragged, target ->
+                onCommitDrop = { result ->
                     handleLibraryDrop(
-                        dragged = dragged,
-                        target = target,
+                        result = result,
                         activeCollectionId = uiState.activeCollectionId,
                         viewModel = viewModel,
                         onRequestNewCollection = { pending, parentId ->
@@ -283,13 +282,13 @@ fun LibraryScreen(
 }
 
 private fun handleLibraryDrop(
-    dragged: LibraryShelfItem,
-    target: LibraryDropTarget?,
+    result: LibraryDragResult,
     activeCollectionId: String?,
     viewModel: LibraryViewModel,
     onRequestNewCollection: (PendingDragCollection, String?) -> Unit,
 ) {
-    when (target) {
+    val dragged = result.draggedItem
+    when (val target = result.dropTarget) {
         is LibraryDropTarget.IntoCollection -> when (dragged) {
             is LibraryShelfItem.WorkTile -> viewModel.dropWorkIntoCollection(
                 workId = dragged.work.id,
@@ -311,11 +310,6 @@ private fun handleLibraryDrop(
                 )
             }
         }
-        is LibraryDropTarget.ReorderAt -> viewModel.reorderShelf(
-            draggedKey = dragged.gridKey,
-            targetKey = target.targetKey,
-            insertAfter = target.side == DragSlotSide.AFTER,
-        )
         LibraryDropTarget.NewCollectionDock -> when (dragged) {
             is LibraryShelfItem.WorkTile -> onRequestNewCollection(
                 PendingDragCollection(
@@ -333,7 +327,7 @@ private fun handleLibraryDrop(
             )
         }
         is LibraryDropTarget.MoveOutDock -> viewModel.moveItemOutOfActiveCollection(dragged)
-        null -> Unit
+        null -> result.reorderedItems?.let(viewModel::commitShelfOrder)
     }
 }
 
@@ -347,7 +341,7 @@ private fun LibraryContentGrid(
     onEditActiveCollection: () -> Unit,
     onDeleteActiveCollection: () -> Unit,
     onAddWorksToActiveCollection: () -> Unit,
-    onCommitDrop: (LibraryShelfItem, LibraryDropTarget?) -> Unit,
+    onCommitDrop: (LibraryDragResult) -> Unit,
     onOpenWork: (String) -> Unit,
     onOpenReader: (Work) -> Unit,
     onImportFile: () -> Unit,
@@ -361,8 +355,25 @@ private fun LibraryContentGrid(
     } else {
         null
     }
+    val currentDraggableItems = when {
+        uiState.activeCollectionId != null -> uiState.activeCollectionItems
+        uiState.selectedFilter == "Collections" ->
+            uiState.rootCollections.map { LibraryShelfItem.CollectionTile(it) }
+        uiState.selectedFilter == "All" && uiState.searchQuery.isBlank() -> uiState.homeShelfItems
+        else -> emptyList()
+    }
+    val displayedDraggableItems = dragState.previewItems ?: currentDraggableItems
 
-    LibraryDragAutoScrollEffect(dragState = dragState, gridState = gridState)
+    LaunchedEffect(currentDraggableItems) {
+        dragState.clearPendingPreviewIfNotDragging()
+    }
+
+    LibraryDragAutoScrollEffect(
+        dragState = dragState,
+        gridState = gridState,
+        allCollections = uiState.allShelfCollections,
+        moveOutLabel = moveOutLabel,
+    )
 
     Box(
         modifier = Modifier
@@ -373,6 +384,7 @@ private fun LibraryContentGrid(
             }
             .libraryDragAndDropGesture(
                 enabled = uiState.isDragOrganizeEnabled,
+                visibleItems = currentDraggableItems,
                 dragState = dragState,
                 allCollections = uiState.allShelfCollections,
                 moveOutLabel = moveOutLabel,
@@ -423,6 +435,7 @@ private fun LibraryContentGrid(
             if (uiState.isInCollectionView) {
                 libraryCollectionSection(
                     uiState = uiState,
+                    displayedItems = displayedDraggableItems,
                     dragState = dragState,
                     onOpenCollection = onOpenCollection,
                     onCreateCollection = onCreateCollection,
@@ -434,6 +447,7 @@ private fun LibraryContentGrid(
             } else {
                 libraryShelfOrFilteredSection(
                     uiState = uiState,
+                    displayedHomeItems = displayedDraggableItems,
                     dragState = dragState,
                     onResetFilter = onResetFilter,
                     onOpenCollection = { onOpenCollection(it) },
@@ -460,6 +474,8 @@ private fun LibraryContentGrid(
 private fun LibraryDragAutoScrollEffect(
     dragState: LibraryDragDropState,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    allCollections: List<ReadingCollection>,
+    moveOutLabel: String?,
 ) {
     val density = LocalDensity.current
     LaunchedEffect(dragState.isDragging) {
@@ -470,6 +486,10 @@ private fun LibraryDragAutoScrollEffect(
         val scrollStep = with(density) { 11.dp.toPx() }
         while (dragState.isDragging) {
             withFrameNanos { _ -> }
+            dragState.tickHoverDwell(
+                allCollections = allCollections,
+                moveOutLabel = moveOutLabel,
+            )
             val pointerY = dragState.pointerInContainer.y
             val containerH = dragState.containerSize.height.toFloat()
             if (containerH > 0f) {
@@ -485,6 +505,7 @@ private fun LibraryDragAutoScrollEffect(
 
 private fun LazyGridScope.libraryCollectionSection(
     uiState: LibraryUiState,
+    displayedItems: List<LibraryShelfItem>,
     dragState: LibraryDragDropState,
     onOpenCollection: (String?) -> Unit,
     onCreateCollection: (String?) -> Unit,
@@ -508,12 +529,7 @@ private fun LazyGridScope.libraryCollectionSection(
             onDeleteCollection = onDeleteActiveCollection,
         )
     }
-    val visibleItems = if (uiState.activeCollectionId != null) {
-        uiState.activeCollectionItems
-    } else {
-        uiState.rootCollections.map { LibraryShelfItem.CollectionTile(it) }
-    }
-    if (visibleItems.isEmpty()) {
+    if (displayedItems.isEmpty()) {
         item(
             key = "collections_empty_hint",
             span = { GridItemSpan(maxLineSpan) },
@@ -522,7 +538,7 @@ private fun LazyGridScope.libraryCollectionSection(
         }
     } else {
         draggableShelfItems(
-            items = visibleItems,
+            items = displayedItems,
             dragState = dragState,
             onOpenCollection = { onOpenCollection(it) },
             onOpenWork = onOpenWork,
@@ -532,6 +548,7 @@ private fun LazyGridScope.libraryCollectionSection(
 
 private fun LazyGridScope.libraryShelfOrFilteredSection(
     uiState: LibraryUiState,
+    displayedHomeItems: List<LibraryShelfItem>,
     dragState: LibraryDragDropState,
     onResetFilter: () -> Unit,
     onOpenCollection: (String) -> Unit,
@@ -541,7 +558,7 @@ private fun LazyGridScope.libraryShelfOrFilteredSection(
 ) {
     val isHomeShelf = uiState.selectedFilter == "All" && uiState.searchQuery.isBlank()
     if (isHomeShelf) {
-        if (uiState.homeShelfItems.isEmpty()) {
+        if (displayedHomeItems.isEmpty()) {
             item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
                 LibraryEmptyStateCard(
                     hasSearchQuery = false,
@@ -553,7 +570,7 @@ private fun LazyGridScope.libraryShelfOrFilteredSection(
             }
         } else {
             draggableShelfItems(
-                items = uiState.homeShelfItems,
+                items = displayedHomeItems,
                 dragState = dragState,
                 onOpenCollection = onOpenCollection,
                 onOpenWork = onOpenWork,
@@ -591,6 +608,7 @@ private fun LazyGridScope.draggableShelfItems(
         DraggableShelfCardSlot(
             item = shelfItem,
             dragState = dragState,
+            modifier = Modifier.animateItem(),
         ) {
             when (shelfItem) {
                 is LibraryShelfItem.CollectionTile -> CollectionFolderCard(

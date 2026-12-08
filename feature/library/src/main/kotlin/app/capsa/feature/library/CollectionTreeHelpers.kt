@@ -151,26 +151,6 @@ internal fun buildCollectionShelfItems(
         .map { it.second }
 }
 
-internal fun reorderShelfItems(
-    items: List<LibraryShelfItem>,
-    draggedKey: String,
-    targetKey: String,
-    insertAfter: Boolean,
-): List<LibraryShelfItem>? {
-    if (draggedKey == targetKey) return null
-    val fromIndex = items.indexOfFirst { it.gridKey == draggedKey }
-    val targetIndex = items.indexOfFirst { it.gridKey == targetKey }
-    if (fromIndex == -1 || targetIndex == -1) return null
-    val mutable = items.toMutableList()
-    val moved = mutable.removeAt(fromIndex)
-    val adjustedTarget = mutable.indexOfFirst { it.gridKey == targetKey }
-    if (adjustedTarget == -1) return null
-    val insertIndex = (if (insertAfter) adjustedTarget + 1 else adjustedTarget)
-        .coerceIn(0, mutable.size)
-    mutable.add(insertIndex, moved)
-    return if (mutable.map { it.gridKey } == items.map { it.gridKey }) null else mutable
-}
-
 private data class HomeSortKey(
     val explicitOrder: Int,
     val kindRank: Int,
