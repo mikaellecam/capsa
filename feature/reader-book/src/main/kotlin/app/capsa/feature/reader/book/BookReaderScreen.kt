@@ -34,9 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +94,7 @@ fun BookReaderScreen(
     val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
     var pendingNoteQuote by remember { mutableStateOf<String?>(null) }
+    var readerContainerSize by remember { mutableStateOf(IntSize.Zero) }
 
     LaunchedEffect(uiState.readerPrefs, installedFonts) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
@@ -112,6 +115,7 @@ fun BookReaderScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { readerContainerSize = it }
             .background(palette.canvasBg),
     ) {
         ReaderCanvasContent(
@@ -134,9 +138,9 @@ fun BookReaderScreen(
 
         val activeSelection = uiState.activeSelection
         if (activeSelection != null) {
-            val dockAtTop = activeSelection.bottomRatio > 0.56f
             ReaderSelectionMenu(
                 selection = activeSelection,
+                containerSize = readerContainerSize,
                 palette = palette,
                 onHighlight = { swatch ->
                     epubController.highlightSelection(swatch.cssClass)
@@ -185,11 +189,6 @@ fun BookReaderScreen(
                     epubController.clearSelection()
                     viewModel.onSelectionChanged(null)
                 },
-                modifier = Modifier
-                    .align(if (dockAtTop) Alignment.TopCenter else Alignment.BottomCenter)
-                    .then(
-                        if (dockAtTop) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding(),
-                    ),
             )
         }
 

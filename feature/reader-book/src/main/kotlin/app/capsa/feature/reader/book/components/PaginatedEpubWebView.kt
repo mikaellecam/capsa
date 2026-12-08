@@ -166,7 +166,7 @@ private class CapsaWebViewBridge(
     }
 
     @JavascriptInterface
-    fun onSelectionChanged(text: String, topRatio: Float, bottomRatio: Float) {
+    fun onSelectionChanged(text: String, topRatio: Float, bottomRatio: Float, centerXRatio: Float) {
         val cleaned = text.trim()
         val selection = if (cleaned.isEmpty()) {
             null
@@ -175,6 +175,7 @@ private class CapsaWebViewBridge(
                 text = cleaned,
                 topRatio = topRatio.coerceIn(0f, 1f),
                 bottomRatio = bottomRatio.coerceIn(0f, 1f),
+                centerXRatio = centerXRatio.coerceIn(0f, 1f),
             )
         }
         postToUi { onSelectionChanged.invoke(selection) }

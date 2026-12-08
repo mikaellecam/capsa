@@ -271,7 +271,7 @@ private fun buildSelectionJs(): String = """
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
         if (lastNotifiedSelection !== '') {
           lastNotifiedSelection = '';
-          window.CapsaBridge.onSelectionChanged('', 0, 0);
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5);
         }
         return;
       }
@@ -279,17 +279,19 @@ private fun buildSelectionJs(): String = """
       if (!rawText) {
         if (lastNotifiedSelection !== '') {
           lastNotifiedSelection = '';
-          window.CapsaBridge.onSelectionChanged('', 0, 0);
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5);
         }
         return;
       }
       const range = sel.getRangeAt(0);
       const rect = range.getBoundingClientRect();
+      const vwPx = Math.max(1, window.innerWidth || 1);
       const vh = Math.max(1, window.innerHeight || 1);
       const topRatio = Math.max(0, Math.min(1, rect.top / vh));
       const bottomRatio = Math.max(0, Math.min(1, rect.bottom / vh));
+      const centerXRatio = Math.max(0, Math.min(1, ((rect.left + rect.right) / 2) / vwPx));
       lastNotifiedSelection = rawText;
-      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio);
+      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio, centerXRatio);
     }
 
     function clearSelection() {
@@ -298,7 +300,7 @@ private fun buildSelectionJs(): String = """
       if (lastNotifiedSelection !== '') {
         lastNotifiedSelection = '';
         if (window.CapsaBridge && window.CapsaBridge.onSelectionChanged) {
-          window.CapsaBridge.onSelectionChanged('', 0, 0);
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5);
         }
       }
     }

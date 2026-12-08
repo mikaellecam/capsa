@@ -74,6 +74,7 @@ internal data class ReaderTextSelection(
     val text: String,
     val topRatio: Float,
     val bottomRatio: Float,
+    val centerXRatio: Float = 0.5f,
 ) {
     val isSingleWord: Boolean
         get() {

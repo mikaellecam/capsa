@@ -8,22 +8,26 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.BorderColor
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,16 +41,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.feature.reader.book.ReaderTextSelection
+import kotlin.math.roundToInt
 
 internal object ReaderSelectionMenuStyle {
     val swatches: List<HighlightSwatchOption> = listOf(
@@ -70,6 +81,7 @@ private val ReaderHighlightSwatches: List<HighlightSwatchOption>
 @Composable
 internal fun ReaderSelectionMenu(
     selection: ReaderTextSelection,
+    containerSize: IntSize,
     palette: ReaderChromePalette,
     onHighlight: (HighlightSwatchOption) -> Unit,
     onAddNote: () -> Unit,
@@ -80,39 +92,59 @@ internal fun ReaderSelectionMenu(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val density = LocalDensity.current
+    var menuSize by remember { mutableStateOf(IntSize.Zero) }
+    val statusBarTopPx = WindowInsets.statusBars.getTop(density)
+    val navBarBottomPx = WindowInsets.navigationBars.getBottom(density)
+
+    val anchorOffset = computePopoverOffset(
+        selection = selection,
+        containerSize = containerSize,
+        menuSize = menuSize,
+        edgePadPx = with(density) { 12.dp.roundToPx() },
+        gapAbovePx = with(density) { 14.dp.roundToPx() },
+        gapBelowPx = with(density) { 38.dp.roundToPx() },
+        safeTopPx = statusBarTopPx + with(density) { 10.dp.roundToPx() },
+        safeBottomPx = navBarBottomPx + with(density) { 14.dp.roundToPx() },
+    )
+
+    val cardShape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .offset { anchorOffset }
+            .onSizeChanged { menuSize = it }
+            .alpha(if (menuSize.width > 0) 1f else 0f)
+            .wrapContentWidth()
+            .widthIn(max = 336.dp)
+            .shadow(elevation = 14.dp, shape = cardShape)
             .clip(cardShape)
-            .background(palette.hudSurface.copy(alpha = 0.97f))
+            .background(palette.hudSurface.copy(alpha = 0.98f))
             .border(1.dp, palette.border, cardShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "“${selection.text}”",
+                text = "Highlight",
                 color = palette.muted,
-                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.SansSerif,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ReaderHighlightSwatches.forEach { swatch ->
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(21.dp)
                             .clip(CircleShape)
                             .background(swatch.color)
                             .border(1.dp, palette.border, CircleShape)
@@ -123,32 +155,22 @@ internal fun ReaderSelectionMenu(
 
             IconButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Clear selection",
                     tint = palette.muted,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
 
-        HorizontalDivider(color = palette.border.copy(alpha = 0.7f), thickness = 0.75.dp)
-
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SelectionActionButton(
-                icon = Icons.Rounded.BorderColor,
-                label = "Highlight",
-                palette = palette,
-                onClick = { onHighlight(ReaderHighlightSwatches.first()) },
-            )
             SelectionActionButton(
                 icon = Icons.Rounded.EditNote,
                 label = "Note",
@@ -185,6 +207,31 @@ internal fun ReaderSelectionMenu(
     }
 }
 
+private fun computePopoverOffset(
+    selection: ReaderTextSelection,
+    containerSize: IntSize,
+    menuSize: IntSize,
+    edgePadPx: Int,
+    gapAbovePx: Int,
+    gapBelowPx: Int,
+    safeTopPx: Int,
+    safeBottomPx: Int,
+): IntOffset {
+    if (containerSize.width <= 0 || containerSize.height <= 0) return IntOffset.Zero
+    val centerX = (selection.centerXRatio * containerSize.width).roundToInt()
+    val maxX = (containerSize.width - menuSize.width - edgePadPx).coerceAtLeast(edgePadPx)
+    val clampedX = (centerX - menuSize.width / 2).coerceIn(edgePadPx, maxX)
+
+    val selTopY = (selection.topRatio * containerSize.height).roundToInt()
+    val selBottomY = (selection.bottomRatio * containerSize.height).roundToInt()
+    val maxY = (containerSize.height - safeBottomPx - menuSize.height).coerceAtLeast(safeTopPx)
+    val aboveY = selTopY - gapAbovePx - menuSize.height
+    val belowY = selBottomY + gapBelowPx
+    val chosenY = if (aboveY >= safeTopPx) aboveY else belowY.coerceIn(safeTopPx, maxY)
+
+    return IntOffset(x = clampedX, y = chosenY)
+}
+
 @Composable
 private fun SelectionActionButton(
     icon: ImageVector,
@@ -198,22 +245,22 @@ private fun SelectionActionButton(
             .background(palette.surfaceElevated)
             .border(0.75.dp, palette.border, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = label,
             tint = palette.onSurface,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
             color = palette.onSurface,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontFamily = FontFamily.SansSerif,
-                fontSize = 10.5.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
             ),
         )
