@@ -35,9 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -128,6 +132,8 @@ internal fun WorkDetailsTopBar(
 internal fun WorkDetailsHeroSection(
     work: Work,
     primarySource: WorkSource?,
+    hideCoverForZoom: Boolean,
+    onCoverBoundsChanged: (Rect) -> Unit,
     onCoverClick: () -> Unit,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
@@ -154,6 +160,8 @@ internal fun WorkDetailsHeroSection(
             formatBadge = primarySource?.format?.name ?: work.mediaType.shortBadge(),
             modifier = Modifier
                 .width(122.dp)
+                .onGloballyPositioned { coords -> onCoverBoundsChanged(coords.boundsInRoot()) }
+                .alpha(if (hideCoverForZoom) 0f else 1f)
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onCoverClick),
         )
