@@ -1,0 +1,75 @@
+# Capsa Roadmap & Task Tracker
+
+Local-first living checklist of completed work and upcoming tasks. See [SPEC.md](SPEC.md) for the full architecture and product specification.
+
+---
+
+## Milestone 1 — v0.1: Daily-Driver Local Reader
+
+### Library & Organization
+- [x] Unified 3-column Library home grid combining root Collections and uncollected works
+- [x] Nested Collections (collections inside collections, e.g., `Sci-Fi › Red Rising`) with 2×2 cover mosaics and breadcrumb navigation
+- [x] Hold-to-drag organization for both books and collections (animated cover-sized drop placeholder, live grid shifting, drop-into-collection, book-on-book grouping, collection nesting, move-out dock)
+- [x] Local SAF single-file & watched-folder import (`.epub`, `.cbz`, `.pdf`) with cover and metadata extraction
+- [x] Editable completion percentage + smart `Completed` prompt syncing chapter states
+- [x] Fullscreen shared-bounds cover zoom viewer on Work Details (pinch-to-zoom, pan, double-tap, grow/shrink animation)
+- [x] Clean core with zero hardcoded sample books, fake stats, or demo entries
+
+### EPUB & PDF Book Reader
+- [x] Strict network-isolated paginated WebView EPUB reader (`https://capsa.local/` synthetic origin + CSP nonce)
+- [x] Offline EPUB embedded image streaming (covers, maps, illustrations)
+- [x] Collapsible Table of Contents Parts with chevrons (Reader TOC & Work Details) and accurate page counts
+- [x] Draggable native word & sentence selection with Google Play Books-style floating action menu (Highlight + 4 colors, Note, Define [single-word only], Translate, Copy, Search in Book)
+- [x] Pure-Kotlin offline StarDict dictionary engine (`.ifo`/`.idx`/`.dict`/`.dict.dz`), per-book custom glossary, and external dictionary app fallback
+- [x] Static PDF reader with pinch-zoom, pan, and page controls
+- [x] Light / Sepia / Dark / AMOLED themes, font size, line height, and side margin live reflow
+- [ ] Volume-key page turning & page-turn animation options (slide / fade / curl)
+- [ ] Re-render persisted multi-color highlights & margin notes inline when reopening a chapter
+
+### Typography & Fonts (Book Reader + App UI)
+- [x] Zero-bloat on-demand open-source font catalog (~1,600+ Fontsource/OFL fonts cached offline in app storage)
+- [x] Live subset font previews (~5 KB `&text=` glyph subsets) on every row + interactive book-page / UI-card preview before downloading
+- [x] Custom local font file import (`.ttf`, `.otf`, `.woff2`) for both Book Reader and App UI
+- [x] Dynamic App UI typography in Theme Studio (`CapsaTheme`)
+
+### Manga & Webtoon Readers
+- [x] Native paged Manga reader (RTL / LTR, single & double-page spread, zoom/pan, margin crop)
+- [x] Native vertical long-strip Webtoon reader (side padding, auto-scroll speed)
+- [ ] CBR / CB7 archive format support
+- [ ] Tall-image tiled subsampling for ultra-tall Webtoon strips (`> 8192px`)
+
+### Security, Stats, Rankings & Distribution
+- [x] Pre-Import Security Gate v1 (magic bytes, Zip Slip/Bomb protection, EPUB script/tracker sanitization, live verification banner)
+- [x] Theme Studio (Dark / AMOLED / Light, monochrome & calibrated accents, custom hue, surface tint)
+- [x] Personal ratings (0–10), Next Reads wishlist, Reading Activity stats & heatmap, Ranked Lists / Tier Lists
+- [x] Portable JSON backup export/import
+- [x] GitHub Actions CI + automated signed Staging APK pre-releases (`app.capsa.staging`) for Obtainium OTA updates
+- [x] Release workflow (`v*.*.*`) + IzzyOnDroid / F-Droid Fastlane metadata (`fastlane/metadata/android/en-US/`)
+- [ ] Choose and add root FOSS `LICENSE` file (e.g., GPL-3.0 or Apache-2.0)
+- [ ] Update `staging-release.yml` tags to semver prerelease format (`0.1.0-staging.<N>`) for zero-config Obtainium version detection
+- [ ] Tag and publish `v0.1.0` stable release & submit to IzzyOnDroid
+
+---
+
+## Milestone 2 — v0.2: Frictionless Online Sourcing
+- [ ] Hardened Smart In-App Browser with ad/tracker blocking & automatic `.epub`/`.cbz` download interception through Security Gate
+- [ ] Cross-platform JS Plugin Spec (`docs/plugin-spec.md`)
+- [ ] Sandboxed QuickJS plugin runtime (`allowedDomains` + LAN SSRF blocking) for `EPUB_SEARCH`, `MANGA_STREAM`, and `WEBTOON_STREAM`
+- [ ] Offline chapter download/caching for streamed Manga & Webtoons
+- [ ] Full `.capsa.zip` portable archive backup (metadata + covers + fonts/glossaries)
+
+---
+
+## Milestone 3 — v0.3: Trackers, Importers & Self-Hosted Servers
+- [ ] OPDS 1.2 / 2.0 catalog browser & downloader
+- [ ] Native Kavita, Komga, and Suwayomi server connectors
+- [ ] Bulk importers: Goodreads CSV, StoryGraph CSV, MAL XML, Mihon/Tachiyomi backup
+- [ ] Two-way tracker sync: AniList, Hardcover, MyAnimeList + Open Library metadata enrichment
+- [ ] Official F-Droid repository submission (reproducible builds)
+
+---
+
+## Milestone 4 — v1.0+: Multi-Device Sync & Audiobooks
+- [ ] Serverless WebDAV / S3 metadata & progress sync (`docs/sync-schema.md`)
+- [ ] Audiobook player (`Media3` + Audiobookshelf connector)
+- [ ] Desktop & iOS companion clients sharing the sync schema & plugin spec
