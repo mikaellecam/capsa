@@ -43,9 +43,12 @@ class CapsaFontManager private constructor(
         .build()
 
     private val composeFontCache = ConcurrentHashMap<String, FontFamily>()
+    private val previewCache = CapsaFontPreviewCache(appContext, httpClient)
 
     private val _installedFonts = MutableStateFlow(loadInstalledIndex())
     val installedFonts: StateFlow<List<InstalledFont>> = _installedFonts.asStateFlow()
+
+    val previewFonts: StateFlow<Map<String, FontFamily>> = previewCache.previewFamilies
 
     private val _catalogEntries = MutableStateFlow(loadInitialCatalog())
     val catalogEntries: StateFlow<List<FontCatalogEntry>> = _catalogEntries.asStateFlow()
@@ -118,6 +121,11 @@ class CapsaFontManager private constructor(
                 appendFontFaceRule(cssName, installed.id, it, 700, true)
             }
         }
+    }
+
+    suspend fun requestFontPreview(entry: FontCatalogEntry) {
+        if (findInstalledFont(entry.id) != null) return
+        previewCache.requestPreview(entry)
     }
 
     suspend fun ensureFullCatalogLoaded() {

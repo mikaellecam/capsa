@@ -86,12 +86,14 @@ fun CapsaFontPickerSheet(
     val scope = rememberCoroutineScope()
     val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
+    val previewFonts by fontManager.previewFonts.collectAsStateWithLifecycle()
     val catalogEntries by fontManager.catalogEntries.collectAsStateWithLifecycle()
     val downloadingIds by fontManager.downloadingIds.collectAsStateWithLifecycle()
     val isCatalogLoading by fontManager.isCatalogLoading.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("All") }
+    var previewingEntry by remember { mutableStateOf<FontCatalogEntry?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -151,33 +153,34 @@ fun CapsaFontPickerSheet(
                 onImportCustom = { importLauncher.launch(FontImportMimeTypes) },
             )
 
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = {
-                    Text(
-                        text = "Search ${catalogEntries.size}+ open-source fonts…",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+            FontPickerPreviewHost(
+                previewingEntry = previewingEntry,
+                normalizedSelected = normalizedSelected,
+                installedById = installedById,
+                previewFonts = previewFonts,
+                downloadingIds = downloadingIds,
+                fontManager = fontManager,
+                mode = mode,
+                onDownloadAndApply = { entry ->
+                    scope.launch {
+                        statusMessage = null
+                        fontManager.downloadFont(entry)
+                            .onSuccess { downloaded ->
+                                onSelectFont(downloaded.id)
+                                previewingEntry = null
+                                statusMessage = "Downloaded ${downloaded.displayName}"
+                            }
+                            .onFailure { err ->
+                                statusMessage = err.message ?: "Could not download ${entry.displayName}."
+                            }
+                    }
                 },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = colors.muted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = colors.accent,
-                    unfocusedBorderColor = colors.border,
-                    focusedTextColor = colors.onSurface,
-                    unfocusedTextColor = colors.onSurface,
-                    cursorColor = colors.accent,
-                ),
-                modifier = Modifier.fillMaxWidth(),
+            )
+
+            FontSearchField(
+                query = searchQuery,
+                totalCount = catalogEntries.size,
+                onQueryChange = { searchQuery = it },
             )
 
             FontFilterTabRow(
@@ -193,78 +196,190 @@ fun CapsaFontPickerSheet(
                 )
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (searchQuery.isBlank() && (selectedTab == "All" || selectedTab == "Installed")) {
-                    item(key = "system_fonts_row") {
-                        BuiltInSystemFontsRow(
-                            selectedFontId = normalizedSelected,
-                            onSelectFont = {
-                                onSelectFont(it)
-                                statusMessage = null
-                            },
-                        )
+            FontCatalogList(
+                displayRows = displayRows,
+                showSystemFonts = searchQuery.isBlank() &&
+                    (selectedTab == "All" || selectedTab == "Installed"),
+                normalizedSelected = normalizedSelected,
+                previewingId = previewingEntry?.id,
+                installedById = installedById,
+                previewFonts = previewFonts,
+                downloadingIds = downloadingIds,
+                fontManager = fontManager,
+                mode = mode,
+                onSelectFont = { id ->
+                    previewingEntry = null
+                    onSelectFont(id)
+                    statusMessage = null
+                },
+                onPreviewEntry = { entry ->
+                    previewingEntry = entry
+                    statusMessage = null
+                    scope.launch { fontManager.requestFontPreview(entry) }
+                },
+                onDownloadEntry = { entry ->
+                    scope.launch {
+                        statusMessage = null
+                        fontManager.downloadFont(entry)
+                            .onSuccess { downloaded ->
+                                onSelectFont(downloaded.id)
+                                previewingEntry = null
+                                statusMessage = "Downloaded ${downloaded.displayName}"
+                            }
+                            .onFailure { err ->
+                                statusMessage = err.message
+                                    ?: "Could not download ${entry.displayName}. Check internet connection."
+                            }
                     }
-                }
-
-                items(
-                    items = displayRows,
-                    key = { it.id },
-                ) { row ->
-                    val installed = installedById[row.id]
-                    val isDownloading = row.id in downloadingIds
-                    val isSelected = normalizedSelected == row.id
-                    val previewFamily = remember(installed?.id) {
-                        if (installed != null && installed.supportsAppUi) {
-                            fontManager.resolveComposeFontFamily(installed.id)
-                        } else {
-                            null
+                },
+                onDeleteEntry = { entryId, wasSelected ->
+                    scope.launch {
+                        if (wasSelected) {
+                            val fallback = if (mode == FontPickerMode.BOOK_READER) {
+                                CapsaFontIds.SYSTEM_SERIF
+                            } else {
+                                CapsaFontIds.SYSTEM_SANS
+                            }
+                            onSelectFont(fallback)
                         }
+                        fontManager.deleteFont(entryId)
                     }
-                    FontCatalogRowItem(
-                        row = row,
-                        installed = installed,
-                        previewFamily = previewFamily,
-                        isSelected = isSelected,
-                        isDownloading = isDownloading,
-                        canUseInMode = installed == null || mode == FontPickerMode.BOOK_READER ||
-                            installed.supportsAppUi,
-                        onSelect = {
-                            onSelectFont(row.id)
-                            statusMessage = null
-                        },
-                        onDownload = {
-                            scope.launch {
-                                statusMessage = null
-                                fontManager.downloadFont(row)
-                                    .onSuccess { downloaded ->
-                                        onSelectFont(downloaded.id)
-                                        statusMessage = "Downloaded ${downloaded.displayName}"
-                                    }
-                                    .onFailure { err ->
-                                        statusMessage = err.message
-                                            ?: "Could not download ${row.displayName}. Check internet connection."
-                                    }
-                            }
-                        },
-                        onDelete = {
-                            scope.launch {
-                                if (isSelected) {
-                                    val fallback = if (mode == FontPickerMode.BOOK_READER) {
-                                        CapsaFontIds.SYSTEM_SERIF
-                                    } else {
-                                        CapsaFontIds.SYSTEM_SANS
-                                    }
-                                    onSelectFont(fallback)
-                                }
-                                fontManager.deleteFont(row.id)
-                            }
-                        },
-                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FontPickerPreviewHost(
+    previewingEntry: FontCatalogEntry?,
+    normalizedSelected: String,
+    installedById: Map<String, InstalledFont>,
+    previewFonts: Map<String, FontFamily>,
+    downloadingIds: Set<String>,
+    fontManager: CapsaFontManager,
+    mode: FontPickerMode,
+    onDownloadAndApply: (FontCatalogEntry) -> Unit,
+) {
+    val previewId = previewingEntry?.id ?: normalizedSelected
+    val previewInstalled = installedById[previewId]
+    val previewIsSystem = CapsaFontIds.isSystemFont(previewId)
+    val previewName = previewingEntry?.displayName ?: fontManager.resolveDisplayName(previewId)
+    val previewSampleFamily = when {
+        previewIsSystem -> fontManager.resolveComposeFontFamily(previewId)
+        previewInstalled != null && previewInstalled.supportsAppUi ->
+            fontManager.resolveComposeFontFamily(previewInstalled.id)
+        else -> previewFonts[previewId] ?: fallbackFamilyFor(previewingEntry?.category)
+    }
+    FontSamplePreviewCard(
+        fontName = previewName,
+        fontFamily = previewSampleFamily,
+        mode = mode,
+        isInstalledOrSystem = previewInstalled != null || previewIsSystem,
+        isActive = normalizedSelected == previewId && (previewInstalled != null || previewIsSystem),
+        isDownloading = previewId in downloadingIds,
+        onDownloadAndApply = { previewingEntry?.let(onDownloadAndApply) },
+    )
+}
+
+@Composable
+private fun FontSearchField(
+    query: String,
+    totalCount: Int,
+    onQueryChange: (String) -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = {
+            Text(
+                text = "Search $totalCount+ open-source fonts…",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = null,
+                tint = colors.muted,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        singleLine = true,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = colors.accent,
+            unfocusedBorderColor = colors.border,
+            focusedTextColor = colors.onSurface,
+            unfocusedTextColor = colors.onSurface,
+            cursorColor = colors.accent,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun FontCatalogList(
+    displayRows: List<FontCatalogEntry>,
+    showSystemFonts: Boolean,
+    normalizedSelected: String,
+    previewingId: String?,
+    installedById: Map<String, InstalledFont>,
+    previewFonts: Map<String, FontFamily>,
+    downloadingIds: Set<String>,
+    fontManager: CapsaFontManager,
+    mode: FontPickerMode,
+    onSelectFont: (String) -> Unit,
+    onPreviewEntry: (FontCatalogEntry) -> Unit,
+    onDownloadEntry: (FontCatalogEntry) -> Unit,
+    onDeleteEntry: (String, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (showSystemFonts) {
+            item(key = "system_fonts_row") {
+                BuiltInSystemFontsRow(
+                    selectedFontId = normalizedSelected,
+                    onSelectFont = onSelectFont,
+                )
+            }
+        }
+
+        items(
+            items = displayRows,
+            key = { it.id },
+        ) { row ->
+            val installed = installedById[row.id]
+            val isSelected = normalizedSelected == row.id
+            if (installed == null) {
+                LaunchedEffect(row.id) {
+                    fontManager.requestFontPreview(row)
                 }
             }
+            val previewFamily = when {
+                installed != null && installed.supportsAppUi ->
+                    remember(installed.id) { fontManager.resolveComposeFontFamily(installed.id) }
+                else -> previewFonts[row.id] ?: fallbackFamilyFor(row.category)
+            }
+            FontCatalogRowItem(
+                row = row,
+                installed = installed,
+                previewFamily = previewFamily,
+                isSelected = isSelected,
+                isPreviewing = previewingId == row.id,
+                isDownloading = row.id in downloadingIds,
+                canUseInMode = installed == null || mode == FontPickerMode.BOOK_READER ||
+                    installed.supportsAppUi,
+                onSelect = { onSelectFont(row.id) },
+                onPreview = { onPreviewEntry(row) },
+                onDownload = { onDownloadEntry(row) },
+                onDelete = { onDeleteEntry(row.id, isSelected) },
+            )
         }
     }
 }
@@ -415,14 +530,17 @@ private fun FontCatalogRowItem(
     installed: InstalledFont?,
     previewFamily: FontFamily?,
     isSelected: Boolean,
+    isPreviewing: Boolean,
     isDownloading: Boolean,
     canUseInMode: Boolean,
     onSelect: () -> Unit,
+    onPreview: () -> Unit,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
     val shape = RoundedCornerShape(12.dp)
+    val highlighted = isSelected || isPreviewing
     val subtitle = when {
         installed != null -> buildString {
             append(if (installed.isCustomImport) "Imported" else "Downloaded")
@@ -437,14 +555,14 @@ private fun FontCatalogRowItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(if (isSelected) colors.surfaceHighest else colors.surfaceLow)
+            .background(if (highlighted) colors.surfaceHighest else colors.surfaceLow)
             .border(
-                width = if (isSelected) 1.25.dp else 0.75.dp,
-                color = if (isSelected) colors.accent else colors.border,
+                width = if (highlighted) 1.25.dp else 0.75.dp,
+                color = if (highlighted) colors.accent else colors.border,
                 shape = shape,
             )
             .clickable(enabled = !isDownloading && canUseInMode) {
-                if (installed != null) onSelect() else onDownload()
+                if (installed != null) onSelect() else onPreview()
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -596,6 +714,12 @@ private fun buildPickerRows(
             .thenByDescending { it.featuredForBooks || it.featuredForUi },
     )
     return if (cleanQuery.isEmpty() && tab != "Installed") sorted.take(60) else sorted.take(120)
+}
+
+private fun fallbackFamilyFor(category: FontCategory?): FontFamily = when (category) {
+    FontCategory.SERIF -> FontFamily.Serif
+    FontCategory.MONO -> FontFamily.Monospace
+    FontCategory.SANS, FontCategory.CASUAL, null -> FontFamily.SansSerif
 }
 
 private fun formatFontSize(bytes: Long): String = when {
