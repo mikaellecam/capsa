@@ -75,6 +75,8 @@ internal data class ReaderTextSelection(
     val topRatio: Float,
     val bottomRatio: Float,
     val centerXRatio: Float = 0.5f,
+    val activeHighlightCssClass: String? = null,
+    val activeHighlightText: String? = null,
 ) {
     val isSingleWord: Boolean
         get() {
@@ -85,6 +87,19 @@ internal data class ReaderTextSelection(
     val cleanLookupWord: String
         get() = text.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
 }
+
+data class ChapterHighlightDecoration(
+    val quoteText: String,
+    val cssClass: String,
+)
+
+internal fun highlightColorHexToCssClass(colorHex: String?): String =
+    when (colorHex?.uppercase(Locale.ROOT)) {
+        "#7FA68E" -> "annotation-sage"
+        "#818CF8" -> "annotation-indigo"
+        "#E06C62" -> "annotation-crimson"
+        else -> "annotation-amber"
+    }
 
 internal data class BookGlossaryEntry(
     val annotationId: String,
@@ -240,23 +255,30 @@ internal fun findCurrentBookmark(
     }
 }
 
-internal fun computeChapterHighlightQuotes(
+internal fun computeChapterHighlights(
     annotations: List<Annotation>,
     safeIndex: Int,
     dbChapters: List<Chapter>,
-): List<String> {
+): List<ChapterHighlightDecoration> {
     val chapterId = dbChapters.getOrNull(safeIndex)?.id
     val chapterLocator = """"chapter":${safeIndex + 1}"""
     return annotations
         .filter { annotation ->
             val isHighlightOrNote = annotation.type == AnnotationType.HIGHLIGHT ||
                 annotation.type == AnnotationType.NOTE
+            val isGlossary = isGlossaryAnnotation(annotation)
             val matchesChapter = chapterId == null ||
                 annotation.chapterId == chapterId ||
                 annotation.locatorJson.contains(chapterLocator)
-            isHighlightOrNote && matchesChapter
+            isHighlightOrNote && !isGlossary && matchesChapter
         }
-        .mapNotNull { it.quoteText }
+        .mapNotNull { ann ->
+            val quote = ann.quoteText?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            ChapterHighlightDecoration(
+                quoteText = quote,
+                cssClass = highlightColorHexToCssClass(ann.colorHex),
+            )
+        }
 }
 
 internal fun buildLocatorJson(chapterNumber: Int, progress: Float): String {

@@ -23,8 +23,9 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Pure-Kotlin offline StarDict dictionary engine (`.ifo`/`.idx`/`.dict`/`.dict.dz`), per-book custom glossary, and external dictionary app fallback
 - [x] Static PDF reader with pinch-zoom, pan, and page controls
 - [x] Light / Sepia / Dark / AMOLED themes, font size, line height, and side margin live reflow
+- [x] Persist & re-render multi-color highlights across sessions (active color indicator in selection popover, live recolor, tap active color to remove)
+- [ ] Tappable inline margin note indicators inside chapters
 - [ ] Volume-key page turning & page-turn animation options (slide / fade / curl)
-- [ ] Re-render persisted multi-color highlights & margin notes inline when reopening a chapter
 
 ### Typography & Fonts (Book Reader + App UI)
 - [x] Zero-bloat on-demand open-source font catalog (~1,600+ Fontsource/OFL fonts cached offline in app storage)

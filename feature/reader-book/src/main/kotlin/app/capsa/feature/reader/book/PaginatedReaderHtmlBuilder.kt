@@ -16,7 +16,7 @@ fun buildStyledReaderHtml(
     chapterTitle: String,
     chapterBodyHtml: String,
     preferences: BookReaderPreferences,
-    highlightQuotes: List<String> = emptyList(),
+    highlights: List<ChapterHighlightDecoration> = emptyList(),
     startAtEnd: Boolean = false,
     installedFont: InstalledFont? = null,
     customFontFaceCss: String = "",
@@ -28,7 +28,7 @@ fun buildStyledReaderHtml(
     val safeMargin = preferences.horizontalMarginDp.coerceIn(10, 64)
     val scriptNonce = UUID.randomUUID().toString().replace("-", "")
 
-    val decoratedBody = applyHighlightQuotes(chapterBodyHtml, highlightQuotes)
+    val decoratedBody = applyChapterHighlights(chapterBodyHtml, highlights)
     val isImageChapter = isImageOnlyChapter(decoratedBody)
     val hasKicker = decoratedBody.contains("""class="chapter-kicker"""")
     val headerHtml = if (!isImageChapter && !hasKicker && chapterTitle.isNotBlank()) {
@@ -129,28 +129,46 @@ private fun isImageOnlyChapter(bodyHtml: String): Boolean {
     return EpubXmlParsers.stripHtmlToPlainText(bodyHtml).length < IMAGE_CHAPTER_TEXT_LIMIT
 }
 
-private fun applyHighlightQuotes(
+private fun applyChapterHighlights(
     chapterBodyHtml: String,
-    highlightQuotes: List<String>,
+    highlights: List<ChapterHighlightDecoration>,
 ): String {
     var decoratedBody = chapterBodyHtml
-    highlightQuotes
+    highlights
         .asSequence()
-        .map { it.trim() }
-        .filter { it.length >= 6 }
-        .distinct()
-        .take(16)
-        .forEach { quote ->
-            val escaped = EpubXmlParsers.escapeHtml(quote)
-            val alreadyHighlighted = decoratedBody.contains("""class="annotation-amber">$escaped""")
-            if (decoratedBody.contains(escaped) && !alreadyHighlighted) {
-                decoratedBody = decoratedBody.replaceFirst(
-                    escaped,
-                    """<span class="annotation-amber">$escaped</span>""",
-                )
+        .filter { it.quoteText.isNotBlank() }
+        .distinctBy { it.quoteText }
+        .take(32)
+        .forEach { item ->
+            val escaped = EpubXmlParsers.escapeHtml(item.quoteText)
+            val wrapped = """<span class="${item.cssClass}">$escaped</span>"""
+            if (!decoratedBody.contains(wrapped)) {
+                decoratedBody = replaceFirstInHtmlText(decoratedBody, escaped, wrapped)
             }
         }
     return decoratedBody
+}
+
+private fun replaceFirstInHtmlText(
+    html: String,
+    needle: String,
+    replacement: String,
+): String {
+    if (needle.isEmpty()) return html
+    var inTag = false
+    var i = 0
+    while (i <= html.length - needle.length) {
+        val ch = html[i]
+        if (ch == '<') {
+            inTag = true
+        } else if (ch == '>') {
+            inTag = false
+        } else if (!inTag && html.regionMatches(i, needle, 0, needle.length)) {
+            return html.substring(0, i) + replacement + html.substring(i + needle.length)
+        }
+        i++
+    }
+    return html
 }
 
 private fun buildPaginatorScript(
@@ -162,6 +180,7 @@ private fun buildPaginatorScript(
     appendLine("  (function() {")
     appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd))
     appendLine(buildSelectionJs())
+    appendLine(buildHighlightMutationJs())
     appendLine(buildPaginatorStyleAndBootJs())
     appendLine("  })();")
     append("</script>")
@@ -263,23 +282,59 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
 
 private fun buildSelectionJs(): String = """
     let selectionDebounce = null;
-    let lastNotifiedSelection = '';
+    let lastNotifiedKey = '';
+
+    function extractAnnotationClass(el) {
+      if (!el || !el.classList) return '';
+      const classes = ['annotation-amber', 'annotation-sage', 'annotation-indigo', 'annotation-crimson'];
+      for (let i = 0; i < classes.length; i++) {
+        if (el.classList.contains(classes[i])) return classes[i];
+      }
+      return '';
+    }
+
+    function findHighlightSpan(range) {
+      if (!range) return null;
+      const walkUp = function(node) {
+        let cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+        while (cur && cur !== pagesEl) {
+          const cls = extractAnnotationClass(cur);
+          if (cls) return { span: cur, cssClass: cls };
+          cur = cur.parentElement;
+        }
+        return null;
+      };
+      const direct = walkUp(range.commonAncestorContainer) ||
+        walkUp(range.startContainer) ||
+        walkUp(range.endContainer);
+      if (direct) return direct;
+
+      const spans = pagesEl.querySelectorAll('span[class*="annotation-"]');
+      for (let i = 0; i < spans.length; i++) {
+        const sp = spans[i];
+        const cls = extractAnnotationClass(sp);
+        if (cls && range.intersectsNode(sp)) {
+          return { span: sp, cssClass: cls };
+        }
+      }
+      return null;
+    }
 
     function emitSelectionState() {
       if (!window.CapsaBridge || !window.CapsaBridge.onSelectionChanged) return;
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
-        if (lastNotifiedSelection !== '') {
-          lastNotifiedSelection = '';
-          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5);
+        if (lastNotifiedKey !== '') {
+          lastNotifiedKey = '';
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '');
         }
         return;
       }
       const rawText = (sel.toString() || '').replace(/\s+/g, ' ').trim();
       if (!rawText) {
-        if (lastNotifiedSelection !== '') {
-          lastNotifiedSelection = '';
-          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5);
+        if (lastNotifiedKey !== '') {
+          lastNotifiedKey = '';
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '');
         }
         return;
       }
@@ -290,39 +345,73 @@ private fun buildSelectionJs(): String = """
       const topRatio = Math.max(0, Math.min(1, rect.top / vh));
       const bottomRatio = Math.max(0, Math.min(1, rect.bottom / vh));
       const centerXRatio = Math.max(0, Math.min(1, ((rect.left + rect.right) / 2) / vwPx));
-      lastNotifiedSelection = rawText;
-      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio, centerXRatio);
+      const existing = findHighlightSpan(range);
+      const hlClass = existing ? existing.cssClass : '';
+      const hlText = existing ? (existing.span.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      lastNotifiedKey = rawText + '|' + hlClass;
+      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio, centerXRatio, hlClass, hlText);
     }
 
     function clearSelection() {
       const sel = window.getSelection();
       if (sel) sel.removeAllRanges();
-      if (lastNotifiedSelection !== '') {
-        lastNotifiedSelection = '';
+      if (lastNotifiedKey !== '') {
+        lastNotifiedKey = '';
         if (window.CapsaBridge && window.CapsaBridge.onSelectionChanged) {
-          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5);
+          window.CapsaBridge.onSelectionChanged('', 0, 0, 0.5, '', '');
         }
       }
-    }
-
-    function highlightSelection(cssClass) {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
-      try {
-        const range = sel.getRangeAt(0);
-        const span = document.createElement('span');
-        span.className = cssClass || 'annotation-amber';
-        range.surroundContents(span);
-      } catch (e) {
-        // Multi-node selections fall back to persisted highlight decoration on reload.
-      }
-      clearSelection();
     }
 
     document.addEventListener('selectionchange', function() {
       if (selectionDebounce) clearTimeout(selectionDebounce);
       selectionDebounce = setTimeout(emitSelectionState, 65);
     });
+""".trimIndent()
+
+private fun buildHighlightMutationJs(): String = """
+    function highlightSelection(cssClass) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      const targetClass = cssClass || 'annotation-amber';
+      const existing = findHighlightSpan(range);
+      if (existing && existing.span) {
+        existing.span.className = targetClass;
+        clearSelection();
+        return;
+      }
+      try {
+        const span = document.createElement('span');
+        span.className = targetClass;
+        range.surroundContents(span);
+      } catch (e) {
+        try {
+          const span = document.createElement('span');
+          span.className = targetClass;
+          span.appendChild(range.extractContents());
+          range.insertNode(span);
+        } catch (ignored) {}
+      }
+      clearSelection();
+    }
+
+    function removeHighlightSelection() {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      const existing = findHighlightSpan(range);
+      if (existing && existing.span && existing.span.parentNode) {
+        const span = existing.span;
+        const parent = span.parentNode;
+        while (span.firstChild) {
+          parent.insertBefore(span.firstChild, span);
+        }
+        parent.removeChild(span);
+        parent.normalize();
+      }
+      clearSelection();
+    }
 """.trimIndent()
 
 private fun buildPaginatorStyleAndBootJs(): String = """
@@ -425,6 +514,7 @@ private fun buildPaginatorStyleAndBootJs(): String = """
       applyStyle: applyStyle,
       clearSelection: clearSelection,
       highlightSelection: highlightSelection,
+      removeHighlightSelection: removeHighlightSelection,
       recalc: function() {
         recalcLayout(false);
       }

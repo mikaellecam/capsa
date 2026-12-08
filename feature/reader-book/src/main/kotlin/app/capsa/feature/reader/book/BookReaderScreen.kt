@@ -138,18 +138,25 @@ fun BookReaderScreen(
 
         val activeSelection = uiState.activeSelection
         if (activeSelection != null) {
+            val activeHighlightCss = remember(activeSelection, uiState.annotations) {
+                viewModel.resolveActiveHighlightCssClass(activeSelection)
+            }
             ReaderSelectionMenu(
                 selection = activeSelection,
+                activeHighlightCssClass = activeHighlightCss,
                 containerSize = readerContainerSize,
                 palette = palette,
                 onHighlight = { swatch ->
-                    epubController.highlightSelection(swatch.cssClass)
-                    viewModel.addAnnotation(
-                        type = AnnotationType.HIGHLIGHT,
-                        quote = activeSelection.text,
-                        note = "",
-                        colorHex = swatch.colorHex,
+                    val appliedHighlight = viewModel.toggleOrRecolorSelectionHighlight(
+                        selection = activeSelection,
+                        targetCssClass = swatch.cssClass,
+                        targetColorHex = swatch.colorHex,
                     )
+                    if (appliedHighlight) {
+                        epubController.highlightSelection(swatch.cssClass)
+                    } else {
+                        epubController.removeHighlightSelection()
+                    }
                     viewModel.onSelectionChanged(null)
                 },
                 onAddNote = {
@@ -184,10 +191,6 @@ fun BookReaderScreen(
                         mode = ReaderSheetMode.TOC_AND_SEARCH,
                         initialTocSearch = searchPhrase,
                     )
-                },
-                onDismiss = {
-                    epubController.clearSelection()
-                    viewModel.onSelectionChanged(null)
                 },
             )
         }

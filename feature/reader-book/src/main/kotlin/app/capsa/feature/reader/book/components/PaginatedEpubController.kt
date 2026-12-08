@@ -65,4 +65,11 @@ internal class PaginatedEpubController {
             null,
         )
     }
+
+    fun removeHighlightSelection() {
+        webView?.evaluateJavascript(
+            "window.__capsa && window.__capsa.removeHighlightSelection();",
+            null,
+        )
+    }
 }

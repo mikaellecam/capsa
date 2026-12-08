@@ -57,7 +57,8 @@ internal class BookReaderViewModel(
     private var latestAnnotations: List<Annotation> = emptyList()
     private var latestPrefs: BookReaderPreferences = BookReaderPreferences()
     private var latestRawHtml: String? = null
-    private var latestHighlightQuotes: List<String> = emptyList()
+    private var latestHighlights: List<ChapterHighlightDecoration> = emptyList()
+    private var skipNextHighlightHtmlRebuild = false
     private var openChapterAtEnd = false
     private var inChapterScrollFraction = 0f
 
@@ -184,6 +185,7 @@ internal class BookReaderViewModel(
         colorHex: String,
     ) {
         val msg = if (type == AnnotationType.HIGHLIGHT) "Highlight saved" else "Note saved"
+        skipNextHighlightHtmlRebuild = true
         viewModelScope.launch {
             saveAnnotationWithFeedback(
                 type = type,
@@ -192,6 +194,72 @@ internal class BookReaderViewModel(
                 colorHex = colorHex,
                 feedbackMessage = msg,
             )
+        }
+    }
+
+    fun toggleOrRecolorSelectionHighlight(
+        selection: ReaderTextSelection,
+        targetCssClass: String,
+        targetColorHex: String,
+    ): Boolean {
+        val existing = findMatchingHighlightAnnotation(selection)
+        val currentCssClass = selection.activeHighlightCssClass
+            ?: existing?.let { highlightColorHexToCssClass(it.colorHex) }
+        val isRemoving = currentCssClass != null && currentCssClass == targetCssClass
+
+        skipNextHighlightHtmlRebuild = true
+        if (isRemoving) {
+            if (existing != null) {
+                viewModelScope.launch {
+                    repository.softDeleteAnnotation(existing.id)
+                    showFeedback("Highlight removed")
+                }
+            } else {
+                showFeedback("Highlight removed")
+            }
+            return false
+        }
+
+        if (existing != null) {
+            viewModelScope.launch {
+                repository.upsertAnnotation(existing.copy(colorHex = targetColorHex))
+                showFeedback("Highlight color updated")
+            }
+        } else {
+            viewModelScope.launch {
+                saveAnnotationWithFeedback(
+                    type = AnnotationType.HIGHLIGHT,
+                    quote = selection.text.takeIf { it.isNotBlank() },
+                    note = null,
+                    colorHex = targetColorHex,
+                    feedbackMessage = "Highlight saved",
+                )
+            }
+        }
+        return true
+    }
+
+    fun resolveActiveHighlightCssClass(selection: ReaderTextSelection): String? =
+        selection.activeHighlightCssClass
+            ?: findMatchingHighlightAnnotation(selection)?.let { highlightColorHexToCssClass(it.colorHex) }
+
+    private fun findMatchingHighlightAnnotation(selection: ReaderTextSelection): Annotation? {
+        val state = _uiState.value
+        val chapterId = latestDbChapters.getOrNull(state.currentIndex)?.id
+        val chapterLocator = """"chapter":${state.currentIndex + 1}"""
+        val candidates = listOfNotNull(
+            selection.activeHighlightText?.trim()?.takeIf { it.isNotEmpty() },
+            selection.text.trim().takeIf { it.isNotEmpty() },
+        )
+        if (candidates.isEmpty()) return null
+        return latestAnnotations.firstOrNull { ann ->
+            val isHighlightOrNote = ann.type == AnnotationType.HIGHLIGHT || ann.type == AnnotationType.NOTE
+            val matchesChapter = chapterId == null ||
+                ann.chapterId == chapterId ||
+                ann.locatorJson.contains(chapterLocator)
+            val quote = ann.quoteText?.trim().orEmpty()
+            isHighlightOrNote && !isGlossaryAnnotation(ann) && matchesChapter &&
+                candidates.any { target -> quote.equals(target, ignoreCase = true) }
         }
     }
 
@@ -317,12 +385,12 @@ internal class BookReaderViewModel(
                 latestAnnotations = annotations
                 val state = _uiState.value
                 val isBookmarked = findCurrentBookmark(annotations, state.currentIndex) != null
-                val newQuotes = computeChapterHighlightQuotes(
+                val newHighlights = computeChapterHighlights(
                     annotations = annotations,
                     safeIndex = state.currentIndex,
                     dbChapters = latestDbChapters,
                 )
-                val updatedHtml = rebuildHtmlIfHighlightsChanged(state, newQuotes)
+                val updatedHtml = rebuildHtmlIfHighlightsChanged(state, newHighlights)
                 _uiState.update {
                     it.copy(
                         annotations = annotations,
@@ -337,17 +405,21 @@ internal class BookReaderViewModel(
 
     private fun rebuildHtmlIfHighlightsChanged(
         state: BookReaderUiState,
-        newQuotes: List<String>,
+        newHighlights: List<ChapterHighlightDecoration>,
     ): String? {
         val rawHtml = latestRawHtml ?: return null
-        if (newQuotes == latestHighlightQuotes) return null
-        latestHighlightQuotes = newQuotes
+        if (newHighlights == latestHighlights) return null
+        latestHighlights = newHighlights
+        if (skipNextHighlightHtmlRebuild) {
+            skipNextHighlightHtmlRebuild = false
+            return null
+        }
         val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
         return buildStyledReaderHtml(
             chapterTitle = state.unitLabel,
             chapterBodyHtml = rawHtml,
             preferences = latestPrefs,
-            highlightQuotes = newQuotes,
+            highlights = newHighlights,
             startAtEnd = false,
             installedFont = installedFont,
             customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
@@ -476,19 +548,20 @@ internal class BookReaderViewModel(
         latestRawHtml = null
         chapterLoadJob = viewModelScope.launch {
             val rawHtml = content.engine.loadChapterHtml(safeIndex)
-            val quotes = computeChapterHighlightQuotes(latestAnnotations, safeIndex, latestDbChapters)
+            val highlights = computeChapterHighlights(latestAnnotations, safeIndex, latestDbChapters)
             val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
             val styled = buildStyledReaderHtml(
                 chapterTitle = unitLabel,
                 chapterBodyHtml = rawHtml,
                 preferences = latestPrefs,
-                highlightQuotes = quotes,
+                highlights = highlights,
                 startAtEnd = openChapterAtEnd,
                 installedFont = installedFont,
                 customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
             )
             latestRawHtml = rawHtml
-            latestHighlightQuotes = quotes
+            latestHighlights = highlights
+            skipNextHighlightHtmlRebuild = false
             _uiState.update { it.copy(styledHtml = styled) }
         }
     }

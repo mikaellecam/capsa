@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
@@ -22,14 +23,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -81,6 +81,7 @@ private val ReaderHighlightSwatches: List<HighlightSwatchOption>
 @Composable
 internal fun ReaderSelectionMenu(
     selection: ReaderTextSelection,
+    activeHighlightCssClass: String?,
     containerSize: IntSize,
     palette: ReaderChromePalette,
     onHighlight: (HighlightSwatchOption) -> Unit,
@@ -89,7 +90,6 @@ internal fun ReaderSelectionMenu(
     onTranslate: () -> Unit,
     onCopy: () -> Unit,
     onSearchInBook: () -> Unit,
-    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -109,6 +109,7 @@ internal fun ReaderSelectionMenu(
     )
 
     val cardShape = RoundedCornerShape(16.dp)
+    val isHighlighted = activeHighlightCssClass != null
     Column(
         modifier = modifier
             .offset { anchorOffset }
@@ -120,49 +121,53 @@ internal fun ReaderSelectionMenu(
             .clip(cardShape)
             .background(palette.hudSurface.copy(alpha = 0.98f))
             .border(1.dp, palette.border, cardShape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Highlight",
-                color = palette.muted,
+                text = if (isHighlighted) "Highlighted" else "Highlight",
+                color = if (isHighlighted) palette.onSurface else palette.muted,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = FontFamily.SansSerif,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Medium,
                 ),
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ReaderHighlightSwatches.forEach { swatch ->
+                    val isActiveColor = activeHighlightCssClass == swatch.cssClass
                     Box(
                         modifier = Modifier
-                            .size(21.dp)
+                            .size(if (isActiveColor) 26.dp else 22.dp)
                             .clip(CircleShape)
                             .background(swatch.color)
-                            .border(1.dp, palette.border, CircleShape)
+                            .border(
+                                width = if (isActiveColor) 2.dp else 1.dp,
+                                color = if (isActiveColor) palette.onSurface else palette.border,
+                                shape = CircleShape,
+                            )
                             .clickable { onHighlight(swatch) },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isActiveColor) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = "Remove ${swatch.label} highlight",
+                                tint = Color(0xFF09090B),
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
                 }
-            }
-
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(24.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Clear selection",
-                    tint = palette.muted,
-                    modifier = Modifier.size(16.dp),
-                )
             }
         }
 
@@ -241,13 +246,14 @@ private fun SelectionActionButton(
 ) {
     Column(
         modifier = Modifier
+            .width(58.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(palette.surfaceElevated)
             .border(0.75.dp, palette.border, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Icon(
             imageVector = icon,
@@ -263,6 +269,8 @@ private fun SelectionActionButton(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
             ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
