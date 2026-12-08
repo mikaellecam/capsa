@@ -21,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.model.BookResource
 import app.capsa.feature.reader.book.ReaderTextSelection
 import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -79,9 +81,11 @@ internal fun PaginatedEpubWebView(
                     onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
                 )
                 addJavascriptInterface(bridge, BRIDGE_NAME)
+                val fontManager = CapsaFontManager.getInstance(ctx)
                 webChromeClient = createReaderWebChromeClient()
                 webViewClient = createReaderWebViewClient(
                     controller = controller,
+                    fontManager = fontManager,
                     resourceProvider = { path -> resourceProviderRef.get()(path) },
                     onLookupWord = { word -> latestOnLookupWord(word) },
                 )
@@ -124,6 +128,7 @@ private const val BRIDGE_NAME = "CapsaBridge"
 private const val READER_HOST = "capsa.local"
 private const val READER_BASE_URL = "https://capsa.local/"
 private const val EPUB_RESOURCE_PREFIX = "/epub-res/"
+private const val FONT_RESOURCE_PREFIX = "/capsa-font/"
 private const val LOG_TAG = "CapsaEpub"
 
 private fun createReaderWebChromeClient(): WebChromeClient = object : WebChromeClient() {
@@ -204,6 +209,7 @@ private fun configureSandboxedSettings(settings: WebSettings) {
 
 private fun createReaderWebViewClient(
     controller: PaginatedEpubController,
+    fontManager: CapsaFontManager,
     resourceProvider: (String) -> BookResource?,
     onLookupWord: (String) -> Unit,
 ): WebViewClient = object : WebViewClient() {
@@ -257,10 +263,40 @@ private fun createReaderWebViewClient(
                         ByteArrayInputStream(resource.bytes),
                     )
                 }
+            } else if (rawPath.startsWith(FONT_RESOURCE_PREFIX)) {
+                return serveLocalFontResponse(fontManager, rawPath.removePrefix(FONT_RESOURCE_PREFIX))
             }
         }
         return emptyBlockedResponse()
     }
+}
+
+private fun serveLocalFontResponse(
+    fontManager: CapsaFontManager,
+    encodedRelativePath: String,
+): WebResourceResponse {
+    val decoded = decodeResourcePath(encodedRelativePath) ?: return emptyBlockedResponse()
+    val slashIdx = decoded.indexOf('/')
+    if (slashIdx <= 0 || slashIdx >= decoded.lastIndex) return emptyBlockedResponse()
+    val fontId = decoded.substring(0, slashIdx)
+    val fileName = decoded.substring(slashIdx + 1)
+    val fontFile = fontManager.resolveFontFile(fontId, fileName) ?: return emptyBlockedResponse()
+    val mimeType = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        "otf" -> "font/otf"
+        "woff2" -> "font/woff2"
+        else -> "font/ttf"
+    }
+    return WebResourceResponse(
+        mimeType,
+        null,
+        HTTP_OK,
+        "OK",
+        mapOf(
+            "Cache-Control" to "max-age=86400",
+            "X-Content-Type-Options" to "nosniff",
+        ),
+        FileInputStream(fontFile),
+    )
 }
 
 private const val HTTP_OK = 200

@@ -9,16 +9,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.CapsaTheme
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.fonts.CapsaFontManager
+import app.capsa.core.designsystem.fonts.CapsaFontPickerSheet
+import app.capsa.core.designsystem.fonts.FontPickerMode
 import app.capsa.core.model.AccentPreset
 import app.capsa.feature.rankings.components.AccentPresetsGrid
+import app.capsa.feature.rankings.components.AppFontSelectorCard
 import app.capsa.feature.rankings.components.BaseSurfaceSelector
 import app.capsa.feature.rankings.components.CustomHueCard
 import app.capsa.feature.rankings.components.SurfaceTintCard
@@ -39,6 +46,10 @@ fun OnboardingThemeScreen(
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val draft = uiState.draft
+    val context = LocalContext.current
+    val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
+    val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
+    var showFontPicker by remember { mutableStateOf(false) }
 
     CapsaTheme(preferences = draft) {
         val colors = LocalCapsaColors.current
@@ -100,11 +111,33 @@ fun OnboardingThemeScreen(
                         onTintChange = viewModel::updateSurfaceTint,
                     )
                 }
+
+                item(key = "app_font") {
+                    val currentFontName = remember(draft.appFontId, installedFonts) {
+                        fontManager.resolveDisplayName(draft.appFontId)
+                    }
+                    AppFontSelectorCard(
+                        currentFontName = currentFontName,
+                        installedCount = installedFonts.size,
+                        onOpenFontPicker = { showFontPicker = true },
+                    )
+                }
             }
 
             ThemeStudioBottomBar(
                 isOnboarding = isOnboarding,
                 onSave = { viewModel.saveTheme(onDone) },
+            )
+        }
+
+        if (showFontPicker) {
+            CapsaFontPickerSheet(
+                selectedFontId = draft.appFontId,
+                mode = FontPickerMode.APP_UI,
+                onSelectFont = { fontId ->
+                    viewModel.selectAppFont(fontId)
+                },
+                onDismiss = { showFontPicker = false },
             )
         }
     }

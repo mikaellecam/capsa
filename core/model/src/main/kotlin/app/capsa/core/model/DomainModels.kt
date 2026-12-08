@@ -239,6 +239,7 @@ data class ThemePreferences(
     val customAccentArgb: Long = 0xFFFFFFFFL,
     val surfaceTintStrength: Float = 0f, // 0.0f (Pure Neutral) .. 0.15f (Subtle Wash)
     val useMaterialYou: Boolean = false,
+    val appFontId: String = "system_sans",
     val hasCompletedOnboarding: Boolean = false,
 )
 

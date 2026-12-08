@@ -1,7 +1,9 @@
 package app.capsa.feature.reader.book
 
+import app.capsa.core.designsystem.fonts.CapsaFontIds
+import app.capsa.core.designsystem.fonts.FontCategory
+import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderTheme
-import java.util.Locale
 
 internal data class ReaderHtmlPalette(
     val backgroundHex: String,
@@ -15,13 +17,26 @@ internal data class ReaderHtmlPalette(
     val highlightBorderCss: String,
 )
 
-internal fun resolveReaderCssFontFamily(fontFamily: String): String =
-    when (fontFamily.lowercase(Locale.ROOT)) {
-        "literata", "serif" -> "'Literata', Georgia, 'Noto Serif', 'Times New Roman', serif"
-        "sans", "inter" -> "'Inter', -apple-system, Roboto, sans-serif"
-        "mono", "monospace" -> "'JetBrains Mono', 'Roboto Mono', monospace"
-        else -> "'Literata', Georgia, serif"
+internal fun resolveReaderCssFontFamily(
+    fontFamily: String,
+    installedFont: InstalledFont? = null,
+): String {
+    if (installedFont != null) {
+        val safeName = installedFont.displayName.replace("'", "")
+        val fallback = when (installedFont.category) {
+            FontCategory.SERIF -> "Georgia, 'Noto Serif', serif"
+            FontCategory.MONO -> "'Roboto Mono', monospace"
+            FontCategory.SANS, FontCategory.CASUAL -> "-apple-system, Roboto, sans-serif"
+        }
+        return "'$safeName', $fallback"
     }
+    return when (CapsaFontIds.normalizeId(fontFamily)) {
+        CapsaFontIds.SYSTEM_SERIF, "literata" -> "'Literata', Georgia, 'Noto Serif', 'Times New Roman', serif"
+        CapsaFontIds.SYSTEM_SANS, "inter" -> "'Inter', -apple-system, Roboto, sans-serif"
+        CapsaFontIds.SYSTEM_MONO, "jetbrains-mono" -> "'JetBrains Mono', 'Roboto Mono', monospace"
+        else -> "Georgia, 'Noto Serif', serif"
+    }
+}
 
 internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when (theme) {
     BookReaderTheme.LIGHT -> ReaderHtmlPalette(

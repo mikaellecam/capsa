@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.model.Annotation
 import app.capsa.core.model.AnnotationType
 import app.capsa.core.model.BookReaderPreferences
@@ -38,6 +39,7 @@ internal class BookReaderViewModel(
 
     private val sessionStartMs = System.currentTimeMillis()
     private val sessionRecorded = AtomicBoolean(false)
+    private val fontManager = CapsaFontManager.getInstance(appContext)
 
     val dictionary = BookReaderDictionaryController(
         appContext = appContext,
@@ -340,12 +342,15 @@ internal class BookReaderViewModel(
         val rawHtml = latestRawHtml ?: return null
         if (newQuotes == latestHighlightQuotes) return null
         latestHighlightQuotes = newQuotes
+        val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
         return buildStyledReaderHtml(
             chapterTitle = state.unitLabel,
             chapterBodyHtml = rawHtml,
             preferences = latestPrefs,
             highlightQuotes = newQuotes,
             startAtEnd = false,
+            installedFont = installedFont,
+            customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
         )
     }
 
@@ -472,12 +477,15 @@ internal class BookReaderViewModel(
         chapterLoadJob = viewModelScope.launch {
             val rawHtml = content.engine.loadChapterHtml(safeIndex)
             val quotes = computeChapterHighlightQuotes(latestAnnotations, safeIndex, latestDbChapters)
+            val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
             val styled = buildStyledReaderHtml(
                 chapterTitle = unitLabel,
                 chapterBodyHtml = rawHtml,
                 preferences = latestPrefs,
                 highlightQuotes = quotes,
                 startAtEnd = openChapterAtEnd,
+                installedFont = installedFont,
+                customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
             )
             latestRawHtml = rawHtml
             latestHighlightQuotes = quotes

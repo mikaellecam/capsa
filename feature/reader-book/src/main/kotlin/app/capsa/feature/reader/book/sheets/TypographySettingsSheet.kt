@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -20,17 +24,34 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.capsa.core.designsystem.fonts.CapsaFontIds
+import app.capsa.core.designsystem.fonts.CapsaFontManager
+import app.capsa.core.designsystem.fonts.CapsaFontPickerSheet
+import app.capsa.core.designsystem.fonts.FontPickerMode
+import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.core.model.BookReaderTheme
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val FontFamilyChoices = listOf("Literata", "Serif", "Inter", "Monospace")
+private val BuiltInReaderFonts = listOf(
+    Triple(CapsaFontIds.SYSTEM_SERIF, "System Serif", FontFamily.Serif),
+    Triple(CapsaFontIds.SYSTEM_SANS, "System Sans", FontFamily.SansSerif),
+    Triple(CapsaFontIds.SYSTEM_MONO, "System Mono", FontFamily.Monospace),
+)
 
 private val ReaderThemeChoices = listOf(
     BookReaderTheme.LIGHT to "Light",
@@ -47,6 +68,10 @@ internal fun TypographySettingsSheet(
     onUpdatePreferences: (BookReaderPreferences) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
+    val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
+    var showFontCatalogSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -70,8 +95,11 @@ internal fun TypographySettingsSheet(
 
             TypefaceSelectorSection(
                 selectedFamily = preferences.fontFamily,
+                installedFonts = installedFonts,
+                fontManager = fontManager,
                 palette = palette,
                 onSelectFamily = { onUpdatePreferences(preferences.copy(fontFamily = it)) },
+                onBrowseFonts = { showFontCatalogSheet = true },
             )
 
             ThemeSelectorSection(
@@ -110,48 +138,127 @@ internal fun TypographySettingsSheet(
             )
         }
     }
+
+    if (showFontCatalogSheet) {
+        CapsaFontPickerSheet(
+            selectedFontId = preferences.fontFamily,
+            mode = FontPickerMode.BOOK_READER,
+            onSelectFont = { fontId ->
+                onUpdatePreferences(preferences.copy(fontFamily = fontId))
+            },
+            onDismiss = { showFontCatalogSheet = false },
+        )
+    }
 }
 
 @Composable
 private fun TypefaceSelectorSection(
     selectedFamily: String,
+    installedFonts: List<InstalledFont>,
+    fontManager: CapsaFontManager,
     palette: ReaderChromePalette,
     onSelectFamily: (String) -> Unit,
+    onBrowseFonts: () -> Unit,
 ) {
+    val normalizedSelected = remember(selectedFamily) { CapsaFontIds.normalizeId(selectedFamily) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "TYPEFACE",
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.muted,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "TYPEFACE",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.muted,
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.surfaceElevated)
+                    .border(0.75.dp, palette.border, RoundedCornerShape(999.dp))
+                    .clickable(onClick = onBrowseFonts)
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.FontDownload,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = "Download & Import",
+                    color = palette.onSurface,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FontFamilyChoices.forEach { family ->
-                val selected = selectedFamily.equals(family, ignoreCase = true)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) palette.accent else palette.surfaceElevated)
-                        .border(
-                            width = 1.dp,
-                            color = if (selected) palette.accent else palette.border,
-                            shape = RoundedCornerShape(999.dp),
-                        )
-                        .clickable { onSelectFamily(family) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        text = family,
-                        color = if (selected) palette.onAccent else palette.onSurface,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+            installedFonts.forEach { installed ->
+                val selected = normalizedSelected == installed.id
+                val previewFamily = remember(installed.id) {
+                    if (installed.supportsAppUi) fontManager.resolveComposeFontFamily(installed.id) else null
                 }
+                FontQuickChip(
+                    label = installed.displayName,
+                    previewFamily = previewFamily,
+                    selected = selected,
+                    palette = palette,
+                    onClick = { onSelectFamily(installed.id) },
+                )
+            }
+
+            BuiltInReaderFonts.forEach { (id, label, family) ->
+                val selected = normalizedSelected == id ||
+                    (id == CapsaFontIds.SYSTEM_SERIF && normalizedSelected == "literata" &&
+                        installedFonts.none { it.id == "literata" })
+                FontQuickChip(
+                    label = label,
+                    previewFamily = family,
+                    selected = selected,
+                    palette = palette,
+                    onClick = { onSelectFamily(id) },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun FontQuickChip(
+    label: String,
+    previewFamily: FontFamily?,
+    selected: Boolean,
+    palette: ReaderChromePalette,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) palette.accent else palette.surfaceElevated)
+            .border(
+                width = 1.dp,
+                color = if (selected) palette.accent else palette.border,
+                shape = RoundedCornerShape(999.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) palette.onAccent else palette.onSurface,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFamily = previewFamily ?: MaterialTheme.typography.labelLarge.fontFamily,
+            ),
+        )
     }
 }
 

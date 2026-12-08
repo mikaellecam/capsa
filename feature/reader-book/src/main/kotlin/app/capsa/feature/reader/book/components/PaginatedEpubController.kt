@@ -1,12 +1,15 @@
 package app.capsa.feature.reader.book.components
 
 import android.webkit.WebView
+import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.feature.reader.book.buildLiveStyleUpdateJs
 
 internal class PaginatedEpubController {
     private var webView: WebView? = null
     private var latestPreferences: BookReaderPreferences? = null
+    private var latestInstalledFont: InstalledFont? = null
+    private var latestFontFaceCss: String = ""
 
     fun attach(view: WebView) {
         webView = view
@@ -31,15 +34,24 @@ internal class PaginatedEpubController {
         )
     }
 
-    fun applyStyle(preferences: BookReaderPreferences) {
+    fun applyStyle(
+        preferences: BookReaderPreferences,
+        installedFont: InstalledFont? = null,
+        fontFaceCss: String = "",
+    ) {
         latestPreferences = preferences
-        val js = buildLiveStyleUpdateJs(preferences)
+        latestInstalledFont = installedFont
+        latestFontFaceCss = fontFaceCss
+        val js = buildLiveStyleUpdateJs(preferences, installedFont, fontFaceCss)
         webView?.evaluateJavascript(js, null)
     }
 
     fun reapplyLatestStyleIfPresent(view: WebView) {
         val prefs = latestPreferences ?: return
-        view.evaluateJavascript(buildLiveStyleUpdateJs(prefs), null)
+        view.evaluateJavascript(
+            buildLiveStyleUpdateJs(prefs, latestInstalledFont, latestFontFaceCss),
+            null,
+        )
     }
 
     fun clearSelection() {

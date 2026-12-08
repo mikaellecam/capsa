@@ -108,6 +108,14 @@ internal class ThemeStudioViewModel(
         }
     }
 
+    fun selectAppFont(fontId: String) {
+        _uiState.update { state ->
+            state.copy(
+                draft = state.draft.copy(appFontId = fontId),
+            )
+        }
+    }
+
     fun skipOnboarding(onDone: () -> Unit) {
         viewModelScope.launch {
             repository.preferencesStore.updateTheme { it.copy(hasCompletedOnboarding = true) }

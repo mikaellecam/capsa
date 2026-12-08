@@ -106,6 +106,7 @@ class ThemePreferencesStore(
             surfaceTintStrength = (prefs[KEY_SURFACE_TINT_STRENGTH] ?: defaults.surfaceTintStrength)
                 .coerceIn(0f, 0.15f),
             useMaterialYou = prefs[KEY_USE_MATERIAL_YOU] ?: defaults.useMaterialYou,
+            appFontId = prefs[KEY_APP_FONT_ID] ?: defaults.appFontId,
             hasCompletedOnboarding = prefs[KEY_HAS_COMPLETED_ONBOARDING]
                 ?: defaults.hasCompletedOnboarding,
         )
@@ -117,6 +118,7 @@ class ThemePreferencesStore(
         prefs[KEY_CUSTOM_ACCENT_ARGB] = value.customAccentArgb
         prefs[KEY_SURFACE_TINT_STRENGTH] = value.surfaceTintStrength.coerceIn(0f, 0.15f)
         prefs[KEY_USE_MATERIAL_YOU] = value.useMaterialYou
+        prefs[KEY_APP_FONT_ID] = value.appFontId
         prefs[KEY_HAS_COMPLETED_ONBOARDING] = value.hasCompletedOnboarding
     }
 
@@ -179,6 +181,7 @@ class ThemePreferencesStore(
         val KEY_CUSTOM_ACCENT_ARGB = longPreferencesKey("theme_custom_accent_argb")
         val KEY_SURFACE_TINT_STRENGTH = floatPreferencesKey("theme_surface_tint_strength")
         val KEY_USE_MATERIAL_YOU = booleanPreferencesKey("theme_use_material_you")
+        val KEY_APP_FONT_ID = stringPreferencesKey("theme_app_font_id")
         val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
 
         val KEY_BOOK_FONT_FAMILY = stringPreferencesKey("book_font_family")

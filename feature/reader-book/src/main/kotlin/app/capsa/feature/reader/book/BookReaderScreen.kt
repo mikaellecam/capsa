@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.model.AnnotationType
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
@@ -88,11 +89,19 @@ fun BookReaderScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = rememberReaderChromePalette(uiState.readerPrefs.theme)
     val epubController = remember(workId) { PaginatedEpubController() }
+    val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
+    val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
     var pendingNoteQuote by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(uiState.readerPrefs) {
+    LaunchedEffect(uiState.readerPrefs, installedFonts) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
-            epubController.applyStyle(uiState.readerPrefs)
+            val installedFont = fontManager.findInstalledFont(uiState.readerPrefs.fontFamily)
+            val fontFaceCss = fontManager.buildReaderFontFaceCss(uiState.readerPrefs.fontFamily)
+            epubController.applyStyle(
+                preferences = uiState.readerPrefs,
+                installedFont = installedFont,
+                fontFaceCss = fontFaceCss,
+            )
         }
     }
 

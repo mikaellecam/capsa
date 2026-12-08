@@ -1,5 +1,6 @@
 package app.capsa.feature.reader.book
 
+import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderPreferences
 import java.util.Locale
 import java.util.UUID
@@ -17,9 +18,11 @@ fun buildStyledReaderHtml(
     preferences: BookReaderPreferences,
     highlightQuotes: List<String> = emptyList(),
     startAtEnd: Boolean = false,
+    installedFont: InstalledFont? = null,
+    customFontFaceCss: String = "",
 ): String {
     val palette = readerHtmlPalette(preferences.theme)
-    val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily)
+    val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily, installedFont)
     val safeFontSize = preferences.fontSizeSp.coerceIn(12f, 32f)
     val safeLineHeight = preferences.lineHeight.coerceIn(1.1f, 2.4f)
     val safeMargin = preferences.horizontalMarginDp.coerceIn(10, 64)
@@ -54,7 +57,10 @@ fun buildStyledReaderHtml(
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$scriptNonce'; img-src https://capsa.local data:;" />
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$scriptNonce'; img-src https://capsa.local data:; font-src https://capsa.local;" />
+          <style id="capsa-custom-font">
+            $customFontFaceCss
+          </style>
           <style>
             $styleBlock
           </style>
@@ -77,9 +83,19 @@ fun buildStyledReaderHtml(
  * Generates a lightweight JS call that reflows virtual pages live when font size, spacing,
  * margins, or theme change — zero WebView reload flash and exact reading position preserved.
  */
-fun buildLiveStyleUpdateJs(preferences: BookReaderPreferences): String {
+fun buildLiveStyleUpdateJs(
+    preferences: BookReaderPreferences,
+    installedFont: InstalledFont? = null,
+    customFontFaceCss: String = "",
+): String {
     val palette = readerHtmlPalette(preferences.theme)
-    val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily).replace("'", "\\'")
+    val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily, installedFont)
+        .replace("'", "\\'")
+    val escapedFontFace = customFontFaceCss
+        .replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("\r", "")
+        .replace("\n", "\\n")
     val safeFontSize = preferences.fontSizeSp.coerceIn(12f, 32f)
     val safeLineHeight = preferences.lineHeight.coerceIn(1.1f, 2.4f)
     val safeMargin = preferences.horizontalMarginDp.coerceIn(10, 64)
@@ -90,6 +106,7 @@ fun buildLiveStyleUpdateJs(preferences: BookReaderPreferences): String {
             lineHeight: $safeLineHeight,
             marginPx: $safeMargin,
             fontFamily: '$cssFontFamily',
+            fontFaceCss: '$escapedFontFace',
             bgHex: '${palette.backgroundHex}',
             textHex: '${palette.textHex}',
             headingHex: '${palette.headingHex}',
@@ -310,6 +327,12 @@ private fun buildPaginatorStyleAndBootJs(): String = """
     function applyStyle(cfg) {
       const ratio = totalPages > 1 ? (currentPage / (totalPages - 1)) : 0;
       const root = document.documentElement.style;
+      if (typeof cfg.fontFaceCss === 'string') {
+        const fontStyleEl = document.getElementById('capsa-custom-font');
+        if (fontStyleEl && fontStyleEl.textContent !== cfg.fontFaceCss) {
+          fontStyleEl.textContent = cfg.fontFaceCss;
+        }
+      }
       if (cfg.fontSizePx) root.setProperty('--font-size', cfg.fontSizePx + 'px');
       if (cfg.lineHeight) root.setProperty('--line-height', String(cfg.lineHeight));
       if (cfg.marginPx) {
@@ -327,12 +350,16 @@ private fun buildPaginatorStyleAndBootJs(): String = """
       if (cfg.highlightBgCss) root.setProperty('--highlight-bg', cfg.highlightBgCss);
       if (cfg.highlightBorderCss) root.setProperty('--highlight-border', cfg.highlightBorderCss);
 
-      requestAnimationFrame(function() {
+      const reflow = function() {
         totalPages = computeTotalPages();
         currentPage = Math.max(0, Math.min(totalPages - 1, Math.round(ratio * (totalPages - 1))));
         applyTransform(0, false);
         notify();
-      });
+      };
+      requestAnimationFrame(reflow);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function() { requestAnimationFrame(reflow); });
+      }
     }
 
     let userNavigated = false;
@@ -368,6 +395,9 @@ private fun buildPaginatorStyleAndBootJs(): String = """
       currentPage = startAtEnd ? (totalPages - 1) : 0;
       applyTransform(0, false);
       notify();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function() { recalcLayout(true); });
+      }
       setTimeout(function() { recalcLayout(true); }, 100);
       setTimeout(function() { recalcLayout(true); }, 320);
     }
