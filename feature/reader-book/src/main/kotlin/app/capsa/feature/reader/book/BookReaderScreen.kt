@@ -28,7 +28,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,11 +42,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.AnnotationType
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
 import app.capsa.feature.reader.book.components.ReaderBottomHud
 import app.capsa.feature.reader.book.components.ReaderChromePalette
+import app.capsa.feature.reader.book.components.ReaderSelectionMenu
 import app.capsa.feature.reader.book.components.ReaderTopBar
+import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
 import app.capsa.feature.reader.book.dictionary.ExternalDictionaryLauncher
@@ -83,6 +88,7 @@ fun BookReaderScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val palette = rememberReaderChromePalette(uiState.readerPrefs.theme)
     val epubController = remember(workId) { PaginatedEpubController() }
+    var pendingNoteQuote by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uiState.readerPrefs) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
@@ -106,14 +112,75 @@ fun BookReaderScreen(
             viewModel = viewModel,
         )
 
-        if (!uiState.hudVisible &&
-            uiState.activeContent !is ActiveBookContent.Loading &&
-            uiState.activeContent !is ActiveBookContent.Unavailable
-        ) {
+        val showMinimalFooter = !uiState.hudVisible &&
+            uiState.activeSelection == null &&
+            uiState.hasReadableContent
+        if (showMinimalFooter) {
             ReaderMinimalPageFooter(
                 uiState = uiState,
                 palette = palette,
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+
+        val activeSelection = uiState.activeSelection
+        if (activeSelection != null) {
+            val dockAtTop = activeSelection.bottomRatio > 0.56f
+            ReaderSelectionMenu(
+                selection = activeSelection,
+                palette = palette,
+                onHighlight = { swatch ->
+                    epubController.highlightSelection(swatch.cssClass)
+                    viewModel.addAnnotation(
+                        type = AnnotationType.HIGHLIGHT,
+                        quote = activeSelection.text,
+                        note = "",
+                        colorHex = swatch.colorHex,
+                    )
+                    viewModel.onSelectionChanged(null)
+                },
+                onAddNote = {
+                    pendingNoteQuote = activeSelection.text
+                },
+                onDefine = {
+                    epubController.clearSelection()
+                    viewModel.lookupWord(activeSelection.cleanLookupWord)
+                },
+                onTranslate = {
+                    val launched = ExternalDictionaryLauncher.launchTranslation(
+                        context = context,
+                        rawText = activeSelection.text,
+                    )
+                    if (!launched) {
+                        viewModel.showFeedback("No translator app installed")
+                    }
+                    epubController.clearSelection()
+                    viewModel.onSelectionChanged(null)
+                },
+                onCopy = {
+                    copyToClipboard(context, activeSelection.text)
+                    epubController.clearSelection()
+                    viewModel.onSelectionChanged(null)
+                    viewModel.showFeedback("Copied to clipboard")
+                },
+                onSearchInBook = {
+                    val searchPhrase = activeSelection.text.take(60)
+                    epubController.clearSelection()
+                    viewModel.onSelectionChanged(null)
+                    viewModel.setActiveSheet(
+                        mode = ReaderSheetMode.TOC_AND_SEARCH,
+                        initialTocSearch = searchPhrase,
+                    )
+                },
+                onDismiss = {
+                    epubController.clearSelection()
+                    viewModel.onSelectionChanged(null)
+                },
+                modifier = Modifier
+                    .align(if (dockAtTop) Alignment.TopCenter else Alignment.BottomCenter)
+                    .then(
+                        if (dockAtTop) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding(),
+                    ),
             )
         }
 
@@ -215,6 +282,25 @@ fun BookReaderScreen(
         context = context,
         viewModel = viewModel,
     )
+
+    pendingNoteQuote?.let { quote ->
+        SelectionNoteDialog(
+            selectedQuote = quote,
+            palette = palette,
+            onSave = { noteText, colorHex ->
+                epubController.highlightSelection(cssClassForColorHex(colorHex))
+                viewModel.addAnnotation(
+                    type = AnnotationType.NOTE,
+                    quote = quote,
+                    note = noteText,
+                    colorHex = colorHex,
+                )
+                viewModel.onSelectionChanged(null)
+                pendingNoteQuote = null
+            },
+            onDismiss = { pendingNoteQuote = null },
+        )
+    }
 }
 
 @Composable
@@ -237,12 +323,14 @@ private fun ReaderCanvasContent(
                     html = html,
                     canvasColor = palette.canvasBg,
                     controller = epubController,
+                    hasActiveSelection = uiState.activeSelection != null,
                     resourceProvider = content.engine::readResource,
                     onToggleHud = viewModel::toggleHud,
                     onPaginationChanged = viewModel::onPaginationChanged,
                     onRequestNextChapter = viewModel::requestNextChapter,
                     onRequestPrevChapter = viewModel::requestPrevChapter,
                     onLookupWord = viewModel::lookupWord,
+                    onSelectionChanged = viewModel::onSelectionChanged,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -374,6 +462,7 @@ private fun ReaderModalSheets(
                 chapters = uiState.tocEntries,
                 chapterPageCounts = uiState.chapterPageCounts,
                 currentIndex = uiState.currentIndex,
+                initialSearchQuery = uiState.tocInitialSearchQuery,
                 palette = palette,
                 canSearch = uiState.canSearchInBook,
                 onSearch = viewModel::searchInBook,
@@ -438,6 +527,13 @@ private fun ReaderModalSheets(
             )
         }
     }
+}
+
+private fun cssClassForColorHex(colorHex: String): String = when (colorHex.uppercase()) {
+    "#7FA68E" -> "annotation-sage"
+    "#818CF8" -> "annotation-indigo"
+    "#E06C62" -> "annotation-crimson"
+    else -> "annotation-amber"
 }
 
 private fun copyToClipboard(context: Context, text: String) {

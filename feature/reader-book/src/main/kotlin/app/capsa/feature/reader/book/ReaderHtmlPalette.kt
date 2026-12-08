@@ -78,7 +78,8 @@ internal fun buildReaderCss(
     safeMargin: Int,
 ): String = buildString {
     appendLine(buildReaderLayoutCss(palette, cssFontFamily, safeFontSize, safeLineHeight, safeMargin))
-    append(buildReaderTypographyCss())
+    appendLine(buildReaderTypographyCss())
+    append(buildReaderHighlightCss())
 }
 
 private fun buildReaderLayoutCss(
@@ -126,8 +127,12 @@ private fun buildReaderLayoutCss(
       line-height: var(--line-height);
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
-      user-select: none;
-      -webkit-user-select: none;
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: none;
+    }
+    ::selection {
+      background: var(--highlight-bg);
     }
     #capsa-viewport {
       position: fixed;
@@ -171,6 +176,8 @@ private fun buildReaderTypographyCss(): String = """
       margin-bottom: 18px;
       break-after: avoid;
       page-break-after: avoid;
+      user-select: none;
+      -webkit-user-select: none;
     }
     h1, h2, h3, h4 {
       color: var(--heading);
@@ -208,6 +215,8 @@ private fun buildReaderTypographyCss(): String = """
       border-radius: 6px;
       break-inside: avoid;
       page-break-inside: avoid;
+      user-select: none;
+      -webkit-user-select: none;
     }
     #capsa-pages.image-chapter > div,
     #capsa-pages.image-chapter > p,
@@ -222,6 +231,8 @@ private fun buildReaderTypographyCss(): String = """
       justify-content: center;
       break-inside: avoid;
       page-break-inside: avoid;
+      user-select: none;
+      -webkit-user-select: none;
     }
     #capsa-pages.image-chapter img,
     #capsa-pages.image-chapter svg {
@@ -258,9 +269,30 @@ private fun buildReaderTypographyCss(): String = """
       text-decoration-color: var(--dict-underline);
       text-underline-offset: 4px;
     }
+""".trimIndent()
+
+private fun buildReaderHighlightCss(): String = """
     .annotation-amber {
       background-color: var(--highlight-bg);
       border-bottom: 1px solid var(--highlight-border);
+      border-radius: 2px;
+      padding: 1px 0;
+    }
+    .annotation-sage {
+      background-color: rgba(127, 166, 142, 0.24);
+      border-bottom: 1px solid rgba(127, 166, 142, 0.6);
+      border-radius: 2px;
+      padding: 1px 0;
+    }
+    .annotation-indigo {
+      background-color: rgba(129, 140, 248, 0.22);
+      border-bottom: 1px solid rgba(129, 140, 248, 0.58);
+      border-radius: 2px;
+      padding: 1px 0;
+    }
+    .annotation-crimson {
+      background-color: rgba(224, 108, 98, 0.22);
+      border-bottom: 1px solid rgba(224, 108, 98, 0.58);
       border-radius: 2px;
       padding: 1px 0;
     }

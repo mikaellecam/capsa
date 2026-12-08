@@ -28,6 +28,8 @@ internal data class BookReaderUiState(
     val isBookmarked: Boolean = false,
     val hudVisible: Boolean = false,
     val activeSheet: ReaderSheetMode = ReaderSheetMode.NONE,
+    val activeSelection: ReaderTextSelection? = null,
+    val tocInitialSearchQuery: String = "",
     val dictionaryQuery: String = "",
     val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),
     val bookGlossary: List<BookGlossaryEntry> = emptyList(),
@@ -38,6 +40,10 @@ internal data class BookReaderUiState(
 ) {
     val isPdf: Boolean
         get() = activeContent is ActiveBookContent.Pdf
+
+    val hasReadableContent: Boolean
+        get() = activeContent !is ActiveBookContent.Loading &&
+            activeContent !is ActiveBookContent.Unavailable
 }
 
 internal sealed interface ActiveBookContent {
@@ -62,6 +68,21 @@ internal enum class ReaderSheetMode {
     TYPOGRAPHY,
     ANNOTATIONS,
     DICTIONARY,
+}
+
+internal data class ReaderTextSelection(
+    val text: String,
+    val topRatio: Float,
+    val bottomRatio: Float,
+) {
+    val isSingleWord: Boolean
+        get() {
+            val cleaned = text.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
+            return cleaned.isNotEmpty() && cleaned.length <= 40 && !cleaned.any { it.isWhitespace() }
+        }
+
+    val cleanLookupWord: String
+        get() = text.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
 }
 
 internal data class BookGlossaryEntry(

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import app.capsa.core.model.BookResource
+import app.capsa.feature.reader.book.ReaderTextSelection
 import java.io.ByteArrayInputStream
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
@@ -36,21 +37,25 @@ internal fun PaginatedEpubWebView(
     html: String,
     canvasColor: Color,
     controller: PaginatedEpubController,
+    hasActiveSelection: Boolean,
     resourceProvider: (String) -> BookResource?,
     onToggleHud: () -> Unit,
     onPaginationChanged: (Int, Int) -> Unit,
     onRequestNextChapter: () -> Unit,
     onRequestPrevChapter: () -> Unit,
     onLookupWord: (String) -> Unit,
+    onSelectionChanged: (ReaderTextSelection?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val resourceProviderRef = remember { AtomicReference(resourceProvider) }
     resourceProviderRef.set(resourceProvider)
+    val latestHasActiveSelection by rememberUpdatedState(hasActiveSelection)
     val latestOnToggleHud by rememberUpdatedState(onToggleHud)
     val latestOnPaginationChanged by rememberUpdatedState(onPaginationChanged)
     val latestOnNextChapter by rememberUpdatedState(onRequestNextChapter)
     val latestOnPrevChapter by rememberUpdatedState(onRequestPrevChapter)
     val latestOnLookupWord by rememberUpdatedState(onLookupWord)
+    val latestOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
 
     val canvasColorInt = remember(canvasColor) { canvasColor.toAndroidColorInt() }
     var lastLoadedHtml by remember { mutableStateOf<String?>(null) }
@@ -59,7 +64,7 @@ internal fun PaginatedEpubWebView(
         modifier = modifier,
         factory = { ctx ->
             val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
-            WebView(ctx).apply {
+            CapsaReaderWebView(ctx).apply {
                 setBackgroundColor(canvasColorInt)
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
@@ -71,7 +76,7 @@ internal fun PaginatedEpubWebView(
                     onPaginationChanged = { page, total -> latestOnPaginationChanged(page, total) },
                     onNextChapter = { latestOnNextChapter() },
                     onPrevChapter = { latestOnPrevChapter() },
-                    onWordLongPressed = { word -> latestOnLookupWord(word) },
+                    onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
                 )
                 addJavascriptInterface(bridge, BRIDGE_NAME)
                 webChromeClient = createReaderWebChromeClient()
@@ -83,6 +88,7 @@ internal fun PaginatedEpubWebView(
                 setOnTouchListener(
                     EpubTouchGestureListener(
                         touchSlop = touchSlop,
+                        hasActiveSelection = { latestHasActiveSelection },
                         onToggleHud = { latestOnToggleHud() },
                     ),
                 )
@@ -137,7 +143,7 @@ private class CapsaWebViewBridge(
     private val onPaginationChanged: (Int, Int) -> Unit,
     private val onNextChapter: () -> Unit,
     private val onPrevChapter: () -> Unit,
-    private val onWordLongPressed: (String) -> Unit,
+    private val onSelectionChanged: (ReaderTextSelection?) -> Unit,
 ) {
     @JavascriptInterface
     fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
@@ -155,10 +161,18 @@ private class CapsaWebViewBridge(
     }
 
     @JavascriptInterface
-    fun onWordLongPressed(word: String) {
-        if (word.isNotBlank()) {
-            postToUi { onWordLongPressed.invoke(word) }
+    fun onSelectionChanged(text: String, topRatio: Float, bottomRatio: Float) {
+        val cleaned = text.trim()
+        val selection = if (cleaned.isEmpty()) {
+            null
+        } else {
+            ReaderTextSelection(
+                text = cleaned,
+                topRatio = topRatio.coerceIn(0f, 1f),
+                bottomRatio = bottomRatio.coerceIn(0f, 1f),
+            )
         }
+        postToUi { onSelectionChanged.invoke(selection) }
     }
 }
 

@@ -41,4 +41,16 @@ internal class PaginatedEpubController {
         val prefs = latestPreferences ?: return
         view.evaluateJavascript(buildLiveStyleUpdateJs(prefs), null)
     }
+
+    fun clearSelection() {
+        webView?.evaluateJavascript("window.__capsa && window.__capsa.clearSelection();", null)
+    }
+
+    fun highlightSelection(cssClass: String) {
+        val safeClass = cssClass.replace("'", "")
+        webView?.evaluateJavascript(
+            "window.__capsa && window.__capsa.highlightSelection('$safeClass');",
+            null,
+        )
+    }
 }

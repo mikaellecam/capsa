@@ -15,6 +15,7 @@ internal object ExternalDictionaryLauncher {
     private const val EXTRA_COLORDICT_QUERY = "EXTRA_QUERY"
     private const val ACTION_AARD2_LOOKUP = "aard2.lookup"
     private const val ACTION_DEFINE = "android.intent.action.DEFINE"
+    private const val ACTION_TRANSLATE = "android.intent.action.TRANSLATE"
 
     fun launchLookup(context: Context, rawWord: String): Boolean {
         val word = rawWord.trim()
@@ -36,7 +37,27 @@ internal object ExternalDictionaryLauncher {
                 putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
             },
         )
+        return tryLaunchFirstResolved(context, candidates)
+    }
 
+    fun launchTranslation(context: Context, rawText: String): Boolean {
+        val text = rawText.trim()
+        if (text.isEmpty()) return false
+
+        val candidates = listOf(
+            Intent(ACTION_TRANSLATE).apply {
+                putExtra(Intent.EXTRA_TEXT, text)
+            },
+            Intent(Intent.ACTION_PROCESS_TEXT).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+                putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+            },
+        )
+        return tryLaunchFirstResolved(context, candidates)
+    }
+
+    private fun tryLaunchFirstResolved(context: Context, candidates: List<Intent>): Boolean {
         val pm = context.packageManager
         for (intent in candidates) {
             if (intent.resolveActivity(pm) != null) {

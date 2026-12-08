@@ -1,37 +1,36 @@
 package app.capsa.feature.reader.book.components
 
 import android.annotation.SuppressLint
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
-import android.view.ViewConfiguration
 import android.webkit.WebView
 import kotlin.math.abs
 
 /**
- * Handles horizontal 1:1 page drag, Left/Right tap zones, Center HUD toggle,
- * and long-press word lookup directly on the paginated EPUB WebView.
+ * Handles horizontal 1:1 page drag, Left/Right tap zones, and Center HUD toggle on the
+ * paginated EPUB WebView while yielding completely to Chromium during native text selection
+ * so the user can long-press any word and drag start/end handles across full sentences.
  */
 internal class EpubTouchGestureListener(
     private val touchSlop: Float,
+    private val hasActiveSelection: () -> Boolean,
     private val onToggleHud: () -> Unit,
 ) : View.OnTouchListener {
 
-    private val longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong()
     private var downX = 0f
     private var downY = 0f
+    private var downTimeMs = 0L
     private var draggingHorizontally = false
-    private var longPressTriggered = false
+    private var gestureDelegatedToSelection = false
     private var velocityTracker: VelocityTracker? = null
-    private var pendingLongPress: Runnable? = null
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         val webView = view as? WebView ?: return false
         val density = webView.resources.displayMetrics.density.coerceAtLeast(1f)
         return when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> handleDown(webView, event, density)
+            MotionEvent.ACTION_DOWN -> handleDown(event)
             MotionEvent.ACTION_MOVE -> handleMove(webView, event, density)
             MotionEvent.ACTION_UP -> handleUp(webView, event, density)
             MotionEvent.ACTION_CANCEL -> handleCancel(webView)
@@ -39,25 +38,29 @@ internal class EpubTouchGestureListener(
         }
     }
 
-    private fun handleDown(webView: WebView, event: MotionEvent, density: Float): Boolean {
+    private fun handleDown(event: MotionEvent): Boolean {
         downX = event.x
         downY = event.y
+        downTimeMs = event.eventTime
         draggingHorizontally = false
-        longPressTriggered = false
+        gestureDelegatedToSelection = hasActiveSelection()
         velocityTracker?.recycle()
-        velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
-        scheduleLongPress(webView, event.x / density, event.y / density)
+        velocityTracker = if (gestureDelegatedToSelection) {
+            null
+        } else {
+            VelocityTracker.obtain().apply { addMovement(event) }
+        }
         return false
     }
 
     private fun handleMove(webView: WebView, event: MotionEvent, density: Float): Boolean {
+        if (gestureDelegatedToSelection || hasActiveSelection()) {
+            gestureDelegatedToSelection = true
+            return false
+        }
         velocityTracker?.addMovement(event)
         val dx = event.x - downX
         val dy = event.y - downY
-        if (abs(dx) > touchSlop || abs(dy) > touchSlop) {
-            cancelPendingLongPress(webView)
-        }
-        if (longPressTriggered) return true
         if (!draggingHorizontally && isHorizontalDragStart(dx, dy)) {
             draggingHorizontally = true
         }
@@ -71,20 +74,24 @@ internal class EpubTouchGestureListener(
     }
 
     private fun handleUp(webView: WebView, event: MotionEvent, density: Float): Boolean {
-        cancelPendingLongPress(webView)
+        val hadSelection = gestureDelegatedToSelection || hasActiveSelection()
+        gestureDelegatedToSelection = false
+        if (hadSelection) {
+            releaseVelocityTracker()
+            return false
+        }
         velocityTracker?.addMovement(event)
         velocityTracker?.computeCurrentVelocity(1000)
         val vxCss = (velocityTracker?.xVelocity ?: 0f) / density
         releaseVelocityTracker()
 
-        if (longPressTriggered) {
-            longPressTriggered = false
-            return true
-        }
         val dx = event.x - downX
         val dy = event.y - downY
+        val pressDurationMs = event.eventTime - downTimeMs
         return when {
             draggingHorizontally -> finishHorizontalDrag(webView, dx / density, vxCss)
+            // Long presses (>= 360ms) belong to Chromium's native text selection.
+            pressDurationMs >= LONG_PRESS_YIELD_MS -> false
             isWithinTapSlop(dx, dy) -> handleTap(webView, event.x)
             else -> true
         }
@@ -116,33 +123,13 @@ internal class EpubTouchGestureListener(
     }
 
     private fun handleCancel(webView: WebView): Boolean {
-        cancelPendingLongPress(webView)
         releaseVelocityTracker()
-        longPressTriggered = false
+        gestureDelegatedToSelection = false
         if (draggingHorizontally) {
             webView.evaluateJavascript("window.__capsa && window.__capsa.endDrag(0, 0);", null)
             draggingHorizontally = false
         }
         return false
-    }
-
-    private fun scheduleLongPress(webView: WebView, xCss: Float, yCss: Float) {
-        cancelPendingLongPress(webView)
-        val runnable = Runnable {
-            longPressTriggered = true
-            webView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            webView.evaluateJavascript(
-                "window.__capsa && window.__capsa.wordAtPoint($xCss, $yCss);",
-                null,
-            )
-        }
-        pendingLongPress = runnable
-        webView.postDelayed(runnable, longPressTimeoutMs)
-    }
-
-    private fun cancelPendingLongPress(webView: WebView) {
-        pendingLongPress?.let { webView.removeCallbacks(it) }
-        pendingLongPress = null
     }
 
     private fun isHorizontalDragStart(dx: Float, dy: Float): Boolean =
@@ -160,5 +147,6 @@ internal class EpubTouchGestureListener(
         private const val HORIZONTAL_BIAS = 0.85f
         private const val LEFT_TAP_ZONE = 0.28f
         private const val RIGHT_TAP_ZONE = 0.72f
+        private const val LONG_PRESS_YIELD_MS = 360L
     }
 }

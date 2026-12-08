@@ -53,6 +53,7 @@ internal fun TocAndSearchSheet(
     chapters: List<BookChapterEntry>,
     chapterPageCounts: Map<Int, Int>,
     currentIndex: Int,
+    initialSearchQuery: String = "",
     palette: ReaderChromePalette,
     canSearch: Boolean,
     onSearch: suspend (String) -> List<BookSearchHit>,
@@ -60,8 +61,8 @@ internal fun TocAndSearchSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var searchMode by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchMode by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery.isNotBlank()) }
+    var searchQuery by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery) }
     var searchHits by remember { mutableStateOf<List<BookSearchHit>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
 

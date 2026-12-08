@@ -70,13 +70,31 @@ internal class BookReaderViewModel(
         _uiState.update { it.copy(hudVisible = !it.hudVisible) }
     }
 
-    fun setActiveSheet(mode: ReaderSheetMode) {
-        _uiState.update { it.copy(activeSheet = mode) }
+    fun setActiveSheet(mode: ReaderSheetMode, initialTocSearch: String = "") {
+        _uiState.update {
+            it.copy(
+                activeSheet = mode,
+                tocInitialSearchQuery = if (mode == ReaderSheetMode.TOC_AND_SEARCH) initialTocSearch else "",
+            )
+        }
+    }
+
+    fun onSelectionChanged(selection: ReaderTextSelection?) {
+        _uiState.update { state ->
+            state.copy(
+                activeSelection = selection,
+                hudVisible = if (selection != null) false else state.hudVisible,
+            )
+        }
     }
 
     fun lookupWord(word: String) {
         _uiState.update {
-            it.copy(dictionaryQuery = word, activeSheet = ReaderSheetMode.DICTIONARY)
+            it.copy(
+                dictionaryQuery = word,
+                activeSelection = null,
+                activeSheet = ReaderSheetMode.DICTIONARY,
+            )
         }
     }
 
@@ -413,6 +431,7 @@ internal class BookReaderViewModel(
                 unitLabel = unitLabel,
                 currentVirtualPage = 0,
                 totalVirtualPages = 1,
+                activeSelection = null,
                 overallProgressFraction = progress,
                 styledHtml = if (it.activeContent is ActiveBookContent.Epub) null else it.styledHtml,
                 isBookmarked = findCurrentBookmark(latestAnnotations, safeIndex) != null,

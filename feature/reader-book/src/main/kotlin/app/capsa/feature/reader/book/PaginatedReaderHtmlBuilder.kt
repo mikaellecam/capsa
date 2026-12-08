@@ -144,7 +144,7 @@ private fun buildPaginatorScript(
     appendLine("""<script nonce="$scriptNonce">""")
     appendLine("  (function() {")
     appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd))
-    appendLine(buildWordLookupJs())
+    appendLine(buildSelectionJs())
     appendLine(buildPaginatorStyleAndBootJs())
     appendLine("  })();")
     append("</script>")
@@ -244,33 +244,66 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
     }
 """.trimIndent()
 
-private fun buildWordLookupJs(): String = """
-    function wordAtPoint(xCss, yCss) {
-      let range = null;
-      if (document.caretRangeFromPoint) {
-        range = document.caretRangeFromPoint(xCss, yCss);
-      } else if (document.caretPositionFromPoint) {
-        const pos = document.caretPositionFromPoint(xCss, yCss);
-        if (pos && pos.offsetNode) {
-          range = document.createRange();
-          range.setStart(pos.offsetNode, pos.offset);
+private fun buildSelectionJs(): String = """
+    let selectionDebounce = null;
+    let lastNotifiedSelection = '';
+
+    function emitSelectionState() {
+      if (!window.CapsaBridge || !window.CapsaBridge.onSelectionChanged) return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+        if (lastNotifiedSelection !== '') {
+          lastNotifiedSelection = '';
+          window.CapsaBridge.onSelectionChanged('', 0, 0);
+        }
+        return;
+      }
+      const rawText = (sel.toString() || '').replace(/\s+/g, ' ').trim();
+      if (!rawText) {
+        if (lastNotifiedSelection !== '') {
+          lastNotifiedSelection = '';
+          window.CapsaBridge.onSelectionChanged('', 0, 0);
+        }
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      const vh = Math.max(1, window.innerHeight || 1);
+      const topRatio = Math.max(0, Math.min(1, rect.top / vh));
+      const bottomRatio = Math.max(0, Math.min(1, rect.bottom / vh));
+      lastNotifiedSelection = rawText;
+      window.CapsaBridge.onSelectionChanged(rawText, topRatio, bottomRatio);
+    }
+
+    function clearSelection() {
+      const sel = window.getSelection();
+      if (sel) sel.removeAllRanges();
+      if (lastNotifiedSelection !== '') {
+        lastNotifiedSelection = '';
+        if (window.CapsaBridge && window.CapsaBridge.onSelectionChanged) {
+          window.CapsaBridge.onSelectionChanged('', 0, 0);
         }
       }
-      if (!range || !range.startContainer || range.startContainer.nodeType !== Node.TEXT_NODE) {
-        return '';
-      }
-      const text = range.startContainer.textContent || '';
-      let start = range.startOffset;
-      let end = range.startOffset;
-      const isWordChar = function(ch) { return /[A-Za-z0-9\u00C0-\u024F'\-]/.test(ch); };
-      while (start > 0 && isWordChar(text.charAt(start - 1))) start--;
-      while (end < text.length && isWordChar(text.charAt(end))) end++;
-      const word = text.slice(start, end).replace(/^['\-]+|['\-]+$/g, '');
-      if (word.length >= 2 && window.CapsaBridge && window.CapsaBridge.onWordLongPressed) {
-        window.CapsaBridge.onWordLongPressed(word);
-      }
-      return word;
     }
+
+    function highlightSelection(cssClass) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      try {
+        const range = sel.getRangeAt(0);
+        const span = document.createElement('span');
+        span.className = cssClass || 'annotation-amber';
+        range.surroundContents(span);
+      } catch (e) {
+        // Multi-node selections fall back to persisted highlight decoration on reload.
+      }
+      clearSelection();
+    }
+
+    document.addEventListener('selectionchange', function() {
+      if (selectionDebounce) clearTimeout(selectionDebounce);
+      selectionDebounce = setTimeout(emitSelectionState, 65);
+    });
 """.trimIndent()
 
 private fun buildPaginatorStyleAndBootJs(): String = """
@@ -358,7 +391,8 @@ private fun buildPaginatorStyleAndBootJs(): String = """
         endDrag(dx, velocityX);
       },
       applyStyle: applyStyle,
-      wordAtPoint: wordAtPoint,
+      clearSelection: clearSelection,
+      highlightSelection: highlightSelection,
       recalc: function() {
         recalcLayout(false);
       }
