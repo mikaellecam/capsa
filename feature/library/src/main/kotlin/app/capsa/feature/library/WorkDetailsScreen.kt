@@ -1,0 +1,384 @@
+package app.capsa.feature.library
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.capsa.core.database.CapsaRepository
+import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.SecurityGateBannerCard
+import app.capsa.core.model.SecurityReport
+import app.capsa.core.model.SecurityStatus
+import app.capsa.core.model.Work
+import app.capsa.feature.library.components.ChapterListRow
+import app.capsa.feature.library.components.ChapterPartRow
+import app.capsa.feature.library.components.LinkedSourceSection
+import app.capsa.feature.library.components.WorkChaptersEmptyCard
+import app.capsa.feature.library.components.WorkChaptersHeader
+import app.capsa.feature.library.components.WorkDetailsActionsSection
+import app.capsa.feature.library.components.WorkDetailsHeroSection
+import app.capsa.feature.library.components.WorkDetailsTopBar
+import app.capsa.feature.library.components.WorkSynopsisAndTagsSection
+import app.capsa.feature.library.dialogs.PersonalRatingDialog
+import app.capsa.feature.library.dialogs.ReadingStatusPickerDialog
+import app.capsa.feature.library.dialogs.SourceSecurityDialog
+
+private val LinkableFileMimeTypes = arrayOf(
+    "application/epub+zip",
+    "application/pdf",
+    "application/zip",
+    "application/x-cbz",
+    "application/vnd.comicbook+zip",
+    "application/octet-stream",
+    "*/*",
+)
+
+@Composable
+fun WorkDetailsScreen(
+    workId: String,
+    repository: CapsaRepository,
+    onBack: () -> Unit,
+    onOpenReader: (Work, Int) -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    val context = LocalContext.current
+    val viewModel: WorkDetailsViewModel = viewModel(
+        key = "work_details_$workId",
+        factory = WorkDetailsViewModel.factory(workId = workId, repository = repository),
+    )
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    var synopsisExpanded by rememberSaveable(workId) { mutableStateOf(false) }
+    var showStatusDialog by remember { mutableStateOf(false) }
+    var showRatingDialog by remember { mutableStateOf(false) }
+    var showSecurityDialog by remember { mutableStateOf(false) }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) viewModel.linkLocalFile(context, uri)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background),
+    ) {
+        WorkDetailsTopBar(
+            work = uiState.work,
+            onBack = onBack,
+            onToggleNextReads = viewModel::toggleNextReads,
+            onShare = { uiState.work?.let { shareWorkSummary(context, it) } },
+        )
+
+        val currentWork = uiState.work
+        if (currentWork == null) {
+            WorkDetailsLoadingState()
+        } else {
+            Box(modifier = Modifier.weight(1f)) {
+                WorkDetailsBody(
+                    work = currentWork,
+                    uiState = uiState,
+                    synopsisExpanded = synopsisExpanded,
+                    onToggleSynopsis = { synopsisExpanded = !synopsisExpanded },
+                    onOpenStatusPicker = { showStatusDialog = true },
+                    onOpenRatingDialog = { showRatingDialog = true },
+                    onOpenSecurityDialog = { showSecurityDialog = true },
+                    onToggleNextReads = viewModel::toggleNextReads,
+                    onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
+                    onOpenReader = onOpenReader,
+                )
+
+                WorkDetailsSecurityOverlay(
+                    report = uiState.linkSecurityReport,
+                    onDismiss = viewModel::dismissSecurityReport,
+                    onOpenReader = {
+                        viewModel.dismissSecurityReport()
+                        onOpenReader(currentWork, uiState.resumeChapterIndex)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+
+            if (showStatusDialog) {
+                ReadingStatusPickerDialog(
+                    currentStatus = currentWork.status,
+                    onSelect = { newStatus ->
+                        showStatusDialog = false
+                        viewModel.updateStatus(newStatus)
+                    },
+                    onDismiss = { showStatusDialog = false },
+                )
+            }
+
+            if (showRatingDialog) {
+                PersonalRatingDialog(
+                    workTitle = currentWork.title,
+                    initialRating = currentWork.personalRating,
+                    onSave = { newRating ->
+                        showRatingDialog = false
+                        viewModel.updateRating(newRating)
+                    },
+                    onDismiss = { showRatingDialog = false },
+                )
+            }
+
+            if (showSecurityDialog) {
+                SourceSecurityDialog(
+                    workTitle = currentWork.title,
+                    sources = uiState.sources,
+                    latestReport = uiState.linkSecurityReport,
+                    onImportFile = {
+                        showSecurityDialog = false
+                        filePickerLauncher.launch(LinkableFileMimeTypes)
+                    },
+                    onDismiss = { showSecurityDialog = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkDetailsLoadingState() {
+    val colors = LocalCapsaColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            color = colors.accent,
+            strokeWidth = 2.dp,
+        )
+    }
+}
+
+@Composable
+private fun WorkDetailsBody(
+    work: Work,
+    uiState: WorkDetailsUiState,
+    synopsisExpanded: Boolean,
+    onToggleSynopsis: () -> Unit,
+    onOpenStatusPicker: () -> Unit,
+    onOpenRatingDialog: () -> Unit,
+    onOpenSecurityDialog: () -> Unit,
+    onToggleNextReads: () -> Unit,
+    onImportFile: () -> Unit,
+    onOpenReader: (Work, Int) -> Unit,
+) {
+    val childrenByParent = remember(uiState.chapters, uiState.chapterParentMap) {
+        uiState.chapters.indices
+            .filter { idx -> uiState.chapterParentMap[idx] != null }
+            .groupBy { idx -> uiState.chapterParentMap[idx]!! }
+    }
+    val initialExpandedParts = remember(work.id, uiState.chapterParentMap, uiState.resumeChapterIndex) {
+        buildSet {
+            uiState.chapterParentMap[uiState.resumeChapterIndex]?.let(::add)
+            if (childrenByParent.containsKey(uiState.resumeChapterIndex)) {
+                add(uiState.resumeChapterIndex)
+            }
+        }
+    }
+    var expandedParts by remember(work.id, initialExpandedParts) {
+        mutableStateOf(initialExpandedParts)
+    }
+    val visibleChapterRows = remember(uiState.chapters, uiState.chapterParentMap, expandedParts) {
+        buildVisibleWorkChapterRows(
+            chaptersCount = uiState.chapters.size,
+            parentMap = uiState.chapterParentMap,
+            childrenByParent = childrenByParent,
+            expandedParts = expandedParts,
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 12.dp,
+            bottom = 48.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item(key = "hero_section") {
+            WorkDetailsHeroSection(
+                work = work,
+                primarySource = uiState.primarySource,
+                onOpenStatusPicker = onOpenStatusPicker,
+                onOpenRatingDialog = onOpenRatingDialog,
+            )
+        }
+
+        item(key = "actions_section") {
+            WorkDetailsActionsSection(
+                work = work,
+                primarySource = uiState.primarySource,
+                hasStarted = uiState.hasStarted,
+                onPrimaryAction = {
+                    if (uiState.sources.isNotEmpty()) {
+                        onOpenReader(work, uiState.resumeChapterIndex)
+                    } else {
+                        onImportFile()
+                    }
+                },
+                onToggleNextReads = onToggleNextReads,
+                onOpenRating = onOpenRatingDialog,
+                onImportFile = onImportFile,
+                onInspectSecurity = onOpenSecurityDialog,
+            )
+        }
+
+        if (!work.description.isNullOrBlank() || work.tags.isNotEmpty()) {
+            item(key = "synopsis_and_tags") {
+                WorkSynopsisAndTagsSection(
+                    description = work.description,
+                    tags = work.tags,
+                    synopsisExpanded = synopsisExpanded,
+                    onToggleSynopsis = onToggleSynopsis,
+                )
+            }
+        }
+
+        item(key = "linked_source_card") {
+            LinkedSourceSection(
+                sources = uiState.sources,
+                onImportFile = onImportFile,
+                onInspectSecurity = onOpenSecurityDialog,
+            )
+        }
+
+        item(key = "chapters_header") {
+            WorkChaptersHeader(
+                totalCount = uiState.chapters.size,
+                readCount = uiState.readChaptersCount,
+            )
+        }
+
+        if (uiState.chapters.isEmpty()) {
+            item(key = "chapters_empty") {
+                WorkChaptersEmptyCard(hasSources = uiState.sources.isNotEmpty())
+            }
+        } else {
+            items(
+                items = visibleChapterRows,
+                key = { row -> uiState.chapters[row.index].id },
+            ) { row ->
+                val chapter = uiState.chapters[row.index]
+                val childIndices = childrenByParent[row.index].orEmpty()
+                if (childIndices.isNotEmpty()) {
+                    val isExpanded = row.index in expandedParts
+                    val readChildren = childIndices.count { uiState.chapters[it].isRead }
+                    val hasInProgressChild = childIndices.any { idx ->
+                        val child = uiState.chapters[idx]
+                        !child.isRead && child.currentPage > 0
+                    }
+                    ChapterPartRow(
+                        partChapter = chapter,
+                        childCount = childIndices.size,
+                        readChildCount = readChildren,
+                        hasInProgressChild = hasInProgressChild,
+                        isExpanded = isExpanded,
+                        onToggleExpand = {
+                            expandedParts = if (isExpanded) {
+                                expandedParts - row.index
+                            } else {
+                                expandedParts + row.index
+                            }
+                        },
+                    )
+                } else {
+                    ChapterListRow(
+                        chapter = chapter,
+                        onClick = { onOpenReader(work, row.index) },
+                        modifier = Modifier.padding(start = if (row.isChild) 18.dp else 0.dp),
+                    )
+                }
+            }
+        }
+
+        item(key = "bottom_nav_spacer") {
+            Spacer(modifier = Modifier.navigationBarsPadding())
+        }
+    }
+}
+
+private data class WorkChapterRow(
+    val index: Int,
+    val isChild: Boolean,
+)
+
+private fun buildVisibleWorkChapterRows(
+    chaptersCount: Int,
+    parentMap: Map<Int, Int>,
+    childrenByParent: Map<Int, List<Int>>,
+    expandedParts: Set<Int>,
+): List<WorkChapterRow> = buildList {
+    for (idx in 0 until chaptersCount) {
+        val parent = parentMap[idx]
+        if (parent != null && parent in 0 until chaptersCount) continue
+        add(WorkChapterRow(index = idx, isChild = false))
+        if (idx in expandedParts) {
+            childrenByParent[idx].orEmpty().forEach { childIdx ->
+                add(WorkChapterRow(index = childIdx, isChild = true))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkDetailsSecurityOverlay(
+    report: SecurityReport?,
+    onDismiss: () -> Unit,
+    onOpenReader: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = report != null,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
+        modifier = modifier,
+    ) {
+        if (report != null) {
+            val canOpenWork = report.status == SecurityStatus.VERIFIED ||
+                report.status == SecurityStatus.SANITIZED
+            SecurityGateBannerCard(
+                report = report,
+                onDismiss = onDismiss,
+                onOpenWork = if (canOpenWork) onOpenReader else null,
+            )
+        }
+    }
+}

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Rankings</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,400;7..72,500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface-variant": "#c4c7c8",
+            "on-secondary-fixed": "#1a1c1f",
+            "primary": "#ffffff",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-primary-fixed-variant": "#454747",
+            "tertiary-container": "#e2e2e2",
+            "surface-container-high": "#242429",
+            "surface-container-highest": "#353434",
+            "outline-variant": "#444748",
+            "primary-fixed": "#e2e2e2",
+            "on-primary-container": "#636565",
+            "on-background": "#e5e2e1",
+            "error-container": "#93000a",
+            "primary-container": "#e2e2e2",
+            "surface": "#09090b",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "on-tertiary-container": "#636565",
+            "surface-dim": "#141313",
+            "surface-bright": "#3a3939",
+            "on-tertiary-fixed-variant": "#454747",
+            "primary-fixed-dim": "#c6c6c7",
+            "on-secondary-container": "#b8b8bc",
+            "on-error-container": "#ffdad6",
+            "outline": "#3f3f46",
+            "on-secondary": "#2f3034",
+            "secondary-container": "#48494c",
+            "surface-tint": "#c6c6c7",
+            "on-primary": "#2f3131",
+            "inverse-surface": "#e5e2e1",
+            "on-surface": "#fafafa",
+            "secondary-fixed-dim": "#c6c6ca",
+            "surface-container-low": "#1c1b1b",
+            "on-tertiary": "#2f3131",
+            "on-secondary-fixed-variant": "#45474a",
+            "tertiary": "#a1a1aa",
+            "surface-variant": "#353434",
+            "secondary-fixed": "#e2e2e6",
+            "tertiary-fixed": "#e2e2e2",
+            "inverse-on-surface": "#313030",
+            "surface-container": "#201f1f",
+            "inverse-primary": "#5d5f5f",
+            "error": "#f87171",
+            "on-error": "#690005",
+            "surface-container-lowest": "#0e0e0e",
+            "on-primary-fixed": "#1a1c1c",
+            "secondary": "#c6c6ca",
+            "background": "#141313"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "8px",
+            "space-lg": "24px",
+            "gutter": "12px",
+            "space-xl": "32px",
+            "space-xs": "4px",
+            "space-md": "16px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "body-base": [
+              "Inter"
+            ],
+            "reader-serif": [
+              "Literata"
+            ],
+            "label-caps": [
+              "Inter"
+            ],
+            "title-sm": [
+              "Inter"
+            ],
+            "display-lg": [
+              "Inter"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "meta-mono": [
+              "JetBrains Mono"
+            ]
+          },
+          "fontSize": {
+            "body-base": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "reader-serif": [
+              "17px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "label-caps": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.08em",
+                "fontWeight": "600"
+              }
+            ],
+            "title-sm": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "display-lg": [
+              "32px",
+              {
+                "lineHeight": "38px",
+                "letterSpacing": "-0.03em",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "26px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "meta-mono": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0",
+                "fontWeight": "500"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-base text-body-base antialiased selection:bg-primary selection:text-surface">
+<div class="max-w-md mx-auto min-h-screen bg-surface pb-28 relative">
+<!-- 1. Sticky Header -->
+<header class="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl px-4 py-3.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<h1 class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">Rankings</h1>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high border border-outline-variant font-meta-mono text-meta-mono text-on-surface-variant">10-pt</span>
+</div>
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-high border border-outline-variant text-on-surface font-title-sm text-title-sm hover:bg-surface-container-highest active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>New List</span>
+</button>
+</header>
+<!-- 2. Format Filter Row -->
+<section class="px-4 pt-1 pb-4">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar" id="filter-row">
+<button class="filter-chip shrink-0 px-4 py-1.5 rounded-full bg-primary text-surface font-title-sm text-title-sm active:scale-95 transition-all duration-200" data-filter="all" type="button">
+          All
+        </button>
+<button class="filter-chip shrink-0 px-4 py-1.5 rounded-full bg-surface-container-high border border-outline-variant text-on-surface-variant font-title-sm text-title-sm hover:text-on-surface active:scale-95 transition-all duration-200" data-filter="books" type="button">
+          Books
+        </button>
+<button class="filter-chip shrink-0 px-4 py-1.5 rounded-full bg-surface-container-high border border-outline-variant text-on-surface-variant font-title-sm text-title-sm hover:text-on-surface active:scale-95 transition-all duration-200" data-filter="manga" type="button">
+          Manga
+        </button>
+<button class="filter-chip shrink-0 px-4 py-1.5 rounded-full bg-surface-container-high border border-outline-variant text-on-surface-variant font-title-sm text-title-sm hover:text-on-surface active:scale-95 transition-all duration-200" data-filter="webtoons" type="button">
+          Webtoons
+        </button>
+</div>
+</section>
+<!-- 3. Interactive Tier List Card ("2026 Favorites Tier List") -->
+<section class="px-4 pb-6">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+<!-- Card Header -->
+<div class="px-4 py-3.5 flex items-center justify-between border-b border-outline-variant">
+<div>
+<h2 class="font-title-sm text-title-sm text-on-surface">2026 Favorites Tier List</h2>
+<p class="font-meta-mono text-meta-mono text-tertiary mt-0.5">Drag to reorder</p>
+</div>
+<button class="px-3 py-1 rounded-lg bg-surface-container-high border border-outline-variant text-on-surface font-label-caps text-label-caps hover:bg-surface-container-highest active:scale-95 transition-all duration-200" type="button">
+            Edit
+          </button>
+</div>
+<!-- Tier S -->
+<div class="flex items-stretch border-b border-outline-variant">
+<div class="w-12 shrink-0 flex items-center justify-center border-r border-outline-variant bg-surface-container">
+<span class="font-headline-md text-headline-md text-primary font-bold">S</span>
+</div>
+<div class="flex-1 p-3 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color manga cover art for Vagabond featuring a lone samurai standing beneath a sunlit bamboo grove with crisp ink linework, rich emerald greens, warm golden sunlight, and dynamic brush strokes in high-contrast editorial clarity." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCE9nMHAtfG3P3ubHXq0qTxl6u3rKpa8pmad4FhaACnj3Wfe03V0o385D7_TCETNNpybZiVqpKykfnf_x1L4OwaS3VoeiMWle9FtmwFxkZ4MrqZeRaerx8Q982dNyrcN2nMFSbweH0Yu5y1Pz9qfKk5ymzK07vCnqCj7mVJxHBfDMic7RUWSL1Mp4KlYk-Pxtcp1SrbDj246xgPaTZJE8udyVpBL8JH_baTnJWZkwpLHUDGOqYf9vGt3nuT_fzo"/>
+</div>
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color sci-fi novel cover art for Red Rising showcasing a radiant crimson Mars horizon, gleaming metallic gold winged emblem, and glowing atmospheric dust in sharp, high-saturation modern book design." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAU5VOkHuzhFMtIGe4H26wGzqWEQAEn_p-ffZyntCEfeXqdW63sO2JFnHpDmKqyCubvqC9QhX9iVTP7ahvEe3dIzTmu08j6_JHxrgxB2YYa67sI9vP6mC6XlL6uB9Rpzbgx97S_D5dEzAqh15BC9YhsftLG_lU_GEv5--ZuNgGeRIf_5-YfXwGlZLJm4DzmZxYpMdFPf6zw4cneZ1r67ODovCASfRkHXu5M2wVNZfASHbWQLm2j4fCegzpErNoi"/>
+</div>
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color dark fantasy manga cover art for Berserk featuring dramatic crimson and electric cobalt sky lighting behind an armored swordsman with a colossal blade, rendered in crisp, vivid painterly detail." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB3hhMlTp2ta_V-GC4lEenV6T-_EwMre2poyqxFiuLYrruK1pu5DMqHZMe4OVOffqJ7yY9yZl2Y5LHcHpUqNY0jH8tRQOE1PN10Z9_ejznVMA9CPE6_UcLaJxHO-QmG55cS42NrzsL0R76Jh2bMo0YvQ7EV8zxVOVBGrQzyyTv4fbwTkIyN0ZgD5-EK2kBkj4R4C2A5QPfNu1l4o-vH6rAkwCdzNKn-irNrsN_LXbD2uNxMd0R6DuqFlmwoqjxK"/>
+</div>
+</div>
+</div>
+<!-- Tier A -->
+<div class="flex items-stretch border-b border-outline-variant">
+<div class="w-12 shrink-0 flex items-center justify-center border-r border-outline-variant bg-surface-container">
+<span class="font-headline-md text-headline-md text-on-surface font-bold">A</span>
+</div>
+<div class="flex-1 p-3 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color science fiction book cover art for Dune showing towering sunlit golden desert dunes, a radiant sapphire sky, and a glowing orange sun with crisp minimalist geometric typography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA7InSu4xVcZiK5ftvQB0NzrQAJ6-FKnFTiqREeuI3kG0oUxVHpjTPgLnbg4vv0exzKJDRMYeLeBngF9p_BYTF1ufNaBtOFO3UZxKNO0FzjpdJSC6qvVB6RVMoHh-duroxrFtgLNOJXSY396oRnJLuLvD-U4cTz4nhDKoCA0tGZ9wktqYWhakLtzNox2zJBKcQIyOvGFwtPBMtm1Yhai8RXdG4QMrVyOHE3AP-1BpyysNou8xNV0X_EWtdq5zRC"/>
+</div>
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color webtoon cover art for Tower of God featuring a young climber surrounded by glowing cyan and golden shinsu energy streams inside a towering luminous crystalline spire." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmpRps0fl6ngUWi6RVn8QgIn0gRubUm6hS4kpunPklZkrWn8_PmjCy5bPLbs8YWiJ4hPVk0tmSZiRJ8AB_YOyTvGwJpM07yssLEmCwUwMQHrDpCjME-qHQHge6F19W8nBfvH8-otRyN6nSS_9rx9jSqdhCTwLMgeRrAmRiXbHh0sYJpWrn1kYwdMGFEmR3Pzsy6r33a2VttxAyOa1kbC3VqCdkdgJYkjOWLMF1ZnQYc0g5hKoDi-5ZAP3krdFC"/>
+</div>
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color historical manga cover art for Vinland Saga depicting a Viking longship slicing through brilliant turquoise ocean waves under a clear sunlit Nordic sky." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBopIeCPuG-CAGC7qj5UCpGD9H8WR8X7UkTBd2bEPaYaRfdrYcTF8lIp-SWTAg-ZoLGcA9qMQOk7Z2doxvdemWNWaDhg8Ijxf6dmw-QmmhHOvLBSUQ1OLWJnJH7gir3FSr1Vrlrg0ZCMq8mQq50ji540Pso1jUrvs1Q5CdWpCaWbQnEJEiAl_UZ90AVVlV-sjW5OtfFAX1s2wGAyqgFbP7p4IylBJSNI0fc8mFN5vCxX9r2HASe0Vhx5ZbVvwFy"/>
+</div>
+</div>
+</div>
+<!-- Tier B -->
+<div class="flex items-stretch">
+<div class="w-12 shrink-0 flex items-center justify-center border-r border-outline-variant bg-surface-container">
+<span class="font-headline-md text-headline-md text-on-surface-variant font-bold">B</span>
+</div>
+<div class="flex-1 p-3 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color action webtoon cover art for Solo Leveling featuring a hunter with glowing electric violet eyes and radiant neon blue mana aura against a crisp, high-contrast urban night." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwSuQsa5b8ErttWiHIHlTDviqmczqJfmoPr7MqLjsZ40lfDtWZSp8WC13SLdo44hYKBzqolzX1XzJ9U6ID6MdbyDeU08YtfBOW3FdoDubJxAXT49I9lOhzlhHx9XagcQHEEDGxuAa_M5a2Ccso79QJ1MulWOmfV7nMHAmFJvwSbSU1AJsI4ggyl9S2WLHl4nuvfBh-34U8Os8Kt94NMSjge49_Njf6Fb7YfyHWfKRrpXqssxAdbnPmfMXKb_LQ"/>
+</div>
+<div class="w-14 h-20 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color sci-fi novel cover art for Project Hail Mary showing a gleaming white spacecraft orbiting a luminous golden-orange star with vivid cosmic nebula colors." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCWs0OotYflE9jLNBvHRx74j3ORn9uS-KMGGkEMGOcQSomMnmkG9NxkBUL65tzJB4k_3hDpOJH5wE6_6gYpxDw0Ib_E8JtKfa7Mwe7cBjymqVb-Vo8XeuFe-jKz4teklE0tkpKOPECIFaJjKT3HUfLoLmsscVCqkR9v5f-5niSdrxtNJ0J4tjvlF5SGcvjhvGKyJDp3KhMwjDnNa3ZOkCd01ytN5Nfl6dkplSyjWIZbEmgWM3QQfBfhrmfH1PtK"/>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Top Ranked Works List -->
+<section class="px-4 pb-6">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-title-sm text-title-sm text-on-surface">Top Ranked</h2>
+<button class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high border border-outline-variant text-on-surface-variant font-meta-mono text-meta-mono hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[14px]">swap_vert</span>
+<span>Score</span>
+</button>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-xl divide-y divide-outline-variant">
+<!-- Row 1 -->
+<div class="ranked-row flex items-center gap-3 p-3 hover:bg-surface-container transition-colors" data-format="manga">
+<span class="w-6 font-meta-mono text-meta-mono text-primary font-semibold tabular-nums">#1</span>
+<div class="w-11 h-16 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color manga cover art for Vagabond featuring a lone samurai standing beneath a sunlit bamboo grove with crisp ink linework, rich emerald greens, and warm golden sunlight." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDMr-849jCOhPx2gVYi0bGwlyjH_IeE7EsUz5jLOMmnL18tyB89zQ15CMr1yOShyGX2lIhfUJe9VzaLqx37rpnZLDfjlT9BKi7hNeOYwX6dfEDSXC0f_ueJEtlj5Pf7gy41uLwN_BmkZHLvwhhDsnhDhhTkIlh2tdLeIE0-hPxLVgcWHkkQ4H8Gc1Qsv-UUaLUGiJM3hBE8JPyFhVqJCg20UVBeXbZ4KBWrSTynPhX-Gvn8VwS5qvktx1ZnG1AT"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Vagabond</p>
+<p class="font-meta-mono text-meta-mono text-tertiary truncate">Takehiko Inoue</p>
+<span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-surface-container-high font-meta-mono text-meta-mono text-on-surface-variant">MANGA</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-1 text-primary font-title-sm text-title-sm tabular-nums">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span>10.0</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-tertiary cursor-grab">drag_indicator</span>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="ranked-row flex items-center gap-3 p-3 hover:bg-surface-container transition-colors" data-format="books">
+<span class="w-6 font-meta-mono text-meta-mono text-on-surface-variant font-semibold tabular-nums">#2</span>
+<div class="w-11 h-16 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color sci-fi novel cover art for Red Rising showcasing a radiant crimson Mars horizon, gleaming metallic gold winged emblem, and glowing atmospheric dust." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9_A51SHq6vFW6BNJzUi5e9BY0V4rzBbt1TtZkagbhucEXum1sXUJtx6X3EN8DHo6g0rwJZQbhCmAf2xZcBIK2RraErZIwSD_yJdHOWjLMfu-kiy9ZLzIA84hfgFs85WCJ4tLJZSX_1Vss7TpAgoZ8X7ntV42czrndYGSBhTIWuVE7pVvCm04vUfcCtXQWW8lu5hqjPE-xn1KYWQNS4HUU5Li9a9lcRrGCQ46_k2qOmxsUy5E3uJ_s4k8XAbUv"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Red Rising</p>
+<p class="font-meta-mono text-meta-mono text-tertiary truncate">Pierce Brown</p>
+<span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-surface-container-high font-meta-mono text-meta-mono text-on-surface-variant">EPUB</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-1 text-primary font-title-sm text-title-sm tabular-nums">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span>9.5</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-tertiary cursor-grab">drag_indicator</span>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="ranked-row flex items-center gap-3 p-3 hover:bg-surface-container transition-colors" data-format="manga">
+<span class="w-6 font-meta-mono text-meta-mono text-on-surface-variant font-semibold tabular-nums">#3</span>
+<div class="w-11 h-16 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color dark fantasy manga cover art for Berserk featuring dramatic crimson and electric cobalt sky lighting behind an armored swordsman with a colossal blade." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCk6crErqAl9yTv1j5xU_RwpqI2OCzeN54UyV2uYrU2RkoOAjiKo6Lmo4SAFWExVXQJmqtADu-HeNzlF6rbNwyrE4BBriS8QklA1aXco4r83R1xNTgAo_xy7qHqtN7C351-YLFhWKir7Va7rpphgRww2Ixx846tzFgETd8naNl4uI3fgdBl855qH3LrgHMq_CtMpCplRa5g4Y0M7e9LrLITxOToB9Kny2hVXbUM2i_H1bKGjVGrQKsQR8d7IW2s"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Berserk</p>
+<p class="font-meta-mono text-meta-mono text-tertiary truncate">Kentaro Miura</p>
+<span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-surface-container-high font-meta-mono text-meta-mono text-on-surface-variant">MANGA</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-1 text-primary font-title-sm text-title-sm tabular-nums">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span>9.5</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-tertiary cursor-grab">drag_indicator</span>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="ranked-row flex items-center gap-3 p-3 hover:bg-surface-container transition-colors" data-format="webtoons">
+<span class="w-6 font-meta-mono text-meta-mono text-on-surface-variant font-semibold tabular-nums">#4</span>
+<div class="w-11 h-16 shrink-0 rounded-lg overflow-hidden border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Bright, luminous, vibrant full-color webtoon cover art for Tower of God featuring a young climber surrounded by glowing cyan and golden shinsu energy streams inside a towering luminous crystalline spire." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBKiaYSWy3rB03Al0k3lylAQHn2Bvq5-6FDZZU6W5qJgZg_J4zYUar8pShn0_c2SLCL7dbLbl20nGBdWYAeri9pnwjqCzc34Vj58B2eeVGA3QAJ9RSxqx66DHv75kZatazEtM6_GQ6bQCnAOzO899sPo357mM5qBpEwHYMhw4rEPiWXNHOKQMHTrxQSNgc2x211xdyl46B6-8TjXVrAOj5tkkNKoyU480RT7cbtQEDQaCYBlii2QOlUDsMoRiux"/>
+</div>
+<div class="flex-1 min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Tower of God</p>
+<p class="font-meta-mono text-meta-mono text-tertiary truncate">SIU</p>
+<span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-surface-container-high font-meta-mono text-meta-mono text-on-surface-variant">WEBTOON</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<div class="flex items-center gap-1 text-primary font-title-sm text-title-sm tabular-nums">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span>9.0</span>
+</div>
+<span class="material-symbols-outlined text-[18px] text-tertiary cursor-grab">drag_indicator</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Custom Ranked Lists Strip -->
+<section class="px-4 pb-6">
+<h2 class="font-title-sm text-title-sm text-on-surface mb-3">Custom Lists</h2>
+<div class="flex items-stretch gap-3 overflow-x-auto no-scrollbar">
+<button class="shrink-0 w-44 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-left hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Top Sci-Fi Novels</p>
+<p class="font-meta-mono text-meta-mono text-tertiary mt-1">12 works</p>
+</button>
+<button class="shrink-0 w-44 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-left hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Essential Seinen</p>
+<p class="font-meta-mono text-meta-mono text-tertiary mt-1">8 works</p>
+</button>
+<button class="shrink-0 w-44 p-3.5 rounded-xl bg-surface-container-low border border-outline-variant border-dashed flex items-center justify-center gap-1.5 text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span class="font-title-sm text-title-sm">New Ranked List</span>
+</button>
+</div>
+</section>
+</div>
+<!-- 6. Floating Liquid Glass Bottom Pill Navigation -->
+<nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-sm rounded-full bg-surface-container-low/75 backdrop-blur-2xl border border-outline-variant border-t-primary/20 shadow-2xl px-2 py-1.5 flex items-center justify-around">
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]">library_books</span>
+<span class="font-label-caps text-label-caps mt-0.5">Library</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]">explore</span>
+<span class="font-label-caps text-label-caps mt-0.5">Discover</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-surface-container-high text-primary rounded-full px-3.5 py-1.5 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">leaderboard</span>
+<span class="font-label-caps text-label-caps mt-0.5">Rankings</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 rounded-full hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-caps text-label-caps mt-0.5">Settings</span>
+</a>
+</nav>
+<script>
+    const filterButtons = document.querySelectorAll('.filter-chip');
+    const rankedRows = document.querySelectorAll('.ranked-row');
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const selected = btn.getAttribute('data-filter');
+
+        filterButtons.forEach((b) => {
+          b.classList.remove('bg-primary', 'text-surface');
+          b.classList.add('bg-surface-container-high', 'border', 'border-outline-variant', 'text-on-surface-variant');
+        });
+
+        btn.classList.remove('bg-surface-container-high', 'border', 'border-outline-variant', 'text-on-surface-variant');
+        btn.classList.add('bg-primary', 'text-surface');
+
+        rankedRows.forEach((row) => {
+          const format = row.getAttribute('data-format');
+          if (selected === 'all' || format === selected) {
+            row.classList.remove('hidden');
+          } else {
+            row.classList.add('hidden');
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

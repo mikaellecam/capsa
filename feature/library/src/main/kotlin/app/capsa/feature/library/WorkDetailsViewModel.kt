@@ -1,0 +1,210 @@
+package app.capsa.feature.library
+
+import android.content.Context
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.Chapter
+import app.capsa.core.model.FileFormat
+import app.capsa.core.model.ReadingStatus
+import app.capsa.core.model.SecurityReport
+import app.capsa.core.model.SecurityStatus
+import app.capsa.core.model.Work
+import app.capsa.core.model.WorkSource
+import app.capsa.source.local.EpubMetadataExtractor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class WorkDetailsViewModel(
+    private val workId: String,
+    private val repository: CapsaRepository,
+) : ViewModel() {
+
+    private val linkSecurityReportFlow = MutableStateFlow<SecurityReport?>(null)
+    private val chapterParentMapFlow = MutableStateFlow<Map<Int, Int>>(emptyMap())
+    private val syncedEpubSources = mutableSetOf<String>()
+
+    init {
+        observeAndBackfillStaleEpubChapters()
+    }
+
+    val uiState: StateFlow<WorkDetailsUiState> = combine(
+        repository.observeWork(workId),
+        repository.observeSourcesForWork(workId),
+        repository.observeChaptersForWork(workId),
+        linkSecurityReportFlow,
+        chapterParentMapFlow,
+    ) { work, sources, chapters, linkReport, chapterParentMap ->
+        WorkDetailsUiState(
+            work = work,
+            sources = sources,
+            chapters = chapters,
+            chapterParentMap = chapterParentMap,
+            primarySource = sources.firstOrNull(),
+            hasStarted = computeHasStarted(work, chapters),
+            resumeChapterIndex = computeResumeChapterIndex(chapters),
+            readChaptersCount = chapters.count { it.isRead },
+            linkSecurityReport = linkReport,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = WorkDetailsUiState(),
+    )
+
+    fun toggleNextReads() {
+        val current = uiState.value.work ?: return
+        val nextStatus = if (current.status == ReadingStatus.PLAN_TO_READ) {
+            ReadingStatus.READING
+        } else {
+            ReadingStatus.PLAN_TO_READ
+        }
+        viewModelScope.launch {
+            repository.updateWorkStatus(current.id, nextStatus)
+        }
+    }
+
+    fun updateStatus(status: ReadingStatus) {
+        val current = uiState.value.work ?: return
+        viewModelScope.launch {
+            repository.updateWorkStatus(current.id, status)
+        }
+    }
+
+    fun updateRating(rating: Float?) {
+        val current = uiState.value.work ?: return
+        viewModelScope.launch {
+            repository.updateWorkRating(current.id, rating)
+        }
+    }
+
+    fun linkLocalFile(context: Context, uri: Uri) {
+        val snapshot = uiState.value
+        val currentWork = snapshot.work ?: return
+        val appContext = context.applicationContext
+        val existingChapterCount = snapshot.chapters.size
+
+        viewModelScope.launch {
+            linkSecurityReportFlow.value = SecurityReport(
+                fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected file",
+                detectedFormat = null,
+                status = SecurityStatus.CHECKING,
+                headline = "Scanning file in Security Gate…",
+                summary = "Verifying format signature and sanitizing content " +
+                    "before linking to ${currentWork.title}.",
+            )
+            linkSecurityReportFlow.value = linkLocalFileToWork(
+                context = appContext,
+                uri = uri,
+                work = currentWork,
+                existingChapterCount = existingChapterCount,
+                repository = repository,
+            )
+        }
+    }
+
+    fun dismissSecurityReport() {
+        linkSecurityReportFlow.value = null
+    }
+
+    private fun observeAndBackfillStaleEpubChapters() {
+        viewModelScope.launch {
+            combine(
+                repository.observeSourcesForWork(workId),
+                repository.observeChaptersForWork(workId),
+            ) { sources, chapters -> sources to chapters }.collect { (sources, chapters) ->
+                val epubSource = sources.firstOrNull {
+                    it.format == FileFormat.EPUB && !it.localCachePath.isNullOrBlank()
+                } ?: return@collect
+                if (chapters.isEmpty() || !syncedEpubSources.add(epubSource.id)) return@collect
+                val localPath = epubSource.localCachePath ?: return@collect
+                syncEpubStructureAndBackfill(localPath, chapters)
+            }
+        }
+    }
+
+    private suspend fun syncEpubStructureAndBackfill(localPath: String, chapters: List<Chapter>) {
+        val summaries = withContext(Dispatchers.IO) {
+            EpubMetadataExtractor.extractChapterSummaries(File(localPath))
+        }
+        if (summaries.isEmpty()) return
+        chapterParentMapFlow.value = summaries
+            .mapNotNull { s -> s.parentIndex?.let { parent -> s.index to parent } }
+            .toMap()
+        if (!chaptersNeedEpubBackfill(chapters)) return
+        val now = System.currentTimeMillis()
+        val updated = chapters.mapIndexedNotNull { idx, chapter ->
+            val summary = summaries.getOrNull(idx) ?: return@mapIndexedNotNull null
+            val needsTitle = chapter.title.startsWith("Chapter ", ignoreCase = true) &&
+                summary.title != chapter.title
+            val targetPages = if (chapter.pageCount <= 1) {
+                summary.pageCount.coerceAtLeast(1)
+            } else {
+                chapter.pageCount
+            }
+            val needsPages = targetPages != chapter.pageCount
+            val shouldMarkRead = !chapter.isRead && chapter.currentPage >= targetPages && targetPages >= 1
+            if (!needsTitle && !needsPages && !shouldMarkRead) return@mapIndexedNotNull null
+            chapter.copy(
+                title = if (needsTitle) summary.title else chapter.title,
+                pageCount = targetPages,
+                currentPage = chapter.currentPage.coerceIn(0, targetPages),
+                isRead = chapter.isRead || shouldMarkRead,
+                updatedAt = now,
+            )
+        }
+        if (updated.isNotEmpty()) {
+            repository.upsertChapters(updated)
+        }
+    }
+
+    companion object {
+        fun factory(
+            workId: String,
+            repository: CapsaRepository,
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                WorkDetailsViewModel(workId = workId, repository = repository) as T
+        }
+    }
+}
+
+data class WorkDetailsUiState(
+    val work: Work? = null,
+    val sources: List<WorkSource> = emptyList(),
+    val chapters: List<Chapter> = emptyList(),
+    val chapterParentMap: Map<Int, Int> = emptyMap(),
+    val primarySource: WorkSource? = null,
+    val hasStarted: Boolean = false,
+    val resumeChapterIndex: Int = 0,
+    val readChaptersCount: Int = 0,
+    val linkSecurityReport: SecurityReport? = null,
+)
+
+private fun chaptersNeedEpubBackfill(chapters: List<Chapter>): Boolean =
+    chapters.any { chapter ->
+        chapter.title.startsWith("Chapter ", ignoreCase = true) ||
+            chapter.pageCount <= 1 ||
+            (!chapter.isRead && chapter.pageCount >= 1 && chapter.currentPage >= chapter.pageCount)
+    }
+
+private fun computeHasStarted(work: Work?, chapters: List<Chapter>): Boolean {
+    if (work == null) return false
+    return work.progressPercent > 0f || chapters.any { it.isRead || it.currentPage > 0 }
+}
+
+private fun computeResumeChapterIndex(chapters: List<Chapter>): Int {
+    val inProgress = chapters.indexOfFirst { !it.isRead && it.currentPage > 0 }
+    if (inProgress >= 0) return inProgress
+    return chapters.indexOfFirst { !it.isRead }.takeIf { it >= 0 } ?: 0
+}

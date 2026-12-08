@@ -1,0 +1,196 @@
+package app.capsa.core.database
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import app.capsa.core.model.AccentPreset
+import app.capsa.core.model.BaseThemeMode
+import app.capsa.core.model.BookReaderPreferences
+import app.capsa.core.model.BookReaderTheme
+import app.capsa.core.model.ImageReaderPreferences
+import app.capsa.core.model.MangaDirection
+import app.capsa.core.model.MangaLayoutMode
+import app.capsa.core.model.ThemePreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+private val Context.capsaPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "capsa_preferences",
+)
+
+class ThemePreferencesStore(
+    private val dataStore: DataStore<Preferences>,
+) {
+    constructor(context: Context) : this(context.applicationContext.capsaPreferencesDataStore)
+
+    private val safePreferences: Flow<Preferences> = dataStore.data.catch { exception ->
+        if (exception is IOException) {
+            emit(emptyPreferences())
+        } else {
+            throw exception
+        }
+    }
+
+    val themePreferences: Flow<ThemePreferences> = safePreferences.map { prefs ->
+        readThemePreferences(prefs)
+    }
+
+    val bookReaderPreferences: Flow<BookReaderPreferences> = safePreferences.map { prefs ->
+        readBookReaderPreferences(prefs)
+    }
+
+    val imageReaderPreferences: Flow<ImageReaderPreferences> = safePreferences.map { prefs ->
+        readImageReaderPreferences(prefs)
+    }
+
+    suspend fun updateTheme(preferences: ThemePreferences) {
+        dataStore.edit { mutable ->
+            writeThemePreferences(mutable, preferences)
+        }
+    }
+
+    suspend fun updateTheme(transform: (ThemePreferences) -> ThemePreferences) {
+        dataStore.edit { mutable ->
+            val updated = transform(readThemePreferences(mutable))
+            writeThemePreferences(mutable, updated)
+        }
+    }
+
+    suspend fun updateBookReader(preferences: BookReaderPreferences) {
+        dataStore.edit { mutable ->
+            writeBookReaderPreferences(mutable, preferences)
+        }
+    }
+
+    suspend fun updateBookReader(transform: (BookReaderPreferences) -> BookReaderPreferences) {
+        dataStore.edit { mutable ->
+            val updated = transform(readBookReaderPreferences(mutable))
+            writeBookReaderPreferences(mutable, updated)
+        }
+    }
+
+    suspend fun updateImageReader(preferences: ImageReaderPreferences) {
+        dataStore.edit { mutable ->
+            writeImageReaderPreferences(mutable, preferences)
+        }
+    }
+
+    suspend fun updateImageReader(transform: (ImageReaderPreferences) -> ImageReaderPreferences) {
+        dataStore.edit { mutable ->
+            val updated = transform(readImageReaderPreferences(mutable))
+            writeImageReaderPreferences(mutable, updated)
+        }
+    }
+
+    private fun readThemePreferences(prefs: Preferences): ThemePreferences {
+        val defaults = ThemePreferences()
+        return ThemePreferences(
+            baseMode = prefs[KEY_BASE_MODE]
+                ?.let { runCatching { BaseThemeMode.valueOf(it) }.getOrNull() }
+                ?: defaults.baseMode,
+            accentPreset = prefs[KEY_ACCENT_PRESET]
+                ?.let { runCatching { AccentPreset.valueOf(it) }.getOrNull() }
+                ?: defaults.accentPreset,
+            customAccentArgb = prefs[KEY_CUSTOM_ACCENT_ARGB] ?: defaults.customAccentArgb,
+            surfaceTintStrength = (prefs[KEY_SURFACE_TINT_STRENGTH] ?: defaults.surfaceTintStrength)
+                .coerceIn(0f, 0.15f),
+            useMaterialYou = prefs[KEY_USE_MATERIAL_YOU] ?: defaults.useMaterialYou,
+            hasCompletedOnboarding = prefs[KEY_HAS_COMPLETED_ONBOARDING]
+                ?: defaults.hasCompletedOnboarding,
+        )
+    }
+
+    private fun writeThemePreferences(prefs: MutablePreferences, value: ThemePreferences) {
+        prefs[KEY_BASE_MODE] = value.baseMode.name
+        prefs[KEY_ACCENT_PRESET] = value.accentPreset.name
+        prefs[KEY_CUSTOM_ACCENT_ARGB] = value.customAccentArgb
+        prefs[KEY_SURFACE_TINT_STRENGTH] = value.surfaceTintStrength.coerceIn(0f, 0.15f)
+        prefs[KEY_USE_MATERIAL_YOU] = value.useMaterialYou
+        prefs[KEY_HAS_COMPLETED_ONBOARDING] = value.hasCompletedOnboarding
+    }
+
+    private fun readBookReaderPreferences(prefs: Preferences): BookReaderPreferences {
+        val defaults = BookReaderPreferences()
+        return BookReaderPreferences(
+            fontFamily = prefs[KEY_BOOK_FONT_FAMILY] ?: defaults.fontFamily,
+            fontSizeSp = (prefs[KEY_BOOK_FONT_SIZE_SP] ?: defaults.fontSizeSp).coerceIn(12f, 32f),
+            lineHeight = (prefs[KEY_BOOK_LINE_HEIGHT] ?: defaults.lineHeight).coerceIn(1.1f, 2.4f),
+            horizontalMarginDp = (prefs[KEY_BOOK_MARGIN_DP] ?: defaults.horizontalMarginDp)
+                .coerceIn(8, 64),
+            theme = prefs[KEY_BOOK_THEME]
+                ?.let { runCatching { BookReaderTheme.valueOf(it) }.getOrNull() }
+                ?: defaults.theme,
+        )
+    }
+
+    private fun writeBookReaderPreferences(
+        prefs: MutablePreferences,
+        value: BookReaderPreferences,
+    ) {
+        prefs[KEY_BOOK_FONT_FAMILY] = value.fontFamily
+        prefs[KEY_BOOK_FONT_SIZE_SP] = value.fontSizeSp.coerceIn(12f, 32f)
+        prefs[KEY_BOOK_LINE_HEIGHT] = value.lineHeight.coerceIn(1.1f, 2.4f)
+        prefs[KEY_BOOK_MARGIN_DP] = value.horizontalMarginDp.coerceIn(8, 64)
+        prefs[KEY_BOOK_THEME] = value.theme.name
+    }
+
+    private fun readImageReaderPreferences(prefs: Preferences): ImageReaderPreferences {
+        val defaults = ImageReaderPreferences()
+        return ImageReaderPreferences(
+            direction = prefs[KEY_IMAGE_DIRECTION]
+                ?.let { runCatching { MangaDirection.valueOf(it) }.getOrNull() }
+                ?: defaults.direction,
+            layoutMode = prefs[KEY_IMAGE_LAYOUT_MODE]
+                ?.let { runCatching { MangaLayoutMode.valueOf(it) }.getOrNull() }
+                ?: defaults.layoutMode,
+            autoCropMargins = prefs[KEY_IMAGE_AUTO_CROP] ?: defaults.autoCropMargins,
+            webtoonSidePaddingDp = (prefs[KEY_WEBTOON_SIDE_PADDING] ?: defaults.webtoonSidePaddingDp)
+                .coerceIn(0, 96),
+            webtoonAutoScrollSpeed = (prefs[KEY_WEBTOON_AUTO_SCROLL] ?: defaults.webtoonAutoScrollSpeed)
+                .coerceIn(0f, 10f),
+        )
+    }
+
+    private fun writeImageReaderPreferences(
+        prefs: MutablePreferences,
+        value: ImageReaderPreferences,
+    ) {
+        prefs[KEY_IMAGE_DIRECTION] = value.direction.name
+        prefs[KEY_IMAGE_LAYOUT_MODE] = value.layoutMode.name
+        prefs[KEY_IMAGE_AUTO_CROP] = value.autoCropMargins
+        prefs[KEY_WEBTOON_SIDE_PADDING] = value.webtoonSidePaddingDp.coerceIn(0, 96)
+        prefs[KEY_WEBTOON_AUTO_SCROLL] = value.webtoonAutoScrollSpeed.coerceIn(0f, 10f)
+    }
+
+    private companion object {
+        val KEY_BASE_MODE = stringPreferencesKey("theme_base_mode")
+        val KEY_ACCENT_PRESET = stringPreferencesKey("theme_accent_preset")
+        val KEY_CUSTOM_ACCENT_ARGB = longPreferencesKey("theme_custom_accent_argb")
+        val KEY_SURFACE_TINT_STRENGTH = floatPreferencesKey("theme_surface_tint_strength")
+        val KEY_USE_MATERIAL_YOU = booleanPreferencesKey("theme_use_material_you")
+        val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
+
+        val KEY_BOOK_FONT_FAMILY = stringPreferencesKey("book_font_family")
+        val KEY_BOOK_FONT_SIZE_SP = floatPreferencesKey("book_font_size_sp")
+        val KEY_BOOK_LINE_HEIGHT = floatPreferencesKey("book_line_height")
+        val KEY_BOOK_MARGIN_DP = intPreferencesKey("book_horizontal_margin_dp")
+        val KEY_BOOK_THEME = stringPreferencesKey("book_theme")
+
+        val KEY_IMAGE_DIRECTION = stringPreferencesKey("image_direction")
+        val KEY_IMAGE_LAYOUT_MODE = stringPreferencesKey("image_layout_mode")
+        val KEY_IMAGE_AUTO_CROP = booleanPreferencesKey("image_auto_crop_margins")
+        val KEY_WEBTOON_SIDE_PADDING = intPreferencesKey("webtoon_side_padding_dp")
+        val KEY_WEBTOON_AUTO_SCROLL = floatPreferencesKey("webtoon_auto_scroll_speed")
+    }
+}

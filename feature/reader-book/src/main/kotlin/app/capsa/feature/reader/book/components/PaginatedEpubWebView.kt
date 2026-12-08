@@ -1,0 +1,268 @@
+package app.capsa.feature.reader.book.components
+
+import android.annotation.SuppressLint
+import android.util.Log
+import android.view.View
+import android.view.ViewConfiguration
+import android.webkit.ConsoleMessage
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.AndroidView
+import app.capsa.core.model.BookResource
+import java.io.ByteArrayInputStream
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
+import android.graphics.Color as AndroidColor
+
+@SuppressLint("ClickableViewAccessibility", "SetJavaScriptEnabled")
+@Composable
+internal fun PaginatedEpubWebView(
+    html: String,
+    canvasColor: Color,
+    controller: PaginatedEpubController,
+    resourceProvider: (String) -> BookResource?,
+    onToggleHud: () -> Unit,
+    onPaginationChanged: (Int, Int) -> Unit,
+    onRequestNextChapter: () -> Unit,
+    onRequestPrevChapter: () -> Unit,
+    onLookupWord: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val resourceProviderRef = remember { AtomicReference(resourceProvider) }
+    resourceProviderRef.set(resourceProvider)
+    val latestOnToggleHud by rememberUpdatedState(onToggleHud)
+    val latestOnPaginationChanged by rememberUpdatedState(onPaginationChanged)
+    val latestOnNextChapter by rememberUpdatedState(onRequestNextChapter)
+    val latestOnPrevChapter by rememberUpdatedState(onRequestPrevChapter)
+    val latestOnLookupWord by rememberUpdatedState(onLookupWord)
+
+    val canvasColorInt = remember(canvasColor) { canvasColor.toAndroidColorInt() }
+    var lastLoadedHtml by remember { mutableStateOf<String?>(null) }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
+            WebView(ctx).apply {
+                setBackgroundColor(canvasColorInt)
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                configureSandboxedSettings(settings)
+
+                val bridge = CapsaWebViewBridge(
+                    postToUi = { action -> post(action) },
+                    onPaginationChanged = { page, total -> latestOnPaginationChanged(page, total) },
+                    onNextChapter = { latestOnNextChapter() },
+                    onPrevChapter = { latestOnPrevChapter() },
+                    onWordLongPressed = { word -> latestOnLookupWord(word) },
+                )
+                addJavascriptInterface(bridge, BRIDGE_NAME)
+                webChromeClient = createReaderWebChromeClient()
+                webViewClient = createReaderWebViewClient(
+                    controller = controller,
+                    resourceProvider = { path -> resourceProviderRef.get()(path) },
+                    onLookupWord = { word -> latestOnLookupWord(word) },
+                )
+                setOnTouchListener(
+                    EpubTouchGestureListener(
+                        touchSlop = touchSlop,
+                        onToggleHud = { latestOnToggleHud() },
+                    ),
+                )
+                controller.attach(this)
+            }
+        },
+        update = { webView ->
+            webView.setBackgroundColor(canvasColorInt)
+            controller.attach(webView)
+            if (lastLoadedHtml != html) {
+                lastLoadedHtml = html
+                webView.scrollTo(0, 0)
+                // Non-null synthetic origin avoids Chromium data: URI truncation at '#' characters.
+                webView.loadDataWithBaseURL(
+                    READER_BASE_URL,
+                    html,
+                    "text/html",
+                    "UTF-8",
+                    READER_BASE_URL,
+                )
+            }
+        },
+        onRelease = { webView ->
+            controller.detach(webView)
+            webView.removeJavascriptInterface(BRIDGE_NAME)
+            webView.stopLoading()
+            webView.destroy()
+        },
+    )
+}
+
+private const val BRIDGE_NAME = "CapsaBridge"
+private const val READER_HOST = "capsa.local"
+private const val READER_BASE_URL = "https://capsa.local/"
+private const val EPUB_RESOURCE_PREFIX = "/epub-res/"
+private const val LOG_TAG = "CapsaEpub"
+
+private fun createReaderWebChromeClient(): WebChromeClient = object : WebChromeClient() {
+    override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+        val level = consoleMessage?.messageLevel()
+        if (level == ConsoleMessage.MessageLevel.ERROR) {
+            Log.e(LOG_TAG, "${consoleMessage.message()} (line ${consoleMessage.lineNumber()})")
+        } else if (level == ConsoleMessage.MessageLevel.WARNING) {
+            Log.w(LOG_TAG, "${consoleMessage.message()} (line ${consoleMessage.lineNumber()})")
+        }
+        return true
+    }
+}
+
+private class CapsaWebViewBridge(
+    private val postToUi: (() -> Unit) -> Unit,
+    private val onPaginationChanged: (Int, Int) -> Unit,
+    private val onNextChapter: () -> Unit,
+    private val onPrevChapter: () -> Unit,
+    private val onWordLongPressed: (String) -> Unit,
+) {
+    @JavascriptInterface
+    fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
+        postToUi { onPaginationChanged.invoke(pageIndex, totalPages) }
+    }
+
+    @JavascriptInterface
+    fun onRequestNextChapter() {
+        postToUi { onNextChapter() }
+    }
+
+    @JavascriptInterface
+    fun onRequestPrevChapter() {
+        postToUi { onPrevChapter() }
+    }
+
+    @JavascriptInterface
+    fun onWordLongPressed(word: String) {
+        if (word.isNotBlank()) {
+            postToUi { onWordLongPressed.invoke(word) }
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun configureSandboxedSettings(settings: WebSettings) {
+    settings.apply {
+        // JS is gated by a per-load cryptographic CSP nonce so zero book scripts can run.
+        javaScriptEnabled = true
+        allowFileAccess = false
+        allowContentAccess = false
+        // Explicitly disabled to harden file-origin sandboxing on API 26-29 devices.
+        @Suppress("DEPRECATION")
+        allowFileAccessFromFileURLs = false
+        @Suppress("DEPRECATION")
+        allowUniversalAccessFromFileURLs = false
+        // Network isolation is strictly enforced by shouldInterceptRequest (blocking all
+        // non-data/about schemes) plus CSP `default-src 'none'; img-src data:;`. Keeping
+        // blockNetworkLoads/blockNetworkImage false lets Chromium decode inline data: images.
+        blockNetworkLoads = false
+        blockNetworkImage = false
+        domStorageEnabled = false
+        cacheMode = WebSettings.LOAD_NO_CACHE
+        setSupportZoom(false)
+        builtInZoomControls = false
+        displayZoomControls = false
+        loadsImagesAutomatically = true
+    }
+}
+
+private fun createReaderWebViewClient(
+    controller: PaginatedEpubController,
+    resourceProvider: (String) -> BookResource?,
+    onLookupWord: (String) -> Unit,
+): WebViewClient = object : WebViewClient() {
+    override fun onPageFinished(view: WebView?, url: String?) {
+        super.onPageFinished(view, url)
+        if (view != null) {
+            controller.reapplyLatestStyleIfPresent(view)
+        }
+    }
+
+    override fun shouldOverrideUrlLoading(
+        view: WebView?,
+        request: WebResourceRequest?,
+    ): Boolean {
+        val uri = request?.url ?: return true
+        if (uri.scheme.equals("capsa-dict", ignoreCase = true)) {
+            val rawWord = uri.host?.takeIf { it.isNotBlank() }
+                ?: uri.schemeSpecificPart?.trimStart('/')
+                ?: ""
+            val decoded = runCatching {
+                URLDecoder.decode(rawWord, StandardCharsets.UTF_8.name())
+            }.getOrDefault(rawWord)
+            if (decoded.isNotBlank()) onLookupWord(decoded)
+        }
+        return true
+    }
+
+    override fun shouldInterceptRequest(
+        view: WebView?,
+        request: WebResourceRequest?,
+    ): WebResourceResponse? {
+        val uri = request?.url ?: return emptyBlockedResponse()
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme == "data" || scheme == "about") return null
+        if (scheme == "https" && uri.host.equals(READER_HOST, ignoreCase = true)) {
+            val rawPath = uri.encodedPath.orEmpty()
+            if (rawPath.startsWith(EPUB_RESOURCE_PREFIX)) {
+                val archivePath = decodeResourcePath(rawPath.removePrefix(EPUB_RESOURCE_PREFIX))
+                val resource = archivePath?.let(resourceProvider)
+                if (resource != null) {
+                    val encoding = if (resource.mimeType.startsWith("image/svg")) "utf-8" else null
+                    return WebResourceResponse(
+                        resource.mimeType,
+                        encoding,
+                        HTTP_OK,
+                        "OK",
+                        mapOf(
+                            "Cache-Control" to "no-store",
+                            "X-Content-Type-Options" to "nosniff",
+                        ),
+                        ByteArrayInputStream(resource.bytes),
+                    )
+                }
+            }
+        }
+        return emptyBlockedResponse()
+    }
+}
+
+private const val HTTP_OK = 200
+
+private fun decodeResourcePath(encodedPath: String): String? = runCatching {
+    encodedPath.split('/').joinToString("/") { segment ->
+        URLDecoder.decode(segment, StandardCharsets.UTF_8.name())
+    }
+}.getOrNull()?.takeIf { it.isNotBlank() }
+
+private fun emptyBlockedResponse(): WebResourceResponse =
+    WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+
+private fun Color.toAndroidColorInt(): Int = AndroidColor.argb(
+    (alpha * 255).roundToInt(),
+    (red * 255).roundToInt(),
+    (green * 255).roundToInt(),
+    (blue * 255).roundToInt(),
+)

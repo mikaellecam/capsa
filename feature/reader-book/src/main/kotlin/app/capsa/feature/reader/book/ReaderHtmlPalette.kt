@@ -1,0 +1,273 @@
+package app.capsa.feature.reader.book
+
+import app.capsa.core.model.BookReaderTheme
+import java.util.Locale
+
+internal data class ReaderHtmlPalette(
+    val backgroundHex: String,
+    val textHex: String,
+    val headingHex: String,
+    val mutedHex: String,
+    val borderHex: String,
+    val codeBgHex: String,
+    val dictUnderlineHex: String,
+    val highlightBgCss: String,
+    val highlightBorderCss: String,
+)
+
+internal fun resolveReaderCssFontFamily(fontFamily: String): String =
+    when (fontFamily.lowercase(Locale.ROOT)) {
+        "literata", "serif" -> "'Literata', Georgia, 'Noto Serif', 'Times New Roman', serif"
+        "sans", "inter" -> "'Inter', -apple-system, Roboto, sans-serif"
+        "mono", "monospace" -> "'JetBrains Mono', 'Roboto Mono', monospace"
+        else -> "'Literata', Georgia, serif"
+    }
+
+internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when (theme) {
+    BookReaderTheme.LIGHT -> ReaderHtmlPalette(
+        backgroundHex = "#FAFAFB",
+        textHex = "#18181B",
+        headingHex = "#09090B",
+        mutedHex = "#6B6B76",
+        borderHex = "#D4D4D8",
+        codeBgHex = "#EEEEF2",
+        dictUnderlineHex = "#71717A",
+        highlightBgCss = "rgba(212, 175, 106, 0.26)",
+        highlightBorderCss = "rgba(180, 130, 40, 0.55)",
+    )
+    BookReaderTheme.SEPIA -> ReaderHtmlPalette(
+        backgroundHex = "#F4ECD8",
+        textHex = "#3B2F23",
+        headingHex = "#241B12",
+        mutedHex = "#7A6855",
+        borderHex = "#D7C8AC",
+        codeBgHex = "#E9DEC4",
+        dictUnderlineHex = "#8B6F4E",
+        highlightBgCss = "rgba(196, 145, 58, 0.24)",
+        highlightBorderCss = "rgba(154, 104, 28, 0.52)",
+    )
+    BookReaderTheme.DARK -> ReaderHtmlPalette(
+        backgroundHex = "#09090B",
+        textHex = "#E5E2E1",
+        headingHex = "#FAFAFA",
+        mutedHex = "#8A8A94",
+        borderHex = "#3F3F46",
+        codeBgHex = "#1C1C20",
+        dictUnderlineHex = "#71717A",
+        highlightBgCss = "rgba(250, 204, 21, 0.14)",
+        highlightBorderCss = "rgba(250, 204, 21, 0.45)",
+    )
+    BookReaderTheme.AMOLED -> ReaderHtmlPalette(
+        backgroundHex = "#000000",
+        textHex = "#E5E2E1",
+        headingHex = "#FFFFFF",
+        mutedHex = "#8A8A94",
+        borderHex = "#2E2E34",
+        codeBgHex = "#141416",
+        dictUnderlineHex = "#71717A",
+        highlightBgCss = "rgba(250, 204, 21, 0.16)",
+        highlightBorderCss = "rgba(250, 204, 21, 0.50)",
+    )
+}
+
+internal fun buildReaderCss(
+    palette: ReaderHtmlPalette,
+    cssFontFamily: String,
+    safeFontSize: Float,
+    safeLineHeight: Float,
+    safeMargin: Int,
+): String = buildString {
+    appendLine(buildReaderLayoutCss(palette, cssFontFamily, safeFontSize, safeLineHeight, safeMargin))
+    append(buildReaderTypographyCss())
+}
+
+private fun buildReaderLayoutCss(
+    palette: ReaderHtmlPalette,
+    cssFontFamily: String,
+    safeFontSize: Float,
+    safeLineHeight: Float,
+    safeMargin: Int,
+): String = """
+    :root {
+      --bg: ${palette.backgroundHex};
+      --text: ${palette.textHex};
+      --heading: ${palette.headingHex};
+      --muted: ${palette.mutedHex};
+      --border: ${palette.borderHex};
+      --code-bg: ${palette.codeBgHex};
+      --dict-underline: ${palette.dictUnderlineHex};
+      --highlight-bg: ${palette.highlightBgCss};
+      --highlight-border: ${palette.highlightBorderCss};
+      --font-family: $cssFontFamily;
+      --font-size: ${safeFontSize}px;
+      --line-height: $safeLineHeight;
+      --margin-x: ${safeMargin}px;
+      --page-w: 100vw;
+      --page-h: 100vh;
+      --pad-top: 56px;
+      --pad-bottom: 48px;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden !important;
+      overscroll-behavior: none;
+      touch-action: none;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-family);
+      font-size: var(--font-size);
+      line-height: var(--line-height);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #capsa-viewport {
+      position: fixed;
+      inset: 0;
+      width: var(--page-w);
+      height: var(--page-h);
+      overflow: hidden !important;
+      background-color: var(--bg);
+    }
+    #capsa-pages {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--page-w);
+      height: var(--page-h);
+      box-sizing: border-box;
+      padding: var(--pad-top) var(--margin-x) var(--pad-bottom) var(--margin-x);
+      column-width: calc(var(--page-w) - (var(--margin-x) * 2));
+      -webkit-column-width: calc(var(--page-w) - (var(--margin-x) * 2));
+      column-gap: calc(var(--margin-x) * 2);
+      -webkit-column-gap: calc(var(--margin-x) * 2);
+      column-fill: auto;
+      -webkit-column-fill: auto;
+      will-change: transform;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    #capsa-pages * {
+      max-width: 100% !important;
+    }
+""".trimIndent()
+
+private fun buildReaderTypographyCss(): String = """
+    .chapter-kicker {
+      font-family: -apple-system, Roboto, sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 18px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h1, h2, h3, h4 {
+      color: var(--heading);
+      line-height: 1.28;
+      margin-top: 0.9em;
+      margin-bottom: 0.55em;
+      font-weight: 600;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    p {
+      margin: 0 0 0.95em 0;
+      text-align: justify;
+      hyphens: auto;
+      -webkit-hyphens: auto;
+      orphans: 2;
+      widows: 2;
+    }
+    blockquote {
+      margin: 0.9em 0;
+      padding: 0.15em 0 0.15em 0.9em;
+      border-left: 2px solid var(--border);
+      color: var(--muted);
+      font-style: italic;
+      break-inside: avoid;
+    }
+    img, svg, figure {
+      max-width: 100% !important;
+      max-height: calc(var(--page-h) - var(--pad-top) - var(--pad-bottom) - 24px) !important;
+      width: auto !important;
+      height: auto !important;
+      object-fit: contain;
+      display: block;
+      margin: 0.7em auto;
+      border-radius: 6px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    #capsa-pages.image-chapter > div,
+    #capsa-pages.image-chapter > p,
+    #capsa-pages.image-chapter > figure,
+    #capsa-pages.image-chapter > svg {
+      height: calc(var(--page-h) - var(--pad-top) - var(--pad-bottom) - 16px);
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    #capsa-pages.image-chapter img,
+    #capsa-pages.image-chapter svg {
+      max-width: 100% !important;
+      max-height: calc(var(--page-h) - var(--pad-top) - var(--pad-bottom) - 16px) !important;
+      width: auto !important;
+      height: auto !important;
+      object-fit: contain;
+      margin: 0 auto;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.2em 0;
+    }
+    code, pre {
+      font-family: monospace;
+      font-size: 0.86em;
+      background: var(--code-bg);
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+    }
+    a {
+      color: var(--heading);
+      text-decoration: underline;
+      text-decoration-color: var(--border);
+      text-underline-offset: 4px;
+    }
+    a.dict-word {
+      color: var(--heading);
+      font-weight: 500;
+      text-decoration: underline;
+      text-decoration-color: var(--dict-underline);
+      text-underline-offset: 4px;
+    }
+    .annotation-amber {
+      background-color: var(--highlight-bg);
+      border-bottom: 1px solid var(--highlight-border);
+      border-radius: 2px;
+      padding: 1px 0;
+    }
+    #capsa-end {
+      display: inline-block;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+""".trimIndent()

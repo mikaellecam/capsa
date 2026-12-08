@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Library</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,400;7..72,600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#232328",
+            "surface-dim": "#050506",
+            "surface-container-high": "#242429",
+            "tertiary-container": "#e2e2e2",
+            "error": "#f87171",
+            "surface-container-low": "#141416",
+            "surface-bright": "#1c1c20",
+            "tertiary": "#8A8A94",
+            "surface-tint": "#c6c6c7",
+            "secondary-fixed": "#e2e2e6",
+            "on-surface-variant": "#8A8A94",
+            "on-tertiary": "#2f3131",
+            "outline": "#3f3f46",
+            "surface-container-lowest": "#0c0c0e",
+            "on-background": "#e5e2e1",
+            "on-secondary-fixed-variant": "#45474a",
+            "surface-container-highest": "#353434",
+            "tertiary-fixed": "#e2e2e2",
+            "on-secondary-fixed": "#1a1c1f",
+            "error-container": "#93000a",
+            "secondary-container": "#48494c",
+            "inverse-surface": "#e5e2e1",
+            "background": "#141313",
+            "secondary": "#c6c6ca",
+            "on-secondary": "#2f3034",
+            "primary-fixed-dim": "#c6c6c7",
+            "on-tertiary-fixed-variant": "#454747",
+            "on-error-container": "#ffdad6",
+            "on-secondary-container": "#b8b8bc",
+            "on-tertiary-fixed": "#1a1c1c",
+            "surface": "#09090b",
+            "on-primary": "#2f3131",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "on-surface": "#fafafa",
+            "surface-container": "#1c1c20",
+            "on-primary-container": "#636565",
+            "surface-variant": "#353434",
+            "inverse-primary": "#5d5f5f",
+            "on-tertiary-container": "#636565",
+            "on-error": "#690005",
+            "on-primary-fixed-variant": "#454747",
+            "primary-fixed": "#e2e2e2",
+            "on-primary-fixed": "#1a1c1c",
+            "inverse-on-surface": "#313030",
+            "secondary-fixed-dim": "#c6c6ca",
+            "primary": "#ffffff",
+            "primary-container": "#e2e2e2"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "32px",
+            "space-lg": "24px",
+            "space-sm": "8px",
+            "margin": "16px",
+            "gutter": "12px",
+            "space-md": "16px",
+            "space-xs": "4px"
+          },
+          "fontFamily": {
+            "body-base": [
+              "Inter"
+            ],
+            "reader-serif": [
+              "Literata"
+            ],
+            "headline-md": [
+              "Inter"
+            ],
+            "label-caps": [
+              "Inter"
+            ],
+            "display-lg": [
+              "Inter"
+            ],
+            "meta-mono": [
+              "JetBrains Mono"
+            ],
+            "title-sm": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "body-base": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "reader-serif": [
+              "17px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "26px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "label-caps": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.08em",
+                "fontWeight": "600"
+              }
+            ],
+            "display-lg": [
+              "32px",
+              {
+                "lineHeight": "38px",
+                "letterSpacing": "-0.03em",
+                "fontWeight": "600"
+              }
+            ],
+            "meta-mono": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0",
+                "fontWeight": "500"
+              }
+            ],
+            "title-sm": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-base text-body-base antialiased selection:bg-primary selection:text-on-primary min-h-screen pb-24">
+<!-- 1. Sticky Header (TopAppBar) -->
+<header class="docked full-width top-0 sticky z-50 bg-surface-container-low border-b border-outline-variant flex justify-between items-center w-full px-4 py-3">
+<div class="flex items-center gap-2">
+<span class="font-headline-md text-headline-md text-on-surface font-bold tracking-tight">Capsa</span>
+</div>
+<div class="flex items-center gap-1">
+<button aria-label="Search library" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-[22px]">search</span>
+</button>
+<button aria-label="Import file" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200 flex items-center justify-center" type="button">
+<span class="material-symbols-outlined text-[22px]">add</span>
+</button>
+</div>
+</header>
+<main class="max-w-md mx-auto px-margin pt-3 space-y-4">
+<!-- 2. Slim, Compact Continue Reading Banner -->
+<section aria-label="Continue Reading">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl px-3 py-2.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0 flex-1">
+<div class="relative w-9 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Minimalist sci-fi book cover art for Red Rising featuring a stark crimson and obsidian geometric planet silhouette against a deep matte black void, subtle metallic gold etched lines, dramatic high-contrast chiaroscuro lighting, editorial monochrome aesthetic with a single muted red accent." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAI2NupwAwyvYxyN7WDW_rvJd5xy0HTyEEkbeUbh3HVxKLDY-E5NuQo2vjgjdNtVowvpFwDYGwbche1isS14kdptLWT-m_fzWvnJwabJxJlsTvgidszI0B9rnUrmw2UE3pJvP-cF58DIlmvcEWbY6elbN_lgJ5sHH5Gl97Zq90DnYN0m2LFPs1GbXD-dFCYmBMI2oc_8Ik_Oq71eWFqRAwWnyfqzTRuDctp8qJs_FdImjI052NV920w9mkNJ6E1"/>
+</div>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-1.5">
+<span class="font-meta-mono text-[10px] text-tertiary uppercase tracking-wider">Continue</span>
+<span class="text-tertiary text-[10px]">·</span>
+<h2 class="font-title-sm text-title-sm text-on-surface truncate">Red Rising</h2>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate mt-0.5">Ch. 24 · 64% · 12m left</p>
+<div class="w-full h-1 bg-surface-container-high rounded-full overflow-hidden mt-1.5">
+<div class="h-full bg-primary rounded-full" style="width: 64%;"></div>
+</div>
+</div>
+</div>
+<a class="shrink-0 px-3 py-1.5 rounded-lg bg-primary text-on-primary font-label-caps text-label-caps hover:opacity-90 active:scale-95 transition-all duration-200 flex items-center gap-1" href="#">
+<span>Resume</span>
+<span class="material-symbols-outlined text-[14px]">play_arrow</span>
+</a>
+</div>
+</section>
+<!-- 3. Format Filter Row -->
+<section aria-label="Format Filters">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5" id="filter-row">
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-caps text-label-caps bg-primary text-on-primary transition-all duration-200 active:scale-95" data-filter="all" type="button">
+          All
+        </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-caps text-label-caps bg-surface-container-low text-on-surface-variant border border-outline-variant hover:text-on-surface hover:border-outline transition-all duration-200 active:scale-95" data-filter="books" type="button">
+          Books
+        </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-caps text-label-caps bg-surface-container-low text-on-surface-variant border border-outline-variant hover:text-on-surface hover:border-outline transition-all duration-200 active:scale-95" data-filter="manga" type="button">
+          Manga
+        </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full font-label-caps text-label-caps bg-surface-container-low text-on-surface-variant border border-outline-variant hover:text-on-surface hover:border-outline transition-all duration-200 active:scale-95" data-filter="webtoons" type="button">
+          Webtoons
+        </button>
+</div>
+</section>
+<!-- 4. High-Density Reader List -->
+<section aria-label="Library Collection">
+<div class="border-y border-outline-variant divide-y divide-outline-variant" id="library-list">
+<!-- Row 1: Red Rising -->
+<a class="library-card group flex items-center gap-3 py-3 hover:bg-surface-container-low/60 active:bg-surface-container-low transition-colors duration-150" data-category="books" href="#">
+<div class="relative w-11 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Minimalist sci-fi book cover art for Red Rising featuring a stark crimson and obsidian geometric planet silhouette against a deep matte black void, subtle metallic gold etched lines, dramatic high-contrast chiaroscuro lighting, editorial monochrome aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRNKhkBCGBGVk-NUPTuRLgU_Tmz9GBW5WzUz5itsep0je6950YlN6ojJNsOppO_AggrcffJ9fdfukByzJTVul1Mn6izbyw_oZSVTmsk5SI-dOesy0h7q9-K5MCO3qdszrz5bkSCShiQVUb6ew-6Pja26L1bIWWjDYLS-fo5gxOhyE8I-Kfwp57JyIQFtUi3c6XjmsP-lV-f4Lat2q_ClP_yPybgEM7tfRO7SnO287z7r9iORYLt6i28pUqL6xl"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Red Rising</h3>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-meta-mono text-[10px] leading-none text-on-surface-variant">EPUB</span>
+</div>
+<p class="font-body-base text-[12px] leading-4 text-tertiary truncate mt-0.5">Pierce Brown</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 64%;"></div>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary shrink-0">64%</span>
+</div>
+</div>
+<div class="shrink-0 flex flex-col items-end justify-center pl-2">
+<span class="font-meta-mono text-meta-mono text-on-surface">★ 9.5</span>
+</div>
+</a>
+<!-- Row 2: Vagabond -->
+<a class="library-card group flex items-center gap-3 py-3 hover:bg-surface-container-low/60 active:bg-surface-container-low transition-colors duration-150" data-category="manga" href="#">
+<div class="relative w-11 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Sumi-e ink wash manga cover illustration of a lone wandering samurai standing in misty bamboo reeds, expressive black brushwork on textured off-white paper, dramatic negative space, high-contrast monochrome Japanese woodblock aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAZ2TgZIFIeEoUYcN6pH2fgftAsWbKQJqIqf9lAWZq-lvFrU-3srssW-nyfXRz166ePU14GKqHSXfpSRdXrBFleSE88KGh_r2LaSAQoTpIWtduzDICXHeg_OxBUWtSLDhHpqlg42zpVwCriQr0wMixr_4sfpLMArnPFcm2y0BC2PeoPOD82Zk3VxB2BxaoGdj3zrFvipqLGJE50bOHiQH9i-FU1sS6EX--nPShtr8qHsgYVFiRYWZdlSmHo2f_8"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Vagabond</h3>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-meta-mono text-[10px] leading-none text-on-surface-variant">MANGA</span>
+</div>
+<p class="font-body-base text-[12px] leading-4 text-tertiary truncate mt-0.5">Takehiko Inoue</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 45%;"></div>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary shrink-0">Ch. 142</span>
+</div>
+</div>
+<div class="shrink-0 flex flex-col items-end justify-center pl-2">
+<span class="font-meta-mono text-meta-mono text-on-surface">★ 10</span>
+</div>
+</a>
+<!-- Row 3: Solo Leveling -->
+<a class="library-card group flex items-center gap-3 py-3 hover:bg-surface-container-low/60 active:bg-surface-container-low transition-colors duration-150" data-category="webtoons" href="#">
+<div class="relative w-11 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Dark fantasy webtoon cover illustration featuring a shadowy hunter silhouette surrounded by ethereal glowing silver-blue daggers in a cavernous obsidian dungeon, sharp digital cel-shading, moody high-contrast monochrome atmosphere." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB6evldtNl0Zs4Yu0UR513UKQ_kBL7PRyo_ffgjm9Mm6KpVBpYbtW9ocyUr6WzwkNTySfOms7BvexLPSBKc68s4MQRL4VxED1P8S_U3uORn7bGrquLwP5ew2V7-WznzaFE2d5vluvYv-HzhkFRBq9FNjsIbIKLJ5hZJfkzdMWTq9ahG7v3p-RBC-dqI4iBkhbIlOae6Ehx5gepKJSl0RR10vBWYseMhE2OHyB8vRTPmVHqkQjgs-gqKJAI0HaGc"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Solo Leveling</h3>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-meta-mono text-[10px] leading-none text-on-surface-variant">WEBTOON</span>
+</div>
+<p class="font-body-base text-[12px] leading-4 text-tertiary truncate mt-0.5">Chugong</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 50%;"></div>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary shrink-0">Ep. 89</span>
+</div>
+</div>
+<div class="shrink-0 flex flex-col items-end justify-center pl-2">
+<span class="font-meta-mono text-meta-mono text-on-surface">★ 8.5</span>
+</div>
+</a>
+<!-- Row 4: Dune -->
+<a class="library-card group flex items-center gap-3 py-3 hover:bg-surface-container-low/60 active:bg-surface-container-low transition-colors duration-150" data-category="books" href="#">
+<div class="relative w-11 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Minimalist editorial sci-fi book cover for Dune depicting vast sweeping desert sand dunes under a stark eclipsed sun, fine-grain monochrome photography texture, deep charcoal shadows and crisp white highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCjopH4SyAe6c92bT-mjfcTT7ypnFaYJdtWPgz34ZGrhn9V6-NUG0f34lp_YVOxQL49lS6NUdipOs-FTol7WZPMjSamybuzCD8z-2A82Id2zRUJszDOa8pJY3A8Girn8GVKM8jqDFRSZ3CU3qCMur6G5mQrVMPlacx_eaIJnEg3s4QrSSgsXcQaaZo3J7BrTf4dIBOybuBicXROhNdZYfDSD2MOJeKdyBJNRM7LFd1qIU9KF2LHYpcdtz-9tFVO"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Dune</h3>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-meta-mono text-[10px] leading-none text-on-surface-variant">EPUB</span>
+</div>
+<p class="font-body-base text-[12px] leading-4 text-tertiary truncate mt-0.5">Frank Herbert</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 18%;"></div>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary shrink-0">18%</span>
+</div>
+</div>
+<div class="shrink-0 flex flex-col items-end justify-center pl-2">
+<span class="font-meta-mono text-meta-mono text-tertiary">—</span>
+</div>
+</a>
+<!-- Row 5: Berserk -->
+<a class="library-card group flex items-center gap-3 py-3 hover:bg-surface-container-low/60 active:bg-surface-container-low transition-colors duration-150" data-category="manga" href="#">
+<div class="relative w-11 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Dark gothic fantasy manga cover illustration showing an armored swordsman silhouette with a massive greatsword standing beneath a stark eclipse, intricate cross-hatching, deep ink blacks and Stark white highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAvVhcRBhL-BYtX-WWTuooxk6lWhidWjuIhDV4ZEyQJJALOS3H2kOfCrkD0CVS6Zsw_clSsM-lxdTTkv1xic4C6EP6mjcatNeSEndjfCYURG0LHGt0490GwJdQPSLLAg0Wmm_uCBQlwuBWgfYureYmklllQczGwXmjWpEaqxSBTRmwjlmgcR9-75vKPvwG5_rw4GKUYdo4J57ACbvutbhRdd03aDOCUhUBhu-s8qMeLmXeVa0l0AGe3NzCTkbBx"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Berserk</h3>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-meta-mono text-[10px] leading-none text-on-surface-variant">MANGA</span>
+</div>
+<p class="font-body-base text-[12px] leading-4 text-tertiary truncate mt-0.5">Kentaro Miura</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 32%;"></div>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary shrink-0">Vol. 13</span>
+</div>
+</div>
+<div class="shrink-0 flex flex-col items-end justify-center pl-2">
+<span class="font-meta-mono text-meta-mono text-on-surface">★ 9.5</span>
+</div>
+</a>
+<!-- Row 6: Tower of God -->
+<a class="library-card group flex items-center gap-3 py-3 hover:bg-surface-container-low/60 active:bg-surface-container-low transition-colors duration-150" data-category="webtoons" href="#">
+<div class="relative w-11 aspect-[2/3] shrink-0 rounded overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Atmospheric webtoon cover art depicting a colossal monolithic stone tower ascending into swirling mist and starlight, a tiny lone figure at the base, minimalist monochrome fantasy illustration with crisp architectural lines." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCXLkw8bONuyWKxTnP61XvFqAIM08EG03_eh99Q_ogRn6_VS_noQLAIG17N0fIkjzXtLVefCydqUUy7plokd2Ty4QiYZ4dLWAZojNfb11WbZ4rWNhcK8gzx9Yo5cTzEkPmK9q7qgtH9rzOhCicWlB35xM_VUl-A6HxAKL6JgrMmQO3rEemBhhXDguMhfCjoKQDn5gMd3j52x2O2pcYBnOUW-ckV0ISobZhIjeXLM-xiplIQiklOEHw2WKcsLLRY"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Tower of God</h3>
+<span class="shrink-0 px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant font-meta-mono text-[10px] leading-none text-on-surface-variant">WEBTOON</span>
+</div>
+<p class="font-body-base text-[12px] leading-4 text-tertiary truncate mt-0.5">SIU</p>
+<div class="flex items-center gap-2 mt-2">
+<div class="flex-1 h-1 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 72%;"></div>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary shrink-0">S2 · 110</span>
+</div>
+</div>
+<div class="shrink-0 flex flex-col items-end justify-center pl-2">
+<span class="font-meta-mono text-meta-mono text-on-surface">★ 9.0</span>
+</div>
+</a>
+</div>
+</section>
+</main>
+<!-- 5. Fixed Bottom Navigation Bar (BottomNavBar) -->
+<nav aria-label="Primary Navigation" class="fixed bottom-0 left-0 w-full z-50 bg-surface-container-low border-t border-outline-variant flex justify-around items-center px-2 py-2">
+<a class="flex flex-col items-center justify-center bg-surface-container-high text-primary rounded-xl px-3 py-1.5 active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">library_books</span>
+<span class="font-label-caps text-label-caps mt-0.5">Library</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container hover:text-on-surface rounded-xl active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[22px]">explore</span>
+<span class="font-label-caps text-label-caps mt-0.5">Discover</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container hover:text-on-surface rounded-xl active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[22px]">leaderboard</span>
+<span class="font-label-caps text-label-caps mt-0.5">Rankings</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant px-3 py-1.5 hover:bg-surface-container hover:text-on-surface rounded-xl active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[22px]">settings</span>
+<span class="font-label-caps text-label-caps mt-0.5">Settings</span>
+</a>
+</nav>
+<script>
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const libraryCards = document.querySelectorAll('.library-card');
+
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const selected = chip.getAttribute('data-filter');
+
+        filterChips.forEach(c => {
+          c.classList.remove('bg-primary', 'text-on-primary');
+          c.classList.add('bg-surface-container-low', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        });
+
+        chip.classList.remove('bg-surface-container-low', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        chip.classList.add('bg-primary', 'text-on-primary');
+
+        libraryCards.forEach(card => {
+          const category = card.getAttribute('data-category');
+          if (selected === 'all' || category === selected) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

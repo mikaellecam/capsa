@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Make Capsa Yours</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Literata:opsz,wght@7..72,400;7..72,500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#c6c6c7",
+            "background": "#141313",
+            "surface-bright": "#1c1c20",
+            "tertiary-fixed": "#e2e2e2",
+            "surface-container-lowest": "#0e0e0e",
+            "surface-variant": "#353434",
+            "surface-container-low": "#141416",
+            "primary": "#ffffff",
+            "inverse-on-surface": "#313030",
+            "surface-container-high": "#242429",
+            "inverse-surface": "#e5e2e1",
+            "on-surface": "#fafafa",
+            "primary-fixed": "#e2e2e2",
+            "surface-dim": "#050506",
+            "on-secondary": "#2f3034",
+            "on-tertiary": "#2f3131",
+            "on-primary-fixed-variant": "#454747",
+            "secondary": "#c6c6ca",
+            "outline": "#3f3f46",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-surface-variant": "#c4c7c8",
+            "primary-container": "#e2e2e2",
+            "outline-variant": "#232328",
+            "surface-container-highest": "#2e2e34",
+            "surface-tint": "#c6c6c7",
+            "inverse-primary": "#5d5f5f",
+            "tertiary": "#a1a1aa",
+            "tertiary-container": "#e2e2e2",
+            "error-container": "#93000a",
+            "secondary-fixed": "#e2e2e6",
+            "on-primary-container": "#636565",
+            "surface-container": "#1c1c20",
+            "on-secondary-container": "#b8b8bc",
+            "on-secondary-fixed-variant": "#45474a",
+            "secondary-fixed-dim": "#c6c6ca",
+            "on-background": "#e5e2e1",
+            "surface": "#09090b",
+            "secondary-container": "#48494c",
+            "on-secondary-fixed": "#1a1c1f",
+            "primary-fixed-dim": "#c6c6c7",
+            "on-error": "#690005",
+            "on-tertiary-container": "#636565",
+            "on-primary": "#2f3131",
+            "on-tertiary-fixed-variant": "#454747",
+            "on-error-container": "#ffdad6",
+            "on-primary-fixed": "#1a1c1c",
+            "error": "#f87171"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "32px",
+            "space-sm": "8px",
+            "space-lg": "24px",
+            "margin": "16px",
+            "gutter": "12px",
+            "space-md": "16px",
+            "space-xs": "4px"
+          },
+          "fontFamily": {
+            "label-caps": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-base": ["Inter"],
+            "reader-serif": ["Literata"],
+            "display-lg": ["Inter"],
+            "title-sm": ["Inter"],
+            "meta-mono": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    /* Custom sleek range slider styling */
+    input[type="range"].capsa-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].capsa-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+    }
+    input[type="range"].capsa-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+      margin-top: -5px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].capsa-slider::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+    input[type="range"].capsa-slider::-moz-range-track {
+      height: 6px;
+      border-radius: 9999px;
+    }
+    input[type="range"].capsa-slider::-moz-range-thumb {
+      height: 16px;
+      width: 16px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary selection:text-surface min-h-screen flex flex-col items-center">
+<main class="w-full max-w-md min-h-screen flex flex-col justify-between px-4 pt-8 pb-6 gap-6">
+<!-- 1. Minimal Header -->
+<header class="flex flex-col items-center text-center gap-2 pt-1">
+<span class="font-label-caps text-label-caps text-tertiary uppercase tracking-widest">Capsa</span>
+<h1 class="font-display-lg text-display-lg text-on-surface">Make Capsa Yours</h1>
+<p class="font-body-base text-body-base text-tertiary max-w-[290px]">
+        Ultra-minimal monochrome UI with a quiet personal accent.
+      </p>
+</header>
+<!-- 2. Live Mini Preview Card -->
+<section aria-label="Live Theme Preview" class="w-full">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-3.5 transition-colors duration-300" id="preview-card">
+<div class="flex gap-3.5 items-center">
+<!-- Book Cover Thumbnail -->
+<div class="relative w-14 h-20 rounded-lg overflow-hidden shrink-0 border border-outline-variant bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="A minimalist sci-fi book cover for Red Rising featuring a stark crimson and burnished gold geometric emblem against a deep obsidian background. Subtle metallic textures and dramatic chiaroscuro lighting evoke a modern, high-contrast editorial aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBU7sSFGkWU5dhM74F0x65sdp_icIuESXmF_WLfJvwhgkE3tuuzefyNzhdxTegiK59Z-4U0gtx4kSCf-GFudKbpldWJSzFi3bMTSjisgEe7CF7gYhKu9p5AiR5g1tvxHnsd3rra_AkWP_qlfMwmT_w-HP-Rx5ackhBmnjw9PB3QwjYd3xMOqzSjkr2m0yi9PsYRUXbh5aqLG1LmO7nay4_r19qTHPHUSyc4QaRVUHfEWKDZTpU9-1JNIeBEBztm"/>
+</div>
+<!-- Reading Metadata -->
+<div class="flex-1 min-w-0 flex flex-col gap-1.5">
+<div class="flex items-center justify-between gap-2">
+<span class="font-label-caps text-label-caps text-tertiary uppercase">CONTINUE · EPUB</span>
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface border border-outline-variant transition-colors duration-200" id="preview-chip">
+                EPUB
+              </span>
+</div>
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface truncate">Red Rising</h2>
+<p class="font-meta-mono text-meta-mono text-tertiary">Ch. 24 · 64%</p>
+</div>
+<!-- Slim Progress Bar -->
+<div class="w-full h-1 bg-surface-container-highest rounded-full overflow-hidden mt-0.5">
+<div class="h-full w-[64%] bg-primary rounded-full transition-colors duration-200" id="preview-progress"></div>
+</div>
+</div>
+</div>
+<!-- Mini 5-step Reading Activity Heatmap Strip -->
+<div class="mt-3 pt-2.5 border-t border-outline-variant flex items-center justify-between">
+<span class="font-meta-mono text-meta-mono text-tertiary">5-DAY STREAK</span>
+<div aria-label="5-step reading activity heatmap" class="flex items-center gap-1.5">
+<span class="heatmap-cell w-4 h-1.5 rounded-full bg-surface-container-highest"></span>
+<span class="heatmap-cell w-4 h-1.5 rounded-full bg-surface-container-highest"></span>
+<span class="heatmap-cell w-4 h-1.5 rounded-full bg-primary opacity-40"></span>
+<span class="heatmap-cell w-4 h-1.5 rounded-full bg-primary opacity-70"></span>
+<span class="heatmap-cell w-4 h-1.5 rounded-full bg-primary"></span>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Base Mode Selector -->
+<section aria-label="Base Mode Selector" class="w-full">
+<div class="bg-surface-container-low border border-outline-variant rounded-full p-1 grid grid-cols-3 gap-1">
+<button class="mode-btn font-title-sm text-title-sm py-2 px-3 rounded-full bg-primary text-surface transition-all duration-200 active:scale-95" data-mode="dark" type="button">
+          Dark
+        </button>
+<button class="mode-btn font-title-sm text-title-sm py-2 px-3 rounded-full text-tertiary hover:text-on-surface transition-all duration-200 active:scale-95" data-mode="amoled" type="button">
+          AMOLED Black
+        </button>
+<button class="mode-btn font-title-sm text-title-sm py-2 px-3 rounded-full text-tertiary hover:text-on-surface transition-all duration-200 active:scale-95" data-mode="light" type="button">
+          Light
+        </button>
+</div>
+</section>
+<!-- 4. Curated Accent Presets Row -->
+<section aria-label="Accent Palette" class="w-full flex flex-col gap-3">
+<div class="flex items-center justify-between px-0.5">
+<span class="font-label-caps text-label-caps text-tertiary uppercase">ACCENT PALETTE</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant" id="active-preset-name">Pure Mono</span>
+</div>
+<div class="flex items-start justify-between gap-2 overflow-x-auto no-scrollbar py-1 px-0.5">
+<!-- Pure Mono -->
+<button class="preset-btn flex flex-col items-center gap-1.5 shrink-0 group" data-color="#ffffff" data-hue="0" data-preset="Pure Mono" type="button">
+<span class="swatch-circle w-9 h-9 rounded-full bg-primary ring-2 ring-primary ring-offset-2 ring-offset-surface transition-transform duration-150 group-active:scale-90"></span>
+<span class="font-meta-mono text-meta-mono text-on-surface text-center leading-tight">Pure<br/>Mono</span>
+</button>
+<!-- Warm Amber -->
+<button class="preset-btn flex flex-col items-center gap-1.5 shrink-0 group" data-color="#f59e0b" data-hue="38" data-preset="Warm Amber" type="button">
+<span class="swatch-circle w-9 h-9 rounded-full border border-outline-variant transition-transform duration-150 group-active:scale-90" style="background-color: #f59e0b;"></span>
+<span class="font-meta-mono text-meta-mono text-tertiary text-center leading-tight">Warm<br/>Amber</span>
+</button>
+<!-- Linear Indigo -->
+<button class="preset-btn flex flex-col items-center gap-1.5 shrink-0 group" data-color="#6366f1" data-hue="239" data-preset="Linear Indigo" type="button">
+<span class="swatch-circle w-9 h-9 rounded-full border border-outline-variant transition-transform duration-150 group-active:scale-90" style="background-color: #6366f1;"></span>
+<span class="font-meta-mono text-meta-mono text-tertiary text-center leading-tight">Linear<br/>Indigo</span>
+</button>
+<!-- Roman Crimson -->
+<button class="preset-btn flex flex-col items-center gap-1.5 shrink-0 group" data-color="#e11d48" data-hue="347" data-preset="Roman Crimson" type="button">
+<span class="swatch-circle w-9 h-9 rounded-full border border-outline-variant transition-transform duration-150 group-active:scale-90" style="background-color: #e11d48;"></span>
+<span class="font-meta-mono text-meta-mono text-tertiary text-center leading-tight">Roman<br/>Crimson</span>
+</button>
+<!-- Muted Sage -->
+<button class="preset-btn flex flex-col items-center gap-1.5 shrink-0 group" data-color="#6ee7b7" data-hue="156" data-preset="Muted Sage" type="button">
+<span class="swatch-circle w-9 h-9 rounded-full border border-outline-variant transition-transform duration-150 group-active:scale-90" style="background-color: #6ee7b7;"></span>
+<span class="font-meta-mono text-meta-mono text-tertiary text-center leading-tight">Muted<br/>Sage</span>
+</button>
+<!-- Material You (Dynamic) -->
+<button class="preset-btn flex flex-col items-center gap-1.5 shrink-0 group" data-color="#c4b5fd" data-hue="255" data-preset="Material You" type="button">
+<span class="swatch-circle w-9 h-9 rounded-full border border-outline-variant flex items-center justify-center transition-transform duration-150 group-active:scale-90" style="background: conic-gradient(from 180deg, #c4b5fd, #93c5fd, #6ee7b7, #fde68a, #c4b5fd);">
+<span class="w-3.5 h-3.5 rounded-full bg-surface-container-low"></span>
+</span>
+<span class="font-meta-mono text-meta-mono text-tertiary text-center leading-tight">Material<br/>You</span>
+</button>
+</div>
+</section>
+<!-- 5. Custom 1–2 Color Tuner (Linear / Zen Style) -->
+<section aria-label="Custom Accent and Surface Tint" class="w-full">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-col gap-4">
+<h3 class="font-title-sm text-title-sm text-on-surface">Custom Accent &amp; Surface Tint</h3>
+<!-- Row 1: Primary Accent -->
+<div class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<label class="font-body-base text-body-base text-on-surface-variant" for="hue-slider">Primary Accent</label>
+<div class="flex items-center gap-2">
+<span class="font-meta-mono text-meta-mono text-tertiary" id="hue-hex">#FFFFFF</span>
+<span class="w-5 h-5 rounded-full bg-primary border border-outline-variant" id="hue-swatch"></span>
+</div>
+</div>
+<input class="capsa-slider w-full rounded-full" id="hue-slider" max="360" min="0" style="background: linear-gradient(to right, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #6366f1, #a855f7, #ec4899, #ef4444); height: 6px;" type="range" value="0"/>
+</div>
+<!-- Row 2: Subtle Surface Tint -->
+<div class="flex flex-col gap-2 pt-1 border-t border-outline-variant">
+<div class="flex items-center justify-between">
+<label class="font-body-base text-body-base text-on-surface-variant" for="tint-slider">Subtle Surface Tint</label>
+<span class="font-meta-mono text-meta-mono text-tertiary" id="tint-value">0%</span>
+</div>
+<input class="capsa-slider w-full rounded-full bg-surface-container-highest" id="tint-slider" max="15" min="0" style="height: 6px;" type="range" value="0"/>
+<div class="flex items-center justify-between">
+<span class="font-meta-mono text-meta-mono text-tertiary">0% Pure Neutral</span>
+<span class="font-meta-mono text-meta-mono text-tertiary">15% Subtle Wash</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 6. Bottom Action Footer -->
+<footer class="w-full flex flex-col items-center gap-3 pt-2">
+<button class="w-full py-3.5 px-6 rounded-full bg-primary text-surface font-title-sm text-title-sm hover:bg-primary-fixed transition-all duration-200 active:scale-95" type="button">
+        Continue to Library
+      </button>
+<button class="font-meta-mono text-meta-mono text-tertiary hover:text-on-surface transition-colors duration-150 py-1" id="reset-btn" type="button">
+        Reset to Pure Monochrome
+      </button>
+</footer>
+</main>
+<script>
+    (function () {
+      const modeBtns = document.querySelectorAll('.mode-btn');
+      const presetBtns = document.querySelectorAll('.preset-btn');
+      const hueSlider = document.getElementById('hue-slider');
+      const tintSlider = document.getElementById('tint-slider');
+      const hueSwatch = document.getElementById('hue-swatch');
+      const hueHex = document.getElementById('hue-hex');
+      const tintValue = document.getElementById('tint-value');
+      const activePresetName = document.getElementById('active-preset-name');
+      const previewCard = document.getElementById('preview-card');
+      const previewProgress = document.getElementById('preview-progress');
+      const previewChip = document.getElementById('preview-chip');
+      const heatmapCells = document.querySelectorAll('.heatmap-cell');
+      const resetBtn = document.getElementById('reset-btn');
+
+      let currentAccent = '#ffffff';
+      let currentTint = 0;
+
+      function applyAccent(color, label) {
+        currentAccent = color;
+        previewProgress.style.backgroundColor = color;
+        hueSwatch.style.backgroundColor = color;
+        hueHex.textContent = color.toUpperCase();
+        if (label) {
+          activePresetName.textContent = label;
+        }
+
+        // Update chip border & text subtly
+        if (color.toLowerCase() === '#ffffff') {
+          previewChip.style.borderColor = '';
+          previewChip.style.color = '';
+        } else {
+          previewChip.style.borderColor = color;
+          previewChip.style.color = color;
+        }
+
+        // Update active heatmap cells
+        heatmapCells.forEach((cell, idx) => {
+          if (idx >= 2) {
+            cell.style.backgroundColor = color;
+          }
+        });
+
+        applySurfaceTint();
+      }
+
+      function applySurfaceTint() {
+        tintValue.textContent = currentTint + '%';
+        if (currentTint === 0 || currentAccent.toLowerCase() === '#ffffff') {
+          previewCard.style.backgroundColor = '';
+        } else {
+          previewCard.style.backgroundColor = `color-mix(in srgb, ${currentAccent} ${currentTint}%, #141416)`;
+        }
+      }
+
+      // Base Mode Selector
+      modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          modeBtns.forEach(b => {
+            b.classList.remove('bg-primary', 'text-surface');
+            b.classList.add('text-tertiary');
+          });
+          btn.classList.add('bg-primary', 'text-surface');
+          btn.classList.remove('text-tertiary');
+        });
+      });
+
+      // Accent Presets
+      presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          presetBtns.forEach(b => {
+            const circle = b.querySelector('.swatch-circle');
+            circle.classList.remove('ring-2', 'ring-primary', 'ring-offset-2', 'ring-offset-surface');
+          });
+          const activeCircle = btn.querySelector('.swatch-circle');
+          activeCircle.classList.add('ring-2', 'ring-primary', 'ring-offset-2', 'ring-offset-surface');
+
+          const color = btn.dataset.color;
+          const name = btn.dataset.preset;
+          const hue = btn.dataset.hue;
+          hueSlider.value = hue;
+          applyAccent(color, name);
+        });
+      });
+
+      // Hue Slider
+      hueSlider.addEventListener('input', (e) => {
+        const hue = e.target.value;
+        const hslColor = `hsl(${hue}, 80%, 62%)`;
+        presetBtns.forEach(b => {
+          b.querySelector('.swatch-circle').classList.remove('ring-2', 'ring-primary', 'ring-offset-2', 'ring-offset-surface');
+        });
+        applyAccent(hslColor, 'Custom');
+        hueHex.textContent = `HSL ${hue}°`;
+      });
+
+      // Tint Slider
+      tintSlider.addEventListener('input', (e) => {
+        currentTint = parseInt(e.target.value, 10);
+        applySurfaceTint();
+      });
+
+      // Reset to Pure Monochrome
+      resetBtn.addEventListener('click', () => {
+        hueSlider.value = 0;
+        tintSlider.value = 0;
+        currentTint = 0;
+        presetBtns[0].click();
+        modeBtns[0].click();
+      });
+    })();
+  </script>
+</body></html>

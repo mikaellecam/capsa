@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Next Reads — Capsa</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface-variant": "#8a8a94",
+            "surface-bright": "#3a3939",
+            "error-container": "#93000a",
+            "inverse-on-surface": "#313030",
+            "inverse-surface": "#e5e2e1",
+            "primary-fixed": "#e2e2e2",
+            "surface-dim": "#141313",
+            "outline": "#3f3f46",
+            "error": "#f87171",
+            "secondary-container": "#48494c",
+            "on-primary-fixed": "#1a1c1c",
+            "outline-variant": "#232328",
+            "on-tertiary": "#2f3131",
+            "background": "#141313",
+            "on-secondary-container": "#b8b8bc",
+            "secondary-fixed": "#e2e2e6",
+            "surface-container-lowest": "#0c0c0e",
+            "primary-fixed-dim": "#c6c6c7",
+            "tertiary": "#a1a1aa",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "surface-container-low": "#141416",
+            "on-error-container": "#ffdad6",
+            "on-surface": "#fafafa",
+            "surface-container-highest": "#2e2e34",
+            "on-secondary": "#2f3034",
+            "on-tertiary-fixed-variant": "#454747",
+            "secondary-fixed-dim": "#c6c6ca",
+            "on-tertiary-fixed": "#1a1c1c",
+            "surface": "#09090b",
+            "on-tertiary-container": "#636565",
+            "surface-container": "#1c1c20",
+            "on-secondary-fixed": "#1a1c1f",
+            "on-background": "#e5e2e1",
+            "on-primary": "#2f3131",
+            "on-error": "#690005",
+            "surface-container-high": "#2a2a2a",
+            "on-primary-container": "#636565",
+            "surface-tint": "#c6c6c7",
+            "secondary": "#c6c6ca",
+            "on-secondary-fixed-variant": "#45474a",
+            "on-primary-fixed-variant": "#454747",
+            "surface-variant": "#353434",
+            "inverse-primary": "#5d5f5f",
+            "primary": "#ffffff",
+            "tertiary-container": "#e2e2e2",
+            "tertiary-fixed": "#e2e2e2",
+            "primary-container": "#e2e2e2"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "8px",
+            "space-lg": "24px",
+            "space-xl": "32px",
+            "space-xs": "4px",
+            "margin": "16px",
+            "gutter": "12px",
+            "space-md": "16px"
+          },
+          "fontFamily": {
+            "headline-md": [
+              "Inter"
+            ],
+            "reader-serif": [
+              "Literata"
+            ],
+            "display-lg": [
+              "Inter"
+            ],
+            "title-sm": [
+              "Inter"
+            ],
+            "meta-mono": [
+              "JetBrains Mono"
+            ],
+            "body-base": [
+              "Inter"
+            ],
+            "label-caps": [
+              "Inter"
+            ]
+          },
+          "fontSize": {
+            "headline-md": [
+              "20px",
+              {
+                "lineHeight": "26px",
+                "letterSpacing": "-0.02em",
+                "fontWeight": "600"
+              }
+            ],
+            "reader-serif": [
+              "17px",
+              {
+                "lineHeight": "28px",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "display-lg": [
+              "32px",
+              {
+                "lineHeight": "38px",
+                "letterSpacing": "-0.03em",
+                "fontWeight": "600"
+              }
+            ],
+            "title-sm": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "letterSpacing": "-0.01em",
+                "fontWeight": "600"
+              }
+            ],
+            "meta-mono": [
+              "11px",
+              {
+                "lineHeight": "16px",
+                "letterSpacing": "0",
+                "fontWeight": "500"
+              }
+            ],
+            "body-base": [
+              "15px",
+              {
+                "lineHeight": "22px",
+                "letterSpacing": "0",
+                "fontWeight": "400"
+              }
+            ],
+            "label-caps": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "letterSpacing": "0.08em",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary selection:text-on-primary">
+<div class="max-w-md mx-auto min-h-screen bg-surface flex flex-col">
+<!-- 1. Sticky Header -->
+<header class="sticky top-0 z-50 bg-surface-container-low/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<button aria-label="Go back" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200" data-icon="arrow_back" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="flex items-center gap-2.5">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Next Reads</h1>
+<span class="px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-meta-mono text-meta-mono border border-outline-variant">14 queued</span>
+</div>
+</div>
+<button aria-label="Sort or reorder queue" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200" data-icon="swap_vert" type="button">
+<span class="material-symbols-outlined text-[20px]">swap_vert</span>
+</button>
+</header>
+<main class="flex-1 px-4 pt-3 pb-10 space-y-5">
+<!-- 2. Universal Catalog Search Bar -->
+<section aria-label="Universal Catalog Search">
+<div class="relative flex items-center w-full bg-surface-container-low border border-outline-variant focus-within:border-outline rounded-full px-3.5 py-2 transition-colors duration-200">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] mr-2.5 shrink-0" data-icon="search">search</span>
+<input class="w-full bg-transparent border-0 p-0 text-on-surface placeholder:text-on-surface-variant font-body-base text-body-base focus:ring-0 focus:outline-none truncate pr-2" placeholder="Search Open Library, Hardcover, AniList to wishlist…" type="text"/>
+<button class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface font-meta-mono text-meta-mono hover:bg-surface-container-high active:scale-95 transition-all duration-150" type="button">
+<span>All DBs</span>
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant" data-icon="expand_more">expand_more</span>
+</button>
+</div>
+</section>
+<!-- 3. Format Filter Row -->
+<section aria-label="Format Filters">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5" id="format-filters">
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-title-sm text-title-sm active:scale-95 transition-all duration-150" data-filter="all" type="button">
+            All
+          </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface font-title-sm text-title-sm active:scale-95 transition-all duration-150" data-filter="book" type="button">
+            Books
+          </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface font-title-sm text-title-sm active:scale-95 transition-all duration-150" data-filter="manga" type="button">
+            Manga
+          </button>
+<button class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface font-title-sm text-title-sm active:scale-95 transition-all duration-150" data-filter="webtoon" type="button">
+            Webtoons
+          </button>
+</div>
+</section>
+<!-- 4. Up Next Hero Card (#1 Priority) -->
+<section aria-label="Up Next Priority">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4">
+<div class="flex items-center justify-between mb-3">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-label-caps text-label-caps">UP NEXT · #1</span>
+<span class="flex items-center gap-1 text-on-surface-variant font-meta-mono text-meta-mono">
+<span class="w-1.5 h-1.5 rounded-full bg-on-surface-variant/60"></span>
+              Wishlist only · No file
+            </span>
+</div>
+<div class="flex gap-3.5">
+<div class="w-24 h-36 shrink-0 rounded-lg overflow-hidden border border-outline-variant bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="A bright, luminous, true-to-original full-color sci-fi book cover for Golden Son featuring radiant metallic gold geometric armor motifs against a crisp obsidian and crimson cosmos. High-contrast studio lighting, sharp editorial typography, and vibrant saturated gold tones with zero dark dimming overlays, framed cleanly within a minimalist monochrome reading app." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCUpPn4sGE30OuszWee10fuU8992LRYNfZls3gh2NE2TQrKKZdG-Hs_3ydKNoA-bYenXrNXx9_3movIHK1OFE6k-1iUS5Tkuc89ub27nA74J8FfPU6aJ7zBe5yHaasUJSh7HTtXtPBkkneJsdkZ-pII7VVYq9YGExJZU2fSgIi-pwJ2S_0f5joTEXPVbaWXeizc0RtJk9DPcWKIlTUUmoUgxkhUzCuoY-NcVShye2Now_4GpdMdLwYSvyiHoaGa"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-between">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface truncate">Golden Son</h2>
+<p class="font-body-base text-body-base text-on-surface-variant mt-0.5">Pierce Brown</p>
+<div class="flex flex-wrap items-center gap-1.5 mt-2">
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-meta-mono text-meta-mono border border-outline-variant">BOOK · Open Library · 442 pages</span>
+</div>
+<p class="mt-2.5 text-on-surface-variant font-body-base text-body-base italic line-clamp-2">
+                  "Right after finishing Red Rising"
+                </p>
+</div>
+<div class="mt-3 flex items-center justify-end">
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-title-sm text-title-sm hover:bg-primary-fixed active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="travel_explore">travel_explore</span>
+<span>Find Source</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Drag-to-Reorder Queue List (#2–#5) -->
+<section aria-label="Priority Queue">
+<div class="flex items-center justify-between mb-2 px-0.5">
+<span class="font-label-caps text-label-caps text-on-surface-variant">PRIORITY QUEUE</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Drag to reorder</span>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-xl divide-y divide-outline-variant" id="queue-list">
+<!-- #02 -->
+<div class="queue-item flex items-center gap-3 p-3" data-type="book">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums w-5 text-center shrink-0">02</span>
+<div class="w-10 h-14 shrink-0 rounded overflow-hidden border border-outline-variant bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="A bright, vibrant, true-to-original fantasy novel cover for The Blade Itself featuring weathered parchment textures, a gleaming steel sword hilt, and rich crimson wax seal accents. Crisp studio lighting, sharp detail, zero dark overlays, presented cleanly in a minimalist monochrome editorial interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC8rpHuWFgs1YoVqEI2xlyoTfIPdEB7i6fnq0DgoZJiprD-ZrXxsFpyOWCb2WyKXUL9ueUp5EmkRUZY-gsUtrQN1I3fEtmjzp8rIGD99HLsMCL6C3qGQR8JUEB-d6WiCoAaV2S6mdVxXz9NLdJpzO1L3AVUbLeci4ugYqIzkcYyrAZI856msPcwUaDrYmEB09SAL0AGMAXKuPBYMh6J8FUcfRAnaDsc7YVp9i-jR56BKKHqZe0H-jFqR_-AS511"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">The Blade Itself</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Joe Abercrombie</p>
+<div class="flex items-center gap-2 mt-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-meta-mono text-meta-mono">BOOK · Open Library · ★ 8.8</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant/70 hidden sm:inline">No file linked</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Find source" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" data-icon="search" type="button">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</button>
+<button aria-label="Drag to reorder" class="w-7 h-8 flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface cursor-grab active:cursor-grabbing" data-icon="drag_indicator" type="button">
+<span class="material-symbols-outlined text-[18px]">drag_indicator</span>
+</button>
+</div>
+</div>
+<!-- #03 -->
+<div class="queue-item flex items-center gap-3 p-3" data-type="manga">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums w-5 text-center shrink-0">03</span>
+<div class="w-10 h-14 shrink-0 rounded overflow-hidden border border-outline-variant bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="A bright, vivid, true-to-original manga volume cover for Vinland Saga featuring detailed ink linework of a young Norse warrior against a crisp cerulean sky and sunlit ocean waves. High-contrast illustration, rich natural colors, zero dark overlays, displayed in a clean monochrome UI." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBhvvDSEok6qeF2UAvkpi3JkMTCTKXBN8aZisxJs38T9lM71L886Aq0sdkkCEl-emjyrrjYhwhriODeLlkydFB06kUai6q4804G3ARhMB5El1eqLQJwCYZEkqqzrD7sZbfVMpH6RzsQdv9a4KG92o2r9pwMXy2mi36XY0hNhGFQyC7FrEU8K9lmiT-serH392fZRR8GapLNLenRg9IEeYb688mbbpbmKpCn7WoXZ8SklSSroYW6bClH47MTvrxB"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Vinland Saga</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Makoto Yukimura</p>
+<div class="flex items-center gap-2 mt-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-meta-mono text-meta-mono">MANGA · AniList · ★ 9.1</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Find source" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" data-icon="search" type="button">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</button>
+<button aria-label="Drag to reorder" class="w-7 h-8 flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface cursor-grab active:cursor-grabbing" data-icon="drag_indicator" type="button">
+<span class="material-symbols-outlined text-[18px]">drag_indicator</span>
+</button>
+</div>
+</div>
+<!-- #04 -->
+<div class="queue-item flex items-center gap-3 p-3" data-type="webtoon">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums w-5 text-center shrink-0">04</span>
+<div class="w-10 h-14 shrink-0 rounded overflow-hidden border border-outline-variant bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="A bright, luminous, true-to-original digital webtoon cover for Omniscient Reader featuring glowing constellation starlight, crisp white trenchcoat silhouette, and electric cyan magic accents. Sharp modern manhwa art style, vibrant contrast, zero dark dimming overlays." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBVF2EYZXU8Hy-qrQtw5s9iewPvUlv6mVEiVlxK6qVgW52S6to-odIlAP_uJL3S-DwbNrYpmtFJn3sQos-GTG8ucyWI1x4lv_MPe03MN0TbmtIqSIl9nOmnfN-8TWpiaCU-i-lYPE5ur1zuKsfJu8jVIkIK7Wp-VUunAZOY2Pa1dgrmFWRx1EMP9mgKbM3an1nUFttSv8B7XLsBscev_H55Aj5z_d8qswCDoGlMWqWHvvyh2XU617yfGaCQKZG0"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Omniscient Reader</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">singNsong</p>
+<div class="flex items-center gap-2 mt-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-meta-mono text-meta-mono">WEBTOON · MangaUpdates · ★ 9.0</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Find source" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" data-icon="search" type="button">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</button>
+<button aria-label="Drag to reorder" class="w-7 h-8 flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface cursor-grab active:cursor-grabbing" data-icon="drag_indicator" type="button">
+<span class="material-symbols-outlined text-[18px]">drag_indicator</span>
+</button>
+</div>
+</div>
+<!-- #05 -->
+<div class="queue-item flex items-center gap-3 p-3" data-type="book">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums w-5 text-center shrink-0">05</span>
+<div class="w-10 h-14 shrink-0 rounded overflow-hidden border border-outline-variant bg-surface-container">
+<img class="w-full h-full object-cover" data-alt="A bright, radiant, true-to-original science fiction book cover for Children of Time featuring a luminous emerald terraformed planet surrounded by delicate golden orbital rings in crisp space. Clean editorial typography, vibrant saturated colors, zero dark overlays." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBlDqgIbvkth7FGBt8btIAXuYP6pXXG9pVylTuOvwI_U6hliDgh5f4sI9TuC98VLaLniizupkZIU8ULiaf29XiK0FVTwBXw9-tEdUhjwqrD_HW2YIMoOOWXupix2ITkueKURbJTedrOgh3yG22VHKO5iLeuxrcvBRiiefR3TLOKYaDjTacgmJVzfTLT5yjk6Bskf5BbjD_zXJV04xnfYaPjThftPdbF0fYpuRltBpTOZXoMCaVXhQJTnUH7pNM2"/>
+</div>
+<div class="flex-1 min-w-0">
+<h3 class="font-title-sm text-title-sm text-on-surface truncate">Children of Time</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Adrian Tchaikovsky</p>
+<div class="flex items-center gap-2 mt-1">
+<span class="px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant font-meta-mono text-meta-mono">BOOK · Hardcover · ★ 8.9</span>
+</div>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Find source" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" data-icon="search" type="button">
+<span class="material-symbols-outlined text-[18px]">search</span>
+</button>
+<button aria-label="Drag to reorder" class="w-7 h-8 flex items-center justify-center text-on-surface-variant/60 hover:text-on-surface cursor-grab active:cursor-grabbing" data-icon="drag_indicator" type="button">
+<span class="material-symbols-outlined text-[18px]">drag_indicator</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- 6. Quick Add from Catalog Footer Strip -->
+<section aria-label="Trending on Open Library &amp; AniList" class="pt-1">
+<div class="flex items-center justify-between mb-2.5 px-0.5">
+<span class="font-label-caps text-label-caps text-on-surface-variant">TRENDING ON OPEN LIBRARY &amp; ANILIST</span>
+</div>
+<div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+<!-- Card 1 -->
+<div class="w-32 shrink-0 bg-surface-container-low border border-outline-variant rounded-xl p-2.5 flex flex-col justify-between">
+<div>
+<div class="w-full h-36 rounded-lg overflow-hidden border border-outline-variant bg-surface-container mb-2">
+<img class="w-full h-full object-cover" data-alt="A bright, true-to-original sci-fi book cover for Project Hail Mary featuring an astronaut silhouette against a luminous amber and white solar flare. Crisp modern typography, high-contrast studio lighting, zero dark overlays." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCYbmBrZNsB-By4ECedAM1EC3a-creMk586hsrDyoxteOMfwLYXDD7ZeAXDu3PcY561cTJu7EPRwc-9YyzU7PccQg_VdqLZMuQRUaFB8-Gr98B7eSiY-tlM00kB3PKyaPeGW0doKGJKRJnttid4fc1ir3NHTMgjZDaVlwKEymEcc_2DIlIohH8kZ8-tHz3wY2lgte0dAV7TkCKiTplhFFxMc7VI8YckWvd97Zc88KQ36BE9udcsYovdahFogv2Q"/>
+</div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate">Project Hail Mary</h4>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Andy Weir</p>
+</div>
+<button class="quick-add-btn mt-2.5 w-full py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface font-meta-mono text-meta-mono hover:bg-primary hover:text-on-primary active:scale-95 transition-all duration-150" type="button">
+              + Queue
+            </button>
+</div>
+<!-- Card 2 -->
+<div class="w-32 shrink-0 bg-surface-container-low border border-outline-variant rounded-xl p-2.5 flex flex-col justify-between">
+<div>
+<div class="w-full h-36 rounded-lg overflow-hidden border border-outline-variant bg-surface-container mb-2">
+<img class="w-full h-full object-cover" data-alt="A bright, vibrant, true-to-original manga cover for Vagabond featuring expressive sumi-e ink brushwork of a samurai beneath sunlit cherry blossoms. High-contrast traditional Japanese art style, crisp white paper tones, zero dark overlays." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCLPz8aQonBFCMoZC5Dcrhs4IXAOudS1mt6VVcGSZTDuXE0mA0Ea_izQ5PmrLNuOqSPv1vbo2AYi_XuEbs0bBMA8wpAxAMs1IfQOPnuvyPH-Q537gUAHQuy2TUdVsOydfbxwjKoJZr3xz10N4VmNYEW5mrziOX2HpiaX5RjQ6SSY-CbFSay44AD9RoSCGY-8fuhWQsOQN7NImWjhP2hW7QKRPGMFARwb8CbT3QY8u-b7MYijIYVWXuV6wtN8ycc"/>
+</div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate">Vagabond</h4>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Takehiko Inoue</p>
+</div>
+<button class="quick-add-btn mt-2.5 w-full py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface font-meta-mono text-meta-mono hover:bg-primary hover:text-on-primary active:scale-95 transition-all duration-150" type="button">
+              + Queue
+            </button>
+</div>
+<!-- Card 3 -->
+<div class="w-32 shrink-0 bg-surface-container-low border border-outline-variant rounded-xl p-2.5 flex flex-col justify-between">
+<div>
+<div class="w-full h-36 rounded-lg overflow-hidden border border-outline-variant bg-surface-container mb-2">
+<img class="w-full h-full object-cover" data-alt="A bright, luminous, true-to-original fantasy book cover for The Name of the Wind featuring swirling emerald wind, a glowing silver lute, and warm copper autumn leaves. Crisp editorial illustration, zero dark overlays." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDTXEeluv8Raw8sVlRd9TQCsHGmnNxroN1qluDcxfDZBl-4mhOVcEHNDznrS0h1mrn9WTu1Yt512EEkqJWcZfA2wWyGKAkIn6cTWr6mmqjVw7HJnXsGOuHlW1eEm6LZnibBrASOmHYLlBStvNXErq0rK-s8DLH3UhedQ_3iORcs__Wv_ZJq6XmIHMAXIH7FU7Mc9vjqCKj_mebvtz9-SygrAYl6C36r1HpEPZqHsxQrLS9czKP9JWkBusSwhIuD"/>
+</div>
+<h4 class="font-title-sm text-title-sm text-on-surface truncate">Name of the Wind</h4>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Patrick Rothfuss</p>
+</div>
+<button class="quick-add-btn mt-2.5 w-full py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface font-meta-mono text-meta-mono hover:bg-primary hover:text-on-primary active:scale-95 transition-all duration-150" type="button">
+              + Queue
+            </button>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    // Format filter chips interaction
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const queueItems = document.querySelectorAll('.queue-item');
+
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const selected = chip.getAttribute('data-filter');
+
+        filterChips.forEach(c => {
+          c.classList.remove('bg-primary', 'text-on-primary');
+          c.classList.add('bg-surface-container', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        });
+        chip.classList.remove('bg-surface-container', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        chip.classList.add('bg-primary', 'text-on-primary');
+
+        queueItems.forEach(item => {
+          const type = item.getAttribute('data-type');
+          if (selected === 'all' || type === selected) {
+            item.classList.remove('hidden');
+          } else {
+            item.classList.add('hidden');
+          }
+        });
+      });
+    });
+
+    // Quick Add "+ Queue" toggle interaction
+    document.querySelectorAll('.quick-add-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.textContent.trim() === '+ Queue') {
+          btn.textContent = '✓ Queued';
+          btn.classList.remove('bg-surface-container', 'text-on-surface', 'border-outline-variant');
+          btn.classList.add('bg-primary', 'text-on-primary', 'border-primary');
+        } else {
+          btn.textContent = '+ Queue';
+          btn.classList.add('bg-surface-container', 'text-on-surface', 'border-outline-variant');
+          btn.classList.remove('bg-primary', 'text-on-primary', 'border-primary');
+        }
+      });
+    });
+  </script>
+</body></html>

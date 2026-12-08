@@ -1,0 +1,260 @@
+package app.capsa.feature.reader.book
+
+import android.content.Context
+import app.capsa.core.model.Annotation
+import app.capsa.core.model.AnnotationType
+import app.capsa.core.model.BookChapterEntry
+import app.capsa.core.model.BookReaderEngine
+import app.capsa.core.model.BookReaderPreferences
+import app.capsa.core.model.Chapter
+import app.capsa.core.model.FileFormat
+import app.capsa.core.model.Work
+import app.capsa.core.model.WorkSource
+import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
+import java.util.Locale
+
+internal data class BookReaderUiState(
+    val activeContent: ActiveBookContent = ActiveBookContent.Loading,
+    val bookTitle: String = "Loading…",
+    val unitLabel: String = "Ch. 1",
+    val currentIndex: Int = 0,
+    val totalUnits: Int = 1,
+    val currentVirtualPage: Int = 0,
+    val totalVirtualPages: Int = 1,
+    val overallProgressFraction: Float = 0f,
+    val styledHtml: String? = null,
+    val readerPrefs: BookReaderPreferences = BookReaderPreferences(),
+    val annotations: List<Annotation> = emptyList(),
+    val isBookmarked: Boolean = false,
+    val hudVisible: Boolean = false,
+    val activeSheet: ReaderSheetMode = ReaderSheetMode.NONE,
+    val dictionaryQuery: String = "",
+    val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),
+    val bookGlossary: List<BookGlossaryEntry> = emptyList(),
+    val statusFeedback: String? = null,
+    val tocEntries: List<BookChapterEntry> = emptyList(),
+    val chapterPageCounts: Map<Int, Int> = emptyMap(),
+    val canSearchInBook: Boolean = false,
+) {
+    val isPdf: Boolean
+        get() = activeContent is ActiveBookContent.Pdf
+}
+
+internal sealed interface ActiveBookContent {
+    data object Loading : ActiveBookContent
+
+    data class Epub(
+        val engine: BookReaderEngine,
+        val isSampleFallback: Boolean,
+    ) : ActiveBookContent
+
+    data class Pdf(
+        val renderer: StaticPdfRenderer,
+    ) : ActiveBookContent
+}
+
+internal enum class ReaderSheetMode {
+    NONE,
+    TOC_AND_SEARCH,
+    TYPOGRAPHY,
+    ANNOTATIONS,
+    DICTIONARY,
+}
+
+internal data class BookGlossaryEntry(
+    val annotationId: String,
+    val term: String,
+    val definition: String,
+)
+
+internal data class EngineInput(
+    val work: Work?,
+    val dbChapters: List<Chapter>,
+    val primarySource: WorkSource?,
+)
+
+internal data class EngineInputKey(
+    val workId: String?,
+    val title: String?,
+    val chapterCount: Int,
+    val sourceId: String?,
+    val localCachePath: String?,
+    val uriOrRemoteId: String?,
+)
+
+internal fun isBookFormat(format: FileFormat): Boolean =
+    format == FileFormat.EPUB || format == FileFormat.PDF
+
+internal fun selectPrimaryBookSource(sources: List<WorkSource>): WorkSource? =
+    sources.firstOrNull { source ->
+        val hasRealTarget = !source.localCachePath.isNullOrBlank() ||
+            !source.uriOrRemoteId.startsWith("sample://")
+        isBookFormat(source.format) && hasRealTarget
+    } ?: sources.firstOrNull { isBookFormat(it.format) }
+
+internal suspend fun resolveActiveBookContent(
+    appContext: Context,
+    input: EngineInput,
+): ActiveBookContent {
+    val fallbackTitle = input.work?.title ?: "Red Rising"
+    val source = input.primarySource
+    val candidatePath = source?.localCachePath?.takeIf { it.isNotBlank() }
+        ?: source?.uriOrRemoteId.orEmpty()
+    val isLocalPath = candidatePath.isNotBlank() && !candidatePath.startsWith("sample://")
+
+    return when {
+        source?.format == FileFormat.PDF && isLocalPath -> {
+            val pdf = StaticPdfRenderer.openFromPathOrUri(appContext, candidatePath, fallbackTitle)
+            if (pdf != null && pdf.pageCount > 0) {
+                ActiveBookContent.Pdf(pdf)
+            } else {
+                pdf?.close()
+                sampleFallbackContent(input)
+            }
+        }
+        source?.format == FileFormat.EPUB && isLocalPath -> {
+            val epub = LocalEpubReaderEngine.openFromPathOrUri(
+                context = appContext,
+                pathOrUri = candidatePath,
+                fallbackTitle = fallbackTitle,
+            )
+            if (epub != null && epub.chapters.isNotEmpty()) {
+                ActiveBookContent.Epub(epub, isSampleFallback = false)
+            } else {
+                epub?.close()
+                sampleFallbackContent(input)
+            }
+        }
+        else -> sampleFallbackContent(input)
+    }
+}
+
+private fun sampleFallbackContent(input: EngineInput): ActiveBookContent =
+    ActiveBookContent.Epub(
+        engine = SampleBookReaderEngine(input.work, input.dbChapters),
+        isSampleFallback = true,
+    )
+
+internal fun closeActiveBookContent(content: ActiveBookContent) {
+    when (content) {
+        is ActiveBookContent.Epub -> content.engine.close()
+        is ActiveBookContent.Pdf -> content.renderer.close()
+        ActiveBookContent.Loading -> Unit
+    }
+}
+
+internal fun resolveTotalUnits(
+    content: ActiveBookContent,
+    dbChapters: List<Chapter>,
+): Int = when (content) {
+    is ActiveBookContent.Epub -> content.engine.chapters.size.coerceAtLeast(1)
+    is ActiveBookContent.Pdf -> content.renderer.pageCount.coerceAtLeast(1)
+    ActiveBookContent.Loading -> dbChapters.size.coerceAtLeast(1)
+}
+
+internal fun resolveBookTitle(content: ActiveBookContent, work: Work?): String {
+    val workTitle = work?.title?.takeIf { it.isNotBlank() }
+    return when (content) {
+        is ActiveBookContent.Epub -> workTitle ?: content.engine.bookTitle
+        is ActiveBookContent.Pdf -> workTitle ?: content.renderer.documentTitle
+        ActiveBookContent.Loading -> workTitle ?: "Loading…"
+    }
+}
+
+internal fun resolveUnitLabel(
+    content: ActiveBookContent,
+    safeIndex: Int,
+    totalUnits: Int,
+): String = when (content) {
+    is ActiveBookContent.Pdf -> "Page ${safeIndex + 1} of $totalUnits"
+    is ActiveBookContent.Epub -> {
+        content.engine.chapters.getOrNull(safeIndex)?.title ?: "Ch. ${safeIndex + 1}"
+    }
+    ActiveBookContent.Loading -> "Ch. ${safeIndex + 1}"
+}
+
+internal fun buildTocEntries(content: ActiveBookContent): List<BookChapterEntry> = when (content) {
+    is ActiveBookContent.Epub -> content.engine.chapters
+    is ActiveBookContent.Pdf -> List(content.renderer.pageCount) { idx ->
+        BookChapterEntry(index = idx, title = "Page ${idx + 1}", href = "pdf://$idx")
+    }
+    ActiveBookContent.Loading -> emptyList()
+}
+
+internal fun computeOverallProgress(
+    safeIndex: Int,
+    totalUnits: Int,
+    inChapterFraction: Float,
+    content: ActiveBookContent,
+): Float {
+    if (totalUnits <= 0) return 0f
+    return if (content is ActiveBookContent.Pdf) {
+        ((safeIndex + 1).toFloat() / totalUnits.toFloat()).coerceIn(0f, 1f)
+    } else {
+        val base = safeIndex.toFloat() / totalUnits.toFloat()
+        val within = inChapterFraction.coerceIn(0f, 1f) / totalUnits.toFloat()
+        (base + within).coerceIn(0f, 1f)
+    }
+}
+
+internal fun findCurrentBookmark(
+    annotations: List<Annotation>,
+    safeIndex: Int,
+): Annotation? {
+    val targetLocator = """"chapter":${safeIndex + 1}"""
+    return annotations.firstOrNull {
+        it.type == AnnotationType.BOOKMARK && it.locatorJson.contains(targetLocator)
+    }
+}
+
+internal fun computeChapterHighlightQuotes(
+    annotations: List<Annotation>,
+    safeIndex: Int,
+    dbChapters: List<Chapter>,
+): List<String> {
+    val chapterId = dbChapters.getOrNull(safeIndex)?.id
+    val chapterLocator = """"chapter":${safeIndex + 1}"""
+    return annotations
+        .filter { annotation ->
+            val isHighlightOrNote = annotation.type == AnnotationType.HIGHLIGHT ||
+                annotation.type == AnnotationType.NOTE
+            val matchesChapter = chapterId == null ||
+                annotation.chapterId == chapterId ||
+                annotation.locatorJson.contains(chapterLocator)
+            isHighlightOrNote && matchesChapter
+        }
+        .mapNotNull { it.quoteText }
+}
+
+internal fun buildLocatorJson(chapterNumber: Int, progress: Float): String {
+    val formattedProgress = "%.3f".format(Locale.ROOT, progress)
+    return """{"chapter":$chapterNumber,"progression":$formattedProgress}"""
+}
+
+internal fun extractChapterFromLocator(locatorJson: String): Int? {
+    val match = Regex(""""chapter"\s*:\s*(\d+)""").find(locatorJson) ?: return null
+    return match.groupValues.getOrNull(1)?.toIntOrNull()
+}
+
+internal fun buildGlossaryLocatorJson(term: String): String {
+    val escaped = term.trim().replace("\\", "\\\\").replace("\"", "\\\"")
+    return """{"glossary":true,"term":"$escaped"}"""
+}
+
+internal fun isGlossaryAnnotation(annotation: Annotation): Boolean =
+    annotation.type == AnnotationType.NOTE &&
+        annotation.locatorJson.contains(""""glossary":true""")
+
+internal fun extractBookGlossaryEntries(annotations: List<Annotation>): List<BookGlossaryEntry> =
+    annotations
+        .filter(::isGlossaryAnnotation)
+        .mapNotNull { ann ->
+            val term = ann.quoteText?.trim().orEmpty()
+            val def = ann.noteText?.trim().orEmpty()
+            if (term.isEmpty() || def.isEmpty()) {
+                null
+            } else {
+                BookGlossaryEntry(annotationId = ann.id, term = term, definition = def)
+            }
+        }
+        .sortedBy { it.term.lowercase(Locale.ROOT) }

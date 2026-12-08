@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Capsa — Reading Stats</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,400;7..72,500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#ffffff",
+            "surface-dim": "#141313",
+            "inverse-primary": "#5d5f5f",
+            "outline-variant": "#444748",
+            "surface-tint": "#c6c6c7",
+            "secondary-fixed": "#e2e2e6",
+            "secondary-container": "#48494c",
+            "on-secondary-fixed": "#1a1c1f",
+            "primary-fixed-dim": "#c6c6c7",
+            "on-primary": "#2f3131",
+            "surface-container-lowest": "#0c0c0e",
+            "error-container": "#93000a",
+            "on-surface": "#fafafa",
+            "on-secondary-container": "#b8b8bc",
+            "on-primary-container": "#636565",
+            "surface-bright": "#3a3939",
+            "surface-container-highest": "#353434",
+            "on-surface-variant": "#c4c7c8",
+            "on-tertiary-fixed-variant": "#454747",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "secondary-fixed-dim": "#c6c6ca",
+            "background": "#141313",
+            "secondary": "#c6c6ca",
+            "primary-fixed": "#e2e2e2",
+            "surface-container-low": "#141416",
+            "error": "#f87171",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-error-container": "#ffdad6",
+            "on-primary-fixed": "#1a1c1c",
+            "primary-container": "#e2e2e2",
+            "on-secondary": "#2f3034",
+            "tertiary": "#a1a1aa",
+            "tertiary-container": "#e2e2e2",
+            "surface": "#09090b",
+            "surface-container-high": "#2a2a2a",
+            "on-tertiary": "#2f3131",
+            "on-secondary-fixed-variant": "#45474a",
+            "on-primary-fixed-variant": "#454747",
+            "surface-container": "#1c1c20",
+            "inverse-surface": "#e5e2e1",
+            "inverse-on-surface": "#313030",
+            "tertiary-fixed": "#e2e2e2",
+            "on-background": "#e5e2e1",
+            "outline": "#3f3f46",
+            "on-tertiary-container": "#636565",
+            "surface-variant": "#353434",
+            "on-error": "#690005"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "32px",
+            "margin": "16px",
+            "space-lg": "24px",
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "space-md": "16px",
+            "gutter": "12px"
+          },
+          "fontFamily": {
+            "display-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-base": ["Inter"],
+            "reader-serif": ["Literata"],
+            "meta-mono": ["JetBrains Mono"],
+            "title-sm": ["Inter"],
+            "label-caps": ["Inter"]
+          },
+          "fontSize": {
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .heatmap-cell {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      transition: transform 0.15s ease, outline 0.15s ease;
+    }
+    .heatmap-cell:hover,
+    .heatmap-cell.active-cell {
+      transform: scale(1.25);
+      outline: 1px solid #fafafa;
+      outline-offset: 1px;
+      z-index: 10;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-base antialiased selection:bg-primary selection:text-surface">
+<div class="min-h-screen max-w-md mx-auto flex flex-col pb-10">
+<!-- 1. Minimal Top Header -->
+<header class="sticky top-0 z-50 bg-surface/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+<button aria-label="Go back" class="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Reading Stats</h1>
+<button aria-label="Share summary" class="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200" id="shareBtn" type="button">
+<span class="material-symbols-outlined text-[20px]">ios_share</span>
+</button>
+</header>
+<main class="px-4 space-y-4 mt-1">
+<!-- 2. Timeframe Segmented Switcher & Period Selector -->
+<section class="flex items-center justify-between gap-3">
+<div aria-label="Timeframe" class="flex-1 bg-surface-container-low border border-outline-variant/50 p-1 rounded-full flex items-center" role="tablist">
+<button class="timeframe-tab flex-1 py-1.5 px-3 rounded-full font-title-sm text-title-sm text-on-surface-variant hover:text-on-surface transition-all duration-200" data-timeframe="Weekly" role="tab" type="button">Weekly</button>
+<button class="timeframe-tab flex-1 py-1.5 px-3 rounded-full font-title-sm text-title-sm text-on-surface-variant hover:text-on-surface transition-all duration-200" data-timeframe="Monthly" role="tab" type="button">Monthly</button>
+<button class="timeframe-tab flex-1 py-1.5 px-3 rounded-full font-title-sm text-title-sm bg-primary text-surface transition-all duration-200" data-timeframe="Yearly" role="tab" type="button">Yearly</button>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/50 rounded-full px-2 py-1 flex items-center gap-1">
+<button aria-label="Previous period" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all" id="prevYear" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_left</span>
+</button>
+<span class="font-meta-mono text-meta-mono text-on-surface tabular-nums px-1" id="periodLabel">2026</span>
+<button aria-label="Next period" class="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all" id="nextYear" type="button">
+<span class="material-symbols-outlined text-[18px]">chevron_right</span>
+</button>
+</div>
+</section>
+<!-- 3. Global Reading Heatmap Card (GitHub-Style Green Grid) -->
+<section class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4">
+<div class="flex items-start justify-between mb-3">
+<div>
+<h2 class="font-title-sm text-title-sm text-on-surface">Reading Activity</h2>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5 tabular-nums">248 active days in 2026 · 14d current streak</p>
+</div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant bg-surface-container px-2 py-0.5 rounded-md hidden tabular-nums" id="heatmapTooltip"></span>
+</div>
+<!-- Month Labels + Scrollable Matrix -->
+<div class="overflow-x-auto no-scrollbar pb-1">
+<div class="inline-block min-w-full">
+<div class="flex justify-between text-on-surface-variant font-meta-mono text-meta-mono mb-1.5 pr-2" id="monthLabels">
+<span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span>
+<span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span>
+</div>
+<div class="grid grid-flow-col grid-rows-7 gap-[3px]" id="heatmapGrid">
+<!-- Populated by JS -->
+</div>
+</div>
+</div>
+<!-- Heatmap Footer -->
+<div class="flex items-center justify-between mt-3 pt-3 border-t border-outline-variant/30">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">Longest streak: <span class="text-on-surface">38 days</span></span>
+<div class="flex items-center gap-1.5">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Less</span>
+<div class="flex items-center gap-[3px]">
+<span class="w-2.5 h-2.5 rounded-[2px]" style="background-color: #1c1c20;"></span>
+<span class="w-2.5 h-2.5 rounded-[2px]" style="background-color: #0e4429;"></span>
+<span class="w-2.5 h-2.5 rounded-[2px]" style="background-color: #006d32;"></span>
+<span class="w-2.5 h-2.5 rounded-[2px]" style="background-color: #26a641;"></span>
+<span class="w-2.5 h-2.5 rounded-[2px]" style="background-color: #39d353;"></span>
+</div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">More</span>
+</div>
+</div>
+</section>
+<!-- 4. Key Totals Metric Grid (2x2) -->
+<section class="grid grid-cols-2 gap-3">
+<div class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4">
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Total Time</p>
+<p class="font-display-lg text-display-lg text-on-surface tabular-nums mt-1.5">312h 40m</p>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4">
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Daily Average</p>
+<p class="font-display-lg text-display-lg text-on-surface tabular-nums mt-1.5">54m</p>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4">
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Books &amp; Series Finished</p>
+<p class="font-display-lg text-display-lg text-on-surface tabular-nums mt-1.5">28</p>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4">
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Pages &amp; Chapters</p>
+<p class="font-display-lg text-display-lg text-on-surface tabular-nums mt-1.5">4,820</p>
+</div>
+</section>
+<!-- 5. Activity & Format Breakdown Card -->
+<section class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4 space-y-5">
+<div class="flex items-center justify-between">
+<h2 class="font-title-sm text-title-sm text-on-surface">Monthly Volume</h2>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">Peak: Oct (38h)</span>
+</div>
+<!-- Monthly Vertical Bar Chart (Jan–Dec) -->
+<div class="h-28 flex items-end justify-between gap-1.5 pt-2" id="monthlyChart">
+<!-- Populated by JS -->
+</div>
+<!-- Format Breakdown -->
+<div class="pt-4 border-t border-outline-variant/30 space-y-3">
+<div class="flex items-center justify-between">
+<h3 class="font-title-sm text-title-sm text-on-surface">Format Breakdown</h3>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">312h total</span>
+</div>
+<!-- Segmented Horizontal Distribution Bar -->
+<div class="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-surface-container">
+<div class="h-full bg-primary rounded-l-full" style="width: 52%;"></div>
+<div class="h-full bg-tertiary" style="width: 31%;"></div>
+<div class="h-full bg-surface-container-highest rounded-r-full" style="width: 17%;"></div>
+</div>
+<!-- Legend -->
+<div class="flex flex-wrap items-center justify-between gap-y-1.5 font-meta-mono text-meta-mono tabular-nums">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="text-on-surface">Books · 52% <span class="text-on-surface-variant">(162h)</span></span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="text-on-surface">Manga · 31% <span class="text-on-surface-variant">(97h)</span></span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-surface-container-highest"></span>
+<span class="text-on-surface">Webtoons · 17% <span class="text-on-surface-variant">(53h)</span></span>
+</div>
+</div>
+</div>
+</section>
+<!-- 6. Top Genres & Reading Pace Section -->
+<section class="bg-surface-container-low border border-outline-variant/50 rounded-2xl p-4 space-y-5">
+<!-- Top Genres -->
+<div class="space-y-3">
+<h2 class="font-title-sm text-title-sm text-on-surface">Top Genres</h2>
+<div class="space-y-2.5">
+<div>
+<div class="flex justify-between font-meta-mono text-meta-mono mb-1 tabular-nums">
+<span class="text-on-surface">Sci-Fi</span>
+<span class="text-on-surface-variant">42%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 42%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-meta-mono text-meta-mono mb-1 tabular-nums">
+<span class="text-on-surface">Seinen</span>
+<span class="text-on-surface-variant">29%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-secondary rounded-full" style="width: 29%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-meta-mono text-meta-mono mb-1 tabular-nums">
+<span class="text-on-surface">Fantasy</span>
+<span class="text-on-surface-variant">19%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-tertiary rounded-full" style="width: 19%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between font-meta-mono text-meta-mono mb-1 tabular-nums">
+<span class="text-on-surface">Non-Fiction</span>
+<span class="text-on-surface-variant">10%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-surface-container-highest rounded-full" style="width: 10%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Recent Sessions -->
+<div class="pt-4 border-t border-outline-variant/30 space-y-2.5">
+<h3 class="font-title-sm text-title-sm text-on-surface">Recent Sessions</h3>
+<div class="divide-y divide-outline-variant/30">
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-body-base text-body-base text-on-surface">Red Rising</span>
+</div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">42m today</span>
+</div>
+<div class="py-2.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-body-base text-body-base text-on-surface">Vagabond</span>
+</div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">28m yesterday</span>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    // 1. Timeframe Segmented Switcher
+    const timeframeTabs = document.querySelectorAll('.timeframe-tab');
+    timeframeTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        timeframeTabs.forEach(t => {
+          t.classList.remove('bg-primary', 'text-surface');
+          t.classList.add('text-on-surface-variant');
+        });
+        tab.classList.add('bg-primary', 'text-surface');
+        tab.classList.remove('text-on-surface-variant');
+      });
+    });
+
+    // 2. Period Selector
+    let currentYear = 2026;
+    const periodLabel = document.getElementById('periodLabel');
+    document.getElementById('prevYear').addEventListener('click', () => {
+      currentYear--;
+      periodLabel.textContent = currentYear;
+    });
+    document.getElementById('nextYear').addEventListener('click', () => {
+      if (currentYear < 2026) {
+        currentYear++;
+        periodLabel.textContent = currentYear;
+      }
+    });
+
+    // 3. GitHub-Style Green Heatmap Grid (52 weeks x 7 days)
+    const heatmapGrid = document.getElementById('heatmapGrid');
+    const heatmapTooltip = document.getElementById('heatmapTooltip');
+    const greenScale = ['#1c1c20', '#0e4429', '#006d32', '#26a641', '#39d353'];
+    const totalDays = 52 * 7;
+
+    // Deterministic pseudo-random generator for consistent 248 active days
+    let seed = 42;
+    function nextRand() {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    }
+
+    for (let i = 0; i < totalDays; i++) {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'heatmap-cell';
+
+      // Create realistic clusters + 14d current streak at the end
+      let level = 0;
+      if (i >= totalDays - 14) {
+        level = Math.floor(nextRand() * 3) + 2; // active streak
+      } else {
+        const r = nextRand();
+        if (r > 0.32) {
+          if (r > 0.88) level = 4;
+          else if (r > 0.72) level = 3;
+          else if (r > 0.52) level = 2;
+          else level = 1;
+        }
+      }
+
+      const mins = level === 0 ? 0 : level * 18 + Math.floor(nextRand() * 14);
+      cell.style.backgroundColor = greenScale[level];
+      cell.setAttribute('aria-label', `${mins}m read`);
+
+      cell.addEventListener('click', () => {
+        document.querySelectorAll('.heatmap-cell.active-cell').forEach(c => c.classList.remove('active-cell'));
+        cell.classList.add('active-cell');
+        heatmapTooltip.textContent = mins === 0 ? '0m logged' : `${mins}m logged`;
+        heatmapTooltip.classList.remove('hidden');
+      });
+
+      heatmapGrid.appendChild(cell);
+    }
+
+    // 4. Monthly Vertical Bar Chart (Jan-Dec)
+    const monthlyChart = document.getElementById('monthlyChart');
+    const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    const hours = [22, 19, 26, 24, 28, 21, 25, 30, 27, 38, 29, 23];
+    const maxHours = Math.max(...hours);
+
+    months.forEach((m, idx) => {
+      const h = hours[idx];
+      const pct = Math.round((h / maxHours) * 100);
+      const isPeak = h === maxHours;
+
+      const col = document.createElement('div');
+      col.className = 'flex-1 flex flex-col items-center gap-1.5 h-full justify-end';
+
+      const bar = document.createElement('div');
+      bar.className = `w-full rounded-t-sm transition-all duration-300 ${isPeak ? 'bg-primary' : 'bg-surface-container-highest hover:bg-tertiary'}`;
+      bar.style.height = `${pct}%`;
+      bar.title = `${m}: ${h}h`;
+
+      const label = document.createElement('span');
+      label.className = `font-meta-mono text-meta-mono ${isPeak ? 'text-on-surface' : 'text-on-surface-variant'}`;
+      label.textContent = m;
+
+      col.appendChild(bar);
+      col.appendChild(label);
+      monthlyChart.appendChild(col);
+    });
+  </script>
+</body></html>

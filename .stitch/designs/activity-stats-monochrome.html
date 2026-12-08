@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Activity &amp; Stats</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,400;7..72,500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary-fixed-dim": "#c6c6c7",
+            "on-tertiary-fixed-variant": "#454747",
+            "on-primary-fixed-variant": "#454747",
+            "error": "#f87171",
+            "on-tertiary-container": "#636565",
+            "inverse-surface": "#e5e2e1",
+            "on-secondary-container": "#b8b8bc",
+            "primary-fixed": "#e2e2e2",
+            "surface": "#09090b",
+            "primary-fixed-dim": "#c6c6c7",
+            "surface-container-highest": "#2e2e34",
+            "secondary-container": "#48494c",
+            "on-secondary-fixed": "#1a1c1f",
+            "on-primary-fixed": "#1a1c1c",
+            "surface-container": "#1c1c20",
+            "on-background": "#e5e2e1",
+            "surface-variant": "#353434",
+            "on-surface-variant": "#c4c7c8",
+            "secondary-fixed": "#e2e2e6",
+            "on-secondary": "#2f3034",
+            "surface-dim": "#141313",
+            "secondary-fixed-dim": "#c6c6ca",
+            "inverse-primary": "#5d5f5f",
+            "surface-tint": "#c6c6c7",
+            "primary": "#ffffff",
+            "surface-bright": "#3a3939",
+            "tertiary-container": "#e2e2e2",
+            "surface-container-high": "#242429",
+            "on-surface": "#fafafa",
+            "tertiary": "#a1a1aa",
+            "on-secondary-fixed-variant": "#45474a",
+            "on-tertiary-fixed": "#1a1c1c",
+            "secondary": "#c6c6ca",
+            "outline-variant": "#444748",
+            "on-primary-container": "#636565",
+            "on-primary": "#2f3131",
+            "surface-container-low": "#141416",
+            "on-tertiary": "#2f3131",
+            "on-error": "#690005",
+            "inverse-on-surface": "#313030",
+            "background": "#141313",
+            "on-error-container": "#ffdad6",
+            "error-container": "#93000a",
+            "outline": "#3f3f46",
+            "primary-container": "#e2e2e2",
+            "tertiary-fixed": "#e2e2e2",
+            "surface-container-lowest": "#0c0c0e"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "32px",
+            "space-md": "16px",
+            "space-xs": "4px",
+            "space-sm": "8px",
+            "margin": "16px",
+            "space-lg": "24px",
+            "gutter": "12px"
+          },
+          "fontFamily": {
+            "body-base": ["Inter"],
+            "reader-serif": ["Literata"],
+            "headline-md": ["Inter"],
+            "title-sm": ["Inter"],
+            "label-caps": ["Inter"],
+            "display-lg": ["Inter"],
+            "meta-mono": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-base text-body-base antialiased selection:bg-primary selection:text-on-primary">
+<div class="max-w-md mx-auto min-h-screen bg-surface flex flex-col pb-10">
+<!-- 1. Minimal Header -->
+<header class="sticky top-0 z-50 bg-surface/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+<button aria-label="Go back" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="flex items-center gap-2">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Activity &amp; Stats</h1>
+<span aria-hidden="true" class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
+</div>
+<button aria-label="Share stats" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</button>
+</header>
+<main class="px-4 pt-2 flex flex-col gap-3">
+<!-- 2. Timeframe Switcher -->
+<section aria-label="Timeframe controls" class="flex items-center justify-between gap-2">
+<div class="bg-surface-container-low border border-outline-variant/40 p-1 rounded-full flex items-center gap-0.5" role="tablist">
+<button aria-selected="false" class="timeframe-btn px-3 py-1.5 rounded-full font-title-sm text-title-sm text-on-surface-variant hover:text-on-surface transition-all duration-200" data-timeframe="weekly" role="tab" type="button">
+            Weekly
+          </button>
+<button aria-selected="false" class="timeframe-btn px-3 py-1.5 rounded-full font-title-sm text-title-sm text-on-surface-variant hover:text-on-surface transition-all duration-200" data-timeframe="monthly" role="tab" type="button">
+            Monthly
+          </button>
+<button aria-selected="true" class="timeframe-btn px-3 py-1.5 rounded-full font-title-sm text-title-sm bg-primary text-on-primary transition-all duration-200" data-timeframe="yearly" role="tab" type="button">
+            Yearly
+          </button>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/40 px-1.5 py-1 rounded-full flex items-center gap-1">
+<button aria-label="Previous year" class="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all" id="year-prev" type="button">
+<span class="material-symbols-outlined text-[16px]">chevron_left</span>
+</button>
+<span class="font-meta-mono text-meta-mono text-on-surface tabular-nums px-1" id="year-label">2026</span>
+<button aria-label="Next year" class="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:scale-95 transition-all" id="year-next" type="button">
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+</button>
+</div>
+</section>
+<!-- 3. Theme-Adaptive Activity Heatmap Card ("Reading Cadence") -->
+<section class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-4 flex flex-col gap-3">
+<div class="flex items-start justify-between gap-2">
+<div>
+<h2 class="font-title-sm text-title-sm text-on-surface">Reading Cadence</h2>
+<p class="font-meta-mono text-meta-mono text-tertiary mt-0.5 tabular-nums">248 active days · 14d current streak</p>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high font-label-caps text-label-caps text-on-surface-variant">
+            2026
+          </span>
+</div>
+<!-- Horizontal Contribution Matrix -->
+<div class="overflow-x-auto no-scrollbar py-1">
+<div class="min-w-[360px]">
+<div class="flex justify-between font-meta-mono text-meta-mono text-tertiary mb-1.5 px-0.5">
+<span>Jan</span>
+<span>Mar</span>
+<span>May</span>
+<span>Jul</span>
+<span>Sep</span>
+<span>Nov</span>
+<span>Dec</span>
+</div>
+<div aria-label="Annual reading activity heatmap" class="grid grid-flow-col grid-rows-7 gap-[3px]" id="heatmap-grid"></div>
+</div>
+</div>
+<!-- Heatmap Footer -->
+<div class="pt-2 border-t border-outline-variant/30 flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">Longest streak: <strong class="text-on-surface font-medium">38 days</strong></span>
+<div class="flex items-center gap-1.5">
+<span class="font-meta-mono text-meta-mono text-tertiary">Less</span>
+<div aria-hidden="true" class="flex items-center gap-[3px]">
+<span class="w-2.5 h-2.5 rounded-[2px] bg-surface-container"></span>
+<span class="w-2.5 h-2.5 rounded-[2px] bg-outline"></span>
+<span class="w-2.5 h-2.5 rounded-[2px] bg-on-primary-container"></span>
+<span class="w-2.5 h-2.5 rounded-[2px] bg-primary-fixed-dim"></span>
+<span class="w-2.5 h-2.5 rounded-[2px] bg-primary"></span>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary">More</span>
+</div>
+</div>
+<p class="font-meta-mono text-meta-mono text-tertiary/80">Follows your chosen accent theme</p>
+</div>
+</section>
+<!-- 4. Compact Metric Summary Row (2x2 Grid) -->
+<section aria-label="Key reading metrics" class="grid grid-cols-2 gap-3">
+<div class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
+<span class="font-label-caps text-label-caps text-tertiary uppercase">Total Time</span>
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">312h 40m</span>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
+<span class="font-label-caps text-label-caps text-tertiary uppercase">Daily Average</span>
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">54m</span>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
+<span class="font-label-caps text-label-caps text-tertiary uppercase">Completed</span>
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">28</span>
+</div>
+<div class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-3.5 flex flex-col justify-between gap-1.5">
+<span class="font-label-caps text-label-caps text-tertiary uppercase">Pages &amp; Chapters</span>
+<span class="font-headline-md text-headline-md text-on-surface tabular-nums">4,820</span>
+</div>
+</section>
+<!-- 5. Monthly Pace & Medium Split Card -->
+<section class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-4 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<h2 class="font-title-sm text-title-sm text-on-surface">Monthly Pace</h2>
+<span class="font-meta-mono text-meta-mono text-tertiary tabular-nums">Peak: Oct (36h)</span>
+</div>
+<!-- Vertical Bar Chart (J-D) -->
+<div aria-label="Monthly reading pace from January to December" class="h-24 flex items-end justify-between gap-1.5 pt-2">
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-surface-container-highest" style="height: 44%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">J</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-surface-container-highest" style="height: 52%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">F</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-outline" style="height: 68%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">M</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-surface-container-highest" style="height: 48%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">A</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-outline" style="height: 74%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">M</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-surface-container-highest" style="height: 60%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">J</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-outline" style="height: 82%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">J</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-surface-container-highest" style="height: 56%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">A</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-outline" style="height: 78%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">S</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-primary" style="height: 100%"></div>
+<span class="font-meta-mono text-meta-mono text-primary">O</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-outline" style="height: 70%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">N</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+<div class="w-full rounded-t-sm bg-surface-container-highest" style="height: 64%"></div>
+<span class="font-meta-mono text-meta-mono text-tertiary">D</span>
+</div>
+</div>
+<!-- Medium Split -->
+<div class="pt-3 border-t border-outline-variant/30 flex flex-col gap-2">
+<div class="h-2 w-full rounded-full overflow-hidden flex gap-0.5">
+<div class="bg-primary h-full" style="width: 52%"></div>
+<div class="bg-primary-fixed-dim h-full" style="width: 31%"></div>
+<div class="bg-outline h-full" style="width: 17%"></div>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">
+<span class="text-on-surface">Books 52%</span> · Manga 31% · Webtoons 17%
+          </p>
+</div>
+</section>
+<!-- 6. Top Genres & Recent Sessions -->
+<section class="grid grid-cols-1 gap-3">
+<!-- Top Genres -->
+<div class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-4 flex flex-col gap-3">
+<h2 class="font-title-sm text-title-sm text-on-surface">Top Genres</h2>
+<div class="flex flex-col gap-2.5">
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-meta-mono text-meta-mono">
+<span class="text-on-surface">Sci-Fi</span>
+<span class="text-on-surface-variant tabular-nums">42%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 42%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-meta-mono text-meta-mono">
+<span class="text-on-surface">Seinen</span>
+<span class="text-on-surface-variant tabular-nums">29%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-primary-fixed-dim rounded-full" style="width: 29%"></div>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between font-meta-mono text-meta-mono">
+<span class="text-on-surface">Fantasy</span>
+<span class="text-on-surface-variant tabular-nums">19%</span>
+</div>
+<div class="h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+<div class="h-full bg-outline rounded-full" style="width: 19%"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Recent Sessions -->
+<div class="bg-surface-container-low border border-outline-variant/40 rounded-xl p-4 flex flex-col gap-2.5">
+<h2 class="font-title-sm text-title-sm text-on-surface">Recent Sessions</h2>
+<div class="divide-y divide-outline-variant/30">
+<div class="py-2 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-body-base text-body-base text-on-surface">Red Rising</span>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary tabular-nums">42m today</span>
+</div>
+<div class="pt-2.5 pb-0.5 flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="w-1.5 h-1.5 rounded-full bg-outline"></span>
+<span class="font-body-base text-body-base text-on-surface">Vagabond</span>
+</div>
+<span class="font-meta-mono text-meta-mono text-tertiary tabular-nums">28m yesterday</span>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    (function () {
+      // Populate 52x7 monochrome heatmap matrix
+      const grid = document.getElementById('heatmap-grid');
+      if (grid) {
+        const levels = [
+          'bg-surface-container',
+          'bg-outline',
+          'bg-on-primary-container',
+          'bg-primary-fixed-dim',
+          'bg-primary'
+        ];
+        const totalCells = 52 * 7;
+        const fragment = document.createDocumentFragment();
+        for (let i = 0; i < totalCells; i++) {
+          const cell = document.createElement('div');
+          // Deterministic pseudo-random distribution favoring active reading days
+          const seed = Math.sin(i * 12.9898) * 43758.5453;
+          const rand = seed - Math.floor(seed);
+          let level = 0;
+          if (rand > 0.88) level = 4;
+          else if (rand > 0.70) level = 3;
+          else if (rand > 0.48) level = 2;
+          else if (rand > 0.30) level = 1;
+          cell.className = `w-[8px] h-[8px] rounded-[2px] ${levels[level]}`;
+          fragment.appendChild(cell);
+        }
+        grid.appendChild(fragment);
+      }
+
+      // Timeframe pill switcher
+      const buttons = document.querySelectorAll('.timeframe-btn');
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          buttons.forEach((b) => {
+            b.setAttribute('aria-selected', 'false');
+            b.className = 'timeframe-btn px-3 py-1.5 rounded-full font-title-sm text-title-sm text-on-surface-variant hover:text-on-surface transition-all duration-200';
+          });
+          btn.setAttribute('aria-selected', 'true');
+          btn.className = 'timeframe-btn px-3 py-1.5 rounded-full font-title-sm text-title-sm bg-primary text-on-primary transition-all duration-200';
+        });
+      });
+
+      // Year selector
+      const yearLabel = document.getElementById('year-label');
+      let currentYear = 2026;
+      document.getElementById('year-prev')?.addEventListener('click', () => {
+        currentYear -= 1;
+        if (yearLabel) yearLabel.textContent = String(currentYear);
+      });
+      document.getElementById('year-next')?.addEventListener('click', () => {
+        currentYear += 1;
+        if (yearLabel) yearLabel.textContent = String(currentYear);
+      });
+    })();
+  </script>
+</body></html>

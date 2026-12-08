@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Capsa — Hardened In-App Smart Browser</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-error-container": "#ffdad6",
+            "surface-dim": "#141313",
+            "surface-container-highest": "#2e2e34",
+            "surface-tint": "#c6c6c7",
+            "primary-fixed-dim": "#c6c6c7",
+            "surface-variant": "#353434",
+            "on-secondary-fixed": "#1a1c1f",
+            "surface-bright": "#3a3939",
+            "surface-container": "#201f1f",
+            "on-surface": "#e5e2e1",
+            "on-secondary-fixed-variant": "#45474a",
+            "on-primary-container": "#636565",
+            "primary": "#ffffff",
+            "inverse-surface": "#e5e2e1",
+            "surface-container-low": "#1c1b1b",
+            "surface-container-high": "#242429",
+            "on-secondary": "#2f3034",
+            "primary-fixed": "#e2e2e2",
+            "on-primary": "#2f3131",
+            "on-surface-variant": "#8a8a94",
+            "tertiary-container": "#e2e2e2",
+            "on-tertiary-container": "#636565",
+            "inverse-primary": "#5d5f5f",
+            "outline-variant": "#232328",
+            "outline": "#3f3f46",
+            "on-primary-fixed": "#1a1c1c",
+            "on-tertiary": "#2f3131",
+            "on-tertiary-fixed-variant": "#454747",
+            "secondary-fixed": "#e2e2e6",
+            "surface": "#09090b",
+            "background": "#141313",
+            "error": "#f87171",
+            "primary-container": "#e2e2e2",
+            "tertiary": "#a1a1aa",
+            "error-container": "#93000a",
+            "on-tertiary-fixed": "#1a1c1c",
+            "surface-container-lowest": "#0c0c0e",
+            "secondary": "#c6c6ca",
+            "on-primary-fixed-variant": "#454747",
+            "on-secondary-container": "#b8b8bc",
+            "tertiary-fixed": "#e2e2e2",
+            "secondary-container": "#48494c",
+            "on-error": "#690005",
+            "on-background": "#e5e2e1",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "secondary-fixed-dim": "#c6c6ca",
+            "inverse-on-surface": "#313030"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "32px",
+            "space-sm": "8px",
+            "margin": "16px",
+            "space-lg": "24px",
+            "gutter": "12px",
+            "space-md": "16px",
+            "space-xs": "4px"
+          },
+          "fontFamily": {
+            "body-base": ["Inter"],
+            "display-lg": ["Inter"],
+            "meta-mono": ["JetBrains Mono"],
+            "reader-serif": ["Literata"],
+            "title-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-caps": ["Inter"]
+          },
+          "fontSize": {
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      user-select: none;
+    }
+    body {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-base text-body-base antialiased min-h-screen flex flex-col max-w-md mx-auto relative overflow-x-hidden border-x border-outline-variant">
+<!-- 1. Hardened Browser Address Bar (Top) -->
+<header class="sticky top-0 z-50 bg-surface border-b border-outline-variant px-space-sm py-space-sm flex items-center gap-space-xs">
+<button aria-label="Close browser" class="w-10 h-10 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-all duration-150 active:scale-95 shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+<div class="flex-1 min-w-0 bg-surface-container-low border border-outline-variant rounded-full px-3 py-1.5 flex items-center gap-2">
+<span class="material-symbols-outlined text-[14px] text-on-surface-variant shrink-0" style="font-variation-settings: 'FILL' 1;">lock</span>
+<span class="font-meta-mono text-meta-mono text-on-surface truncate">standardebooks.org/ebooks/marcus-aurelius</span>
+<div class="ml-auto flex items-center gap-1 bg-surface-container-high px-2 py-0.5 rounded-full shrink-0 border border-outline-variant">
+<span class="material-symbols-outlined text-[12px]" style="color: #4ADE80; font-variation-settings: 'FILL' 1;">shield</span>
+<span class="font-meta-mono text-meta-mono text-on-surface whitespace-nowrap">14 blocked</span>
+</div>
+</div>
+<div class="flex items-center shrink-0">
+<button aria-label="Refresh page" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[19px]">refresh</span>
+</button>
+<button aria-label="Browser menu" class="w-9 h-9 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[19px]">more_vert</span>
+</button>
+</div>
+</header>
+<!-- 2. Clean Webpage Viewport (Main Content) -->
+<main class="flex-1 px-margin pt-space-lg pb-48">
+<!-- Subtle Webpage Header Breadcrumb -->
+<div class="flex items-center justify-between mb-space-lg pb-space-sm border-b border-outline-variant">
+<span class="font-label-caps text-label-caps text-on-surface-variant">STANDARD EBOOKS CATALOG</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">PUBLIC DOMAIN</span>
+</div>
+<!-- Book Cover & Metadata -->
+<div class="flex flex-col items-center text-center mb-space-lg">
+<div class="w-48 aspect-[2/3] rounded-xl overflow-hidden border border-outline-variant mb-space-md bg-surface-container-lowest">
+<img alt="Meditations by Marcus Aurelius book cover" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDemFeoHBkijRFbDTC6Ktk3hGqUsdke8tZwMlaqveAsjqyX2QeHMRQIV50LtopfzG810ooMrtXeiWdsMpLYIpT-o8WH5TSkVsQGuLIQXP-K1hUxz82huxjafRBcooC6NxXx8I35wZ3v7thoM3RMk_LDy8jy57xuWJjIUQKsW_HcXbhFMoH0e-mn4IcSD1xCGsT3M0NUVOipz-nO5_0hj4p_LMcaJNJsig25DZG_EGNmUqTz42hHm8FACjMCfs-t"/>
+</div>
+<h1 class="font-display-lg text-display-lg text-primary mb-space-xs">Meditations</h1>
+<p class="font-title-sm text-title-sm text-secondary mb-space-sm">Marcus Aurelius <span class="text-on-surface-variant font-body-base text-body-base">· Translated by George Long</span></p>
+<div class="flex items-center gap-2 mb-space-md">
+<span class="bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps px-2.5 py-1 rounded-full">PHILOSOPHY</span>
+<span class="bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps px-2.5 py-1 rounded-full">STOICISM</span>
+</div>
+<p class="font-reader-serif text-reader-serif text-on-surface-variant text-left leading-relaxed">
+        Written in Greek by the only Roman emperor who was also a philosopher, without any intention of publication, the <em class="text-on-surface">Meditations</em> of Marcus Aurelius offer a remarkable series of challenging spiritual reflections and exercises developed as the emperor struggled to understand himself and make sense of the universe.
+      </p>
+</div>
+<!-- Download Links Section -->
+<section aria-label="Download formats" class="space-y-gutter">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant mb-space-sm">DOWNLOAD EBOOK</h2>
+<button class="w-full bg-surface-dim hover:bg-surface-container border border-outline-variant hover:border-outline rounded-xl px-space-md py-3.5 flex items-center justify-between transition-all duration-150 active:scale-[0.99] group" type="button">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:text-primary">
+<span class="material-symbols-outlined text-[20px]">download</span>
+</div>
+<div class="text-left">
+<div class="font-title-sm text-title-sm text-primary">Compatible EPUB</div>
+<div class="font-meta-mono text-meta-mono text-on-surface-variant">1.2 MB · DRM-Free</div>
+</div>
+</div>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary">chevron_right</span>
+</button>
+<button class="w-full bg-surface-dim hover:bg-surface-container border border-outline-variant hover:border-outline rounded-xl px-space-md py-3.5 flex items-center justify-between transition-all duration-150 active:scale-[0.99] group" type="button">
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:text-primary">
+<span class="material-symbols-outlined text-[20px]">download</span>
+</div>
+<div class="text-left">
+<div class="font-title-sm text-title-sm text-primary">Advanced EPUB 3</div>
+<div class="font-meta-mono text-meta-mono text-on-surface-variant">1.4 MB · Enhanced Typography</div>
+</div>
+</div>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant group-hover:text-primary">chevron_right</span>
+</button>
+</section>
+</main>
+<!-- 3. Live Pre-Import Security Gate Toast Overlay -->
+<div class="fixed bottom-20 left-0 right-0 max-w-md mx-auto px-margin z-40">
+<div class="bg-surface-container-high border border-outline rounded-2xl p-space-md flex flex-col gap-3">
+<div class="flex items-start gap-3">
+<div class="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]" style="color: #4ADE80; font-variation-settings: 'FILL' 1;">verified_user</span>
+</div>
+<div class="flex-1 min-w-0">
+<div class="font-title-sm text-title-sm text-primary">Verified clean · Ready to read</div>
+<div class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5 break-words">meditations.epub · 0 scripts · 0 trackers · Saved to Library</div>
+</div>
+</div>
+<div class="flex justify-end">
+<button class="bg-primary text-on-primary font-title-sm text-title-sm px-5 py-2 rounded-full hover:opacity-90 transition-all duration-150 active:scale-95" type="button">
+          Open Book
+        </button>
+</div>
+</div>
+</div>
+<!-- 4. Minimal Bottom Browser Controls Bar -->
+<nav aria-label="Browser controls" class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-50 bg-surface-dim/90 backdrop-blur-md border-t border-outline-variant px-space-sm py-1.5 flex items-center justify-around">
+<button aria-label="Back" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<button aria-label="Forward" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant/40 cursor-not-allowed" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_forward</span>
+</button>
+<button aria-label="Web Reader Mode" aria-pressed="true" class="w-12 h-12 flex items-center justify-center rounded-full bg-surface-container-high text-primary border border-outline transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">auto_stories</span>
+</button>
+<button aria-label="Downloads and Security Gate history" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[22px]">downloading</span>
+</button>
+<button aria-label="Clear Session" class="w-12 h-12 flex items-center justify-center rounded-full text-on-surface-variant hover:text-primary hover:bg-surface-container transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[22px]">cleaning_services</span>
+</button>
+</nav>
+</body></html>

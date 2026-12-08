@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Capsa — Vagabond · Ch. 142</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Literata:opsz,wght@7..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed-dim": "#c6c6c7",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "surface-dim": "#050506",
+            "surface-container-high": "#2a2a2a",
+            "on-secondary": "#2f3034",
+            "on-error": "#690005",
+            "inverse-on-surface": "#313030",
+            "on-secondary-fixed": "#1a1c1f",
+            "primary-container": "#e2e2e2",
+            "on-primary-fixed": "#1a1c1c",
+            "error-container": "#93000a",
+            "surface-container-lowest": "#0e0e0e",
+            "on-tertiary-fixed-variant": "#454747",
+            "background": "#141313",
+            "on-primary": "#2f3131",
+            "inverse-surface": "#e5e2e1",
+            "secondary": "#c6c6ca",
+            "outline-variant": "#444748",
+            "primary": "#ffffff",
+            "tertiary": "#a1a1aa",
+            "on-surface-variant": "#c4c7c8",
+            "tertiary-fixed": "#e2e2e2",
+            "surface-bright": "#1c1c20",
+            "on-surface": "#fafafa",
+            "on-primary-container": "#636565",
+            "secondary-container": "#48494c",
+            "on-tertiary-fixed": "#1a1c1c",
+            "surface-variant": "#353434",
+            "secondary-fixed-dim": "#c6c6ca",
+            "surface-container-low": "#141416",
+            "inverse-primary": "#5d5f5f",
+            "outline": "#3f3f46",
+            "secondary-fixed": "#e2e2e6",
+            "error": "#f87171",
+            "surface-container-highest": "#2e2e34",
+            "on-error-container": "#ffdad6",
+            "primary-fixed": "#e2e2e2",
+            "tertiary-container": "#e2e2e2",
+            "on-primary-fixed-variant": "#454747",
+            "surface-tint": "#c6c6c7",
+            "on-tertiary-container": "#636565",
+            "on-tertiary": "#2f3131",
+            "surface-container": "#1c1c20",
+            "surface": "#09090b",
+            "on-secondary-container": "#b8b8bc",
+            "on-background": "#e5e2e1",
+            "on-secondary-fixed-variant": "#45474a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "16px",
+            "space-md": "16px",
+            "space-sm": "8px",
+            "gutter": "12px",
+            "space-lg": "24px",
+            "space-xl": "32px",
+            "space-xs": "4px"
+          },
+          "fontFamily": {
+            "label-caps": ["Inter"],
+            "title-sm": ["Inter"],
+            "meta-mono": ["JetBrains Mono"],
+            "body-base": ["Inter"],
+            "headline-md": ["Inter"],
+            "reader-serif": ["Literata"],
+            "display-lg": ["Inter"]
+          },
+          "fontSize": {
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+    input[type="range"].reader-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].reader-slider::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 9999px;
+    }
+    input[type="range"].reader-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #ffffff;
+      margin-top: -5px;
+      transition: transform 150ms ease;
+    }
+    input[type="range"].reader-slider:active::-webkit-slider-thumb {
+      transform: scale(1.2);
+    }
+    input[type="range"].reader-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: none;
+      border-radius: 9999px;
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body class="bg-surface-dim text-on-surface font-body-base text-body-base antialiased selection:bg-primary selection:text-on-primary overflow-hidden h-dvh w-screen relative">
+<!-- Full-Bleed Manga Page Canvas -->
+<main class="relative w-full h-full flex items-center justify-center bg-surface-dim overflow-hidden" id="reader-canvas">
+<div class="w-full h-full max-w-[540px] flex items-center justify-center">
+<img alt="Vagabond Chapter 142 Page 14" class="w-full h-full object-contain select-none transition-opacity duration-200" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA2Qvn3I0G4sBi1NpsXaSRJ8qBioD7RH_TIRKX75JaqdhQRzYOIqsk3lfX5Qv4uD0NdPOfSNybT5zqAHyFn_3WHgUCTrIZCVo2eeFAKeYGUmlcrxWPCrhTCbObNn-xt512aja_WgTwmJ4bU0D-d0uEea8HoGxenjsgom7x7WIBasNsl1_Py91vpDIK_hwQq3nYNUUQO-C8Q0heJooO2N0MV1LMg6BELdWa8agy5N2hEkBjFcUtALaiQUJx6DKRH"/>
+</div>
+</main>
+<!-- Translucent Top Reader HUD -->
+<header class="fixed top-0 left-0 right-0 z-40 bg-surface/85 backdrop-blur-md border-b border-outline-variant/60 transition-transform duration-200" id="top-hud">
+<div class="max-w-[640px] mx-auto flex items-center justify-between px-3 py-2.5">
+<button aria-label="Back" class="w-10 h-10 flex items-center justify-center rounded-xl text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div class="flex flex-col items-center text-center min-w-0 px-2">
+<span class="font-title-sm text-title-sm text-on-surface truncate">Vagabond · Ch. 142</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums" id="top-page-counter">14 / 21</span>
+</div>
+<div class="flex items-center gap-0.5">
+<button aria-label="Chapter List" class="w-10 h-10 flex items-center justify-center rounded-xl text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">toc</span>
+</button>
+<button aria-label="Bookmark" class="w-10 h-10 flex items-center justify-center rounded-xl text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" id="bookmark-btn" type="button">
+<span class="material-symbols-outlined text-[22px]" id="bookmark-icon">bookmark_border</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Docked Bottom Customization Sheet -->
+<section aria-label="Reader Controls" class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-low/95 backdrop-blur-xl border-t border-outline-variant/60 rounded-t-2xl px-4 pt-3 pb-5 transition-transform duration-200" id="bottom-sheet">
+<div class="max-w-[640px] mx-auto flex flex-col gap-3.5">
+<!-- Page Progress Row -->
+<div class="flex items-center gap-2">
+<button aria-label="Previous Chapter" class="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">skip_previous</span>
+</button>
+<div class="flex-1 flex items-center">
+<input aria-label="Page Progress" class="reader-slider w-full" id="page-slider" max="21" min="1" style="background: linear-gradient(to right, #ffffff 0%, #ffffff 65%, #2a2a2a 65%, #2a2a2a 100%); height: 4px; border-radius: 9999px;" type="range" value="14"/>
+</div>
+<button aria-label="Next Chapter" class="w-8 h-8 flex items-center justify-center rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined text-[20px]">skip_next</span>
+</button>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums whitespace-nowrap pl-1" id="sheet-page-counter">Page 14 / 21</span>
+</div>
+<!-- Reading Direction Row -->
+<div class="flex items-center justify-between gap-3">
+<span class="font-body-base text-[12px] leading-[16px] font-medium text-on-surface-variant">Reading Direction</span>
+<div aria-label="Reading Direction" class="inline-flex items-center p-0.5 rounded-xl bg-surface-container border border-outline-variant/50" role="group">
+<button class="px-3 py-1 rounded-lg font-title-sm text-[12px] leading-[16px] font-semibold bg-primary text-on-primary transition-all duration-150" data-active="true" data-segment="direction" type="button">
+            RTL Manga
+          </button>
+<button class="px-3 py-1 rounded-lg font-title-sm text-[12px] leading-[16px] font-medium text-on-surface-variant hover:text-on-surface transition-all duration-150" data-active="false" data-segment="direction" type="button">
+            LTR Comics
+          </button>
+</div>
+</div>
+<!-- Page Layout Row -->
+<div class="flex items-center justify-between gap-3">
+<span class="font-body-base text-[12px] leading-[16px] font-medium text-on-surface-variant">Page Layout</span>
+<div aria-label="Page Layout" class="inline-flex items-center p-0.5 rounded-xl bg-surface-container border border-outline-variant/50" role="group">
+<button class="px-3 py-1 rounded-lg font-title-sm text-[12px] leading-[16px] font-semibold bg-primary text-on-primary transition-all duration-150" data-active="true" data-segment="layout" type="button">
+            Single Page
+          </button>
+<button class="px-3 py-1 rounded-lg font-title-sm text-[12px] leading-[16px] font-medium text-on-surface-variant hover:text-on-surface transition-all duration-150" data-active="false" data-segment="layout" type="button">
+            Double Spread
+          </button>
+</div>
+</div>
+<!-- Compact Toggle Chips Row -->
+<div class="flex items-center gap-2 pt-0.5 overflow-x-auto no-scrollbar">
+<button class="px-3 py-1.5 rounded-full font-label-caps text-label-caps bg-surface-container-high text-on-surface border border-primary/50 whitespace-nowrap active:scale-95 transition-all duration-150" data-active="true" data-chip="auto-crop" type="button">
+          Auto-Crop: ON
+        </button>
+<button class="px-3 py-1.5 rounded-full font-label-caps text-label-caps bg-surface-container text-on-surface-variant border border-outline-variant/70 hover:text-on-surface whitespace-nowrap active:scale-95 transition-all duration-150" data-active="false" data-chip="tap-zones" type="button">
+          Tap Zones
+        </button>
+<button class="px-3 py-1.5 rounded-full font-label-caps text-label-caps bg-surface-container text-on-surface-variant border border-outline-variant/70 hover:text-on-surface whitespace-nowrap active:scale-95 transition-all duration-150" data-active="false" data-chip="display-filter" type="button">
+          Display Filter
+        </button>
+</div>
+</div>
+</section>
+<script>
+    (function () {
+      const slider = document.getElementById('page-slider');
+      const topCounter = document.getElementById('top-page-counter');
+      const sheetCounter = document.getElementById('sheet-page-counter');
+      const bookmarkBtn = document.getElementById('bookmark-btn');
+      const bookmarkIcon = document.getElementById('bookmark-icon');
+
+      function updateSlider(val) {
+        const min = Number(slider.min);
+        const max = Number(slider.max);
+        const pct = ((val - min) / (max - min)) * 100;
+        slider.style.background = `linear-gradient(to right, #ffffff 0%, #ffffff ${pct}%, #2a2a2a ${pct}%, #2a2a2a 100%)`;
+        topCounter.textContent = `${val} / ${max}`;
+        sheetCounter.textContent = `Page ${val} / ${max}`;
+      }
+
+      slider.addEventListener('input', (e) => updateSlider(e.target.value));
+
+      let bookmarked = false;
+      bookmarkBtn.addEventListener('click', () => {
+        bookmarked = !bookmarked;
+        bookmarkIcon.textContent = bookmarked ? 'bookmark' : 'bookmark_border';
+        bookmarkIcon.style.fontVariationSettings = bookmarked
+          ? "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24"
+          : "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24";
+      });
+
+      document.querySelectorAll('[data-segment]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const group = btn.getAttribute('data-segment');
+          document.querySelectorAll(`[data-segment="${group}"]`).forEach((sibling) => {
+            sibling.setAttribute('data-active', 'false');
+            sibling.classList.remove('bg-primary', 'text-on-primary', 'font-semibold');
+            sibling.classList.add('text-on-surface-variant', 'font-medium');
+          });
+          btn.setAttribute('data-active', 'true');
+          btn.classList.add('bg-primary', 'text-on-primary', 'font-semibold');
+          btn.classList.remove('text-on-surface-variant', 'font-medium');
+        });
+      });
+
+      document.querySelectorAll('[data-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const isActive = chip.getAttribute('data-active') === 'true';
+          const next = !isActive;
+          chip.setAttribute('data-active', String(next));
+          if (next) {
+            chip.classList.remove('bg-surface-container', 'text-on-surface-variant', 'border-outline-variant/70');
+            chip.classList.add('bg-surface-container-high', 'text-on-surface', 'border-primary/50');
+            if (chip.getAttribute('data-chip') === 'auto-crop') chip.textContent = 'Auto-Crop: ON';
+          } else {
+            chip.classList.remove('bg-surface-container-high', 'text-on-surface', 'border-primary/50');
+            chip.classList.add('bg-surface-container', 'text-on-surface-variant', 'border-outline-variant/70');
+            if (chip.getAttribute('data-chip') === 'auto-crop') chip.textContent = 'Auto-Crop: OFF';
+          }
+        });
+      });
+    })();
+  </script>
+</body></html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Discover</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;family=Literata:opsz,wght@7..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface-variant": "#c4c7c8",
+            "secondary-fixed-dim": "#c6c6ca",
+            "primary-container": "#e2e2e2",
+            "surface-dim": "#141313",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "surface-container-low": "#1c1b1b",
+            "surface-tint": "#c6c6c7",
+            "on-surface": "#fafafa",
+            "surface-bright": "#3a3939",
+            "outline-variant": "#232328",
+            "on-tertiary-fixed-variant": "#454747",
+            "primary-fixed": "#e2e2e2",
+            "on-primary": "#2f3131",
+            "on-primary-container": "#636565",
+            "surface-container-high": "#242429",
+            "on-error-container": "#ffdad6",
+            "secondary-container": "#48494c",
+            "inverse-surface": "#e5e2e1",
+            "surface-container": "#1c1c20",
+            "primary": "#ffffff",
+            "on-primary-fixed": "#1a1c1c",
+            "on-secondary-fixed": "#1a1c1f",
+            "background": "#141313",
+            "on-tertiary-container": "#636565",
+            "surface-container-highest": "#353434",
+            "surface-container-lowest": "#0c0c0e",
+            "surface-variant": "#353434",
+            "on-secondary-fixed-variant": "#45474a",
+            "on-secondary": "#2f3034",
+            "inverse-primary": "#5d5f5f",
+            "primary-fixed-dim": "#c6c6c7",
+            "inverse-on-surface": "#313030",
+            "on-background": "#e5e2e1",
+            "secondary-fixed": "#e2e2e6",
+            "on-tertiary": "#2f3131",
+            "error-container": "#93000a",
+            "tertiary": "#a1a1aa",
+            "outline": "#3f3f46",
+            "tertiary-fixed": "#e2e2e2",
+            "surface": "#09090b",
+            "on-error": "#690005",
+            "tertiary-container": "#e2e2e2",
+            "secondary": "#c6c6ca",
+            "error": "#f87171",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-primary-fixed-variant": "#454747",
+            "on-secondary-container": "#b8b8bc"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "16px",
+            "space-md": "16px",
+            "space-sm": "8px",
+            "gutter": "12px",
+            "space-xl": "32px",
+            "space-xs": "4px",
+            "space-lg": "24px"
+          },
+          "fontFamily": {
+            "title-sm": ["Inter"],
+            "label-caps": ["Inter"],
+            "reader-serif": ["Literata"],
+            "meta-mono": ["JetBrains Mono"],
+            "headline-md": ["Inter"],
+            "body-base": ["Inter"],
+            "display-lg": ["Inter"]
+          },
+          "fontSize": {
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-base text-body-base antialiased selection:bg-primary selection:text-on-primary">
+<div class="min-h-screen w-full max-w-md mx-auto bg-surface relative pb-28">
+<header class="sticky top-0 z-40 bg-surface/90 backdrop-blur-xl px-4 pt-4 pb-3">
+<div class="flex items-center justify-between mb-3">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight font-bold">Discover</h1>
+<button class="inline-flex items-center gap-1.5 bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant rounded-full px-3 py-1.5 font-title-sm text-title-sm active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+<span>Add Source</span>
+</button>
+</div>
+<div class="relative flex items-center bg-surface-container-low border border-outline-variant focus-within:border-outline rounded-full px-3.5 py-2 transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-2.5 shrink-0" data-icon="search">search</span>
+<input class="w-full bg-transparent border-0 p-0 text-on-surface placeholder-on-surface-variant font-body-base text-body-base focus:ring-0 focus:outline-none" placeholder="Search across your sources, OPDS, or paste URL…" type="text"/>
+<button aria-label="Filter search" class="ml-2 p-1 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="tune">tune</span>
+</button>
+</div>
+</header>
+<main class="px-4 space-y-6 pt-2">
+<section aria-label="Source type filters">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+<button class="filter-chip shrink-0 rounded-full px-4 py-1.5 font-title-sm text-title-sm bg-primary text-on-primary active:scale-95 transition-all duration-200" type="button">All</button>
+<button class="filter-chip shrink-0 rounded-full px-4 py-1.5 font-title-sm text-title-sm bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">Smart Browser</button>
+<button class="filter-chip shrink-0 rounded-full px-4 py-1.5 font-title-sm text-title-sm bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">Plugins</button>
+<button class="filter-chip shrink-0 rounded-full px-4 py-1.5 font-title-sm text-title-sm bg-surface-container text-on-surface-variant border border-outline-variant hover:text-on-surface hover:bg-surface-container-high active:scale-95 transition-all duration-200" type="button">OPDS &amp; Servers</button>
+</div>
+</section>
+<section aria-label="In-App Smart Browser">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex items-center justify-between gap-3">
+<div class="flex items-start gap-3 min-w-0">
+<div class="w-10 h-10 rounded-xl bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0 text-primary">
+<span class="material-symbols-outlined text-[22px]" data-icon="security">security</span>
+</div>
+<div class="min-w-0">
+<div class="flex items-center gap-1.5">
+<h2 class="font-title-sm text-title-sm text-on-surface truncate">In-App Smart Browser</h2>
+<span class="material-symbols-outlined text-[15px] text-on-surface-variant shrink-0" data-icon="public">public</span>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5 line-clamp-2">Ad &amp; tracker blocker active · Auto-imports EPUB &amp; CBZ through Security Gate</p>
+</div>
+</div>
+<button class="shrink-0 bg-primary text-on-primary rounded-full px-4 py-1.5 font-title-sm text-title-sm hover:bg-primary-container active:scale-95 transition-all duration-200" type="button">Open</button>
+</div>
+</section>
+<section aria-label="Your Sources">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider">Your Sources</h2>
+<button class="font-title-sm text-title-sm text-on-surface-variant hover:text-on-surface transition-colors" type="button">Manage</button>
+</div>
+<div class="flex items-stretch gap-3 overflow-x-auto no-scrollbar pb-1">
+<button class="shrink-0 w-40 text-left bg-surface-container-low border border-outline-variant hover:border-outline rounded-xl p-3 active:scale-95 transition-all duration-200" type="button">
+<div class="flex items-center justify-between mb-2">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="menu_book">menu_book</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+</div>
+<p class="font-title-sm text-title-sm text-on-surface truncate">Standard Ebooks</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate mt-0.5">OPDS · Public Domain</p>
+</button>
+<button class="shrink-0 w-40 text-left bg-surface-container-low border border-outline-variant hover:border-outline rounded-xl p-3 active:scale-95 transition-all duration-200" type="button">
+<div class="flex items-center justify-between mb-2">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="dns">dns</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+</div>
+<p class="font-title-sm text-title-sm text-on-surface truncate">Home Kavita</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate mt-0.5">Server · 412 titles</p>
+</button>
+<button class="shrink-0 w-40 text-left bg-surface-container-low border border-outline-variant hover:border-outline rounded-xl p-3 active:scale-95 transition-all duration-200" type="button">
+<div class="flex items-center justify-between mb-2">
+<span class="material-symbols-outlined text-[20px] text-primary" data-icon="folder_open">folder_open</span>
+<span class="w-1.5 h-1.5 rounded-full bg-on-surface-variant"></span>
+</div>
+<p class="font-title-sm text-title-sm text-on-surface truncate">Local SAF Folder</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate mt-0.5">Auto-scan</p>
+</button>
+<button class="shrink-0 w-40 text-left bg-surface border border-dashed border-outline hover:border-on-surface-variant rounded-xl p-3 flex flex-col justify-center items-start active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant mb-1.5" data-icon="add_circle">add_circle</span>
+<p class="font-title-sm text-title-sm text-on-surface-variant leading-snug">+ Add Plugin or OPDS</p>
+</button>
+</div>
+</section>
+<section aria-label="From Your Sources">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider">From Your Sources</h2>
+<button class="inline-flex items-center gap-1 bg-surface-container border border-outline-variant rounded-full px-2.5 py-1 font-meta-mono text-meta-mono text-on-surface-variant hover:text-on-surface transition-colors" type="button">
+<span>Recently Updated</span>
+<span class="material-symbols-outlined text-[14px]" data-icon="expand_more">expand_more</span>
+</button>
+</div>
+<div class="grid grid-cols-3 gap-gutter">
+<article class="group cursor-pointer">
+<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A vibrant, luminous full-color epic fantasy book cover illustration showing a lone armored knight standing on a jagged crystal cliff overlooking a radiant golden-blue stormlit chasm, crisp editorial print quality, bright saturated colors, zero dark overlay." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCgGrQFL8e4tuCZxxDxgfZiQcw3pMOuUy7IVoyzbCT2YXSyDRbleAkKivSthuRzels-67yPDylb0IV-xRklWkgpMz-Jhr9hKZHT2GQXc7axc3LzTdMkwE-QFTx1kjFFzG6tCMFQbCBloTP0vnWUXZwZk2tLWDTkKQLth815PMy3quXFcaqTXZTF5jm6uX0Pl3liYEAeb45fru1jY0GDVaXPaZEB0dCS4K-pHrwbazY6vPoD8UDK4Eg-rpfEhS8c"/>
+<span class="absolute top-1.5 left-1.5 bg-surface/85 backdrop-blur-md text-on-surface border border-outline-variant rounded px-1.5 py-0.5 font-meta-mono text-[9px] leading-tight">OPDS · EPUB</span>
+</div>
+<h3 class="font-title-sm text-title-sm text-on-surface truncate mt-2">The Way of Kings</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Ch. 12 · EPUB</p>
+</article>
+<article class="group cursor-pointer">
+<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A vivid, luminous full-color historical manga volume cover illustration featuring a young Norse warrior in a vibrant emerald-green fjord under crisp sunlit skies and crashing turquoise waves, detailed ink linework, bright saturated palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDfScm3nONBamV-slGqWLaaAzyNLorMs9Fi-Xx8TBtJHALsv7pyq3KrfE5DnBPU1OfquixEEeZaXS40agIWx22INBBxD6tWxzupW47IBIHk8TK0DGlbznDJ8he1-v8x4QBAlWCZpmVRXPs_ePLVz6eiUh18aeWv7A1ER9hktCH75W6oU7yVA3nbGaKgXC4h_YN9qjCIhaZ67J6hynXcLF5GFok5tFIhbvx7lzEvyhyuVY6j0fPTOwWQ-c3pB5_n"/>
+<span class="absolute top-1.5 left-1.5 bg-surface/85 backdrop-blur-md text-on-surface border border-outline-variant rounded px-1.5 py-0.5 font-meta-mono text-[9px] leading-tight">Kavita · Manga</span>
+</div>
+<h3 class="font-title-sm text-title-sm text-on-surface truncate mt-2">Vinland Saga</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Ch. 209 · Manga</p>
+</article>
+<article class="group cursor-pointer">
+<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A luminous, high-contrast full-color Korean webtoon cover illustration depicting a sharp-eyed protagonist in a sleek coat surrounded by glowing cyan holographic constellations in a bright modern subway station, crisp digital art." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB9KCNEMUUbg_ZN8G0lZ0jnU-iUfYuyQReZrJeI4xOGEXKDB1R9vWAvkeggdkgE0KWwZjDJS_7fkebl-SLiPawupputAIoQ61Sm3o5msiV7Pagj3cCoSrb0QgwmxBgCBn68yX1y9njM4XRZA4iKs0EkSaCUfcZk_vPI4KEoaGyYTI4NnJ9wWPW7NRVToTQ4c6sHHh1ontTN32Q8MDppP61QNoN8w1gu0r40BOYCNe4Vc8q8D7xn4luWHUS3w0qk"/>
+<span class="absolute top-1.5 left-1.5 bg-surface/85 backdrop-blur-md text-on-surface border border-outline-variant rounded px-1.5 py-0.5 font-meta-mono text-[9px] leading-tight">Plugin · Webtoon</span>
+</div>
+<h3 class="font-title-sm text-title-sm text-on-surface truncate mt-2">Omniscient Reader</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Ep. 198 · Webtoon</p>
+</article>
+<article class="group cursor-pointer">
+<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A bright, luminous full-color hard sci-fi book cover illustration showing a sleek white-and-amber interstellar spacecraft drifting near a radiant sunlit nebula and distant alien star, crisp modern graphic design, vivid colors." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRK1kXC7UmNUHx0jHNoimsafElVoJyDuiQ7UsbvNo96m9cJAAuvr8NKw4zHV1aSDHZxlDHkuJgxkns8vmDE2hOX11uKNaWshun6vpO-3JKAplmbKDfcBQDi3UUeKX7eMVQ6rllwWMlWx_F3BvHDX7B_K7p6aGPa5rlMWOAoCiaulhXDx4pm1u-Q2FIV0nmi983115b-ChM4sQ6dczUAHKUauqeFvo4MvVm0j68o08UjC2OosQOe6qFSybm0gaa"/>
+<span class="absolute top-1.5 left-1.5 bg-surface/85 backdrop-blur-md text-on-surface border border-outline-variant rounded px-1.5 py-0.5 font-meta-mono text-[9px] leading-tight">OPDS · EPUB</span>
+</div>
+<h3 class="font-title-sm text-title-sm text-on-surface truncate mt-2">Project Hail Mary</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">100% · EPUB</p>
+</article>
+<article class="group cursor-pointer">
+<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A striking, luminous full-color psychological thriller manga cover illustration featuring a European surgeon standing on a sunlit cobblestone bridge in Prague with warm amber and crimson architectural tones, clean editorial illustration." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA4a5nZz3Wpy8E8rCV269e5rLTiluowMBAoY1WN2qf5tautk_qv8pRS0dyWhzCtAbI_N601zh0tVLKnrbfYwq4G-tOQ9v6JRWoyW3WOr7-j0_3jp4TuSz3Q5enPoBbNMLXnAmmMyioTwXtKyaXFRTJkphm3Ahj8w3rAFkqlmQZ7B8CcQ9tXejn9YWULgSIyvXH644gdZaHsX-ToDxHcb8se4gomBdVx81PBtmtUk5E_0MS15pU36cz1C8iAxfL1"/>
+<span class="absolute top-1.5 left-1.5 bg-surface/85 backdrop-blur-md text-on-surface border border-outline-variant rounded px-1.5 py-0.5 font-meta-mono text-[9px] leading-tight">Kavita · Manga</span>
+</div>
+<h3 class="font-title-sm text-title-sm text-on-surface truncate mt-2">Monster</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">Vol. 18 · Manga</p>
+</article>
+<article class="group cursor-pointer">
+<div class="relative aspect-[2/3] rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
+<img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="A vibrant, luminous full-color fantasy webtoon cover illustration showing a young climber ascending a colossal sunlit floating tower surrounded by golden-violet energy currents and crisp azure skies, dynamic anime-inspired art." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDf3NqIBWTaVL4Hdqxn0wvatBqllWtwmPlfazRrw5ZVI2upNED-p4Wpj8NMZBJm54Ot5ANr5aUTGnJ899zSrsntzdDqy5vj-h2ItcAdPOmFPkCP7WTegU5IeNy2jk7_1nJKhxQUF_VJl8bZLxMAZfgSIn0Z89q8WX-hCZWmgVvkq59NImCfm-vq5RsaN0OoW7AILsGuDVhfU9ZtzwbDyrwF5-dsH_QGpQr9zmQwEHEh8qWxOHICcou8awEALiOe"/>
+<span class="absolute top-1.5 left-1.5 bg-surface/85 backdrop-blur-md text-on-surface border border-outline-variant rounded px-1.5 py-0.5 font-meta-mono text-[9px] leading-tight">Plugin · Webtoon</span>
+</div>
+<h3 class="font-title-sm text-title-sm text-on-surface truncate mt-2">Tower of God</h3>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant truncate">S3 · 185 · Webtoon</p>
+</article>
+</div>
+</section>
+</main>
+<nav aria-label="Bottom Navigation" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] max-w-[400px]">
+<div class="flex items-center justify-around px-2 py-1.5 rounded-full bg-surface-container/75 backdrop-blur-2xl border border-outline-variant shadow-[0_12px_32px_rgba(0,0,0,0.65)] ring-1 ring-inset ring-primary/10">
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1.5 rounded-full active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="library_books">library_books</span>
+<span class="font-label-caps text-[10px] mt-0.5">Library</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-surface-container-high text-primary px-4 py-1.5 rounded-full active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="explore" data-weight="fill" style="font-variation-settings: 'FILL' 1;">explore</span>
+<span class="font-label-caps text-[10px] mt-0.5">Discover</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1.5 rounded-full active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="leaderboard">leaderboard</span>
+<span class="font-label-caps text-[10px] mt-0.5">Rankings</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:text-on-surface px-3 py-1.5 rounded-full active:scale-95 transition-all duration-200" href="#">
+<span class="material-symbols-outlined text-[20px]" data-icon="settings">settings</span>
+<span class="font-label-caps text-[10px] mt-0.5">Settings</span>
+</a>
+</div>
+</nav>
+</div>
+<script>
+    document.querySelectorAll('.filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chip').forEach((c) => {
+          c.classList.remove('bg-primary', 'text-on-primary');
+          c.classList.add('bg-surface-container', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        });
+        chip.classList.remove('bg-surface-container', 'text-on-surface-variant', 'border', 'border-outline-variant');
+        chip.classList.add('bg-primary', 'text-on-primary');
+      });
+    });
+  </script>
+</body></html>

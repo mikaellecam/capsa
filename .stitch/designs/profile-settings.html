@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Reader Profile &amp; Settings</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-fixed": "#e2e2e2",
+            "on-primary": "#2f3131",
+            "surface-container": "#201f1f",
+            "error-container": "#93000a",
+            "tertiary-container": "#e2e2e2",
+            "on-tertiary-fixed": "#1a1c1c",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "primary": "#ffffff",
+            "on-secondary-container": "#b8b8bc",
+            "on-primary-container": "#636565",
+            "on-surface-variant": "#8a8a94",
+            "on-surface": "#e5e2e1",
+            "error": "#f87171",
+            "surface-bright": "#3a3939",
+            "tertiary": "#a1a1aa",
+            "surface-tint": "#c6c6c7",
+            "surface": "#09090b",
+            "secondary-container": "#48494c",
+            "inverse-on-surface": "#313030",
+            "surface-container-highest": "#2e2e34",
+            "outline-variant": "#444748",
+            "on-tertiary-fixed-variant": "#454747",
+            "surface-container-high": "#2a2a2a",
+            "on-tertiary-container": "#636565",
+            "outline": "#3f3f46",
+            "on-secondary-fixed-variant": "#45474a",
+            "inverse-primary": "#5d5f5f",
+            "on-primary-fixed-variant": "#454747",
+            "secondary-fixed-dim": "#c6c6ca",
+            "surface-container-low": "#141416",
+            "surface-container-lowest": "#0c0c0e",
+            "on-error-container": "#ffdad6",
+            "primary-fixed-dim": "#c6c6c7",
+            "on-error": "#690005",
+            "on-tertiary": "#2f3131",
+            "on-secondary-fixed": "#1a1c1f",
+            "inverse-surface": "#e5e2e1",
+            "primary-container": "#e2e2e2",
+            "background": "#141313",
+            "on-background": "#e5e2e1",
+            "secondary-fixed": "#e2e2e6",
+            "on-secondary": "#2f3034",
+            "surface-dim": "#141313",
+            "on-primary-fixed": "#1a1c1c",
+            "surface-variant": "#353434",
+            "secondary": "#c6c6ca",
+            "tertiary-fixed": "#e2e2e2"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "24px",
+            "space-sm": "8px",
+            "gutter": "12px",
+            "space-xl": "32px",
+            "space-md": "16px",
+            "space-xs": "4px",
+            "margin": "16px"
+          },
+          "fontFamily": {
+            "headline-md": ["Inter"],
+            "label-caps": ["Inter"],
+            "title-sm": ["Inter"],
+            "body-base": ["Inter"],
+            "reader-serif": ["Literata"],
+            "meta-mono": ["JetBrains Mono"],
+            "display-lg": ["Inter"]
+          },
+          "fontSize": {
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased selection:bg-primary selection:text-on-primary min-h-screen">
+<main class="max-w-lg mx-auto px-margin pt-space-lg pb-28 space-y-space-lg">
+<!-- 1. Minimal Profile Header -->
+<header class="flex items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-12 h-12 rounded-full bg-surface-container-high border border-outline flex items-center justify-center shrink-0">
+<span class="font-headline-md text-headline-md text-primary">C</span>
+</div>
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Reader Profile</h1>
+<p class="font-body-base text-body-base text-on-surface-variant">Local-first · 142 works tracked · 2026</p>
+</div>
+</div>
+<button aria-label="Export portable backup" class="w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all duration-200" id="export-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">download</span>
+</button>
+</header>
+<!-- 2. Reading Stats Metric Row -->
+<section aria-label="Reading Statistics" class="grid grid-cols-3 gap-gutter">
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-space-md flex flex-col justify-between">
+<span class="font-display-lg text-display-lg text-primary tabular-nums">14d</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant mt-space-xs">Current Streak</span>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-space-md flex flex-col justify-between">
+<span class="font-display-lg text-display-lg text-primary tabular-nums">42m</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant mt-space-xs">Read Today</span>
+</div>
+<div class="bg-surface-container-low border border-outline-variant rounded-xl p-space-md flex flex-col justify-between">
+<span class="font-display-lg text-display-lg text-primary tabular-nums">28</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant mt-space-xs">Finished in 2026</span>
+</div>
+</section>
+<!-- 3. Weekly Activity & Format Breakdown Card -->
+<section aria-label="Weekly Activity and Format Breakdown" class="bg-surface-container-low border border-outline-variant rounded-xl p-space-md space-y-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-title-sm text-title-sm text-on-surface">Weekly Activity</h2>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums">24.5 hrs this month</span>
+</div>
+<!-- 7-Day Vertical Bar Chart -->
+<div class="grid grid-cols-7 gap-space-sm items-end h-28 pt-space-sm">
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-surface-container-highest rounded-sm h-[42%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Mon</span>
+</div>
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-surface-container-highest rounded-sm h-[65%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Tue</span>
+</div>
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-primary rounded-sm h-[92%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface">Wed</span>
+</div>
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-surface-container-highest rounded-sm h-[54%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Thu</span>
+</div>
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-secondary rounded-sm h-[78%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Fri</span>
+</div>
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-primary rounded-sm h-[86%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface">Sat</span>
+</div>
+<div class="flex flex-col items-center gap-space-xs h-full justify-end">
+<div class="w-full max-w-[20px] bg-surface-container-highest rounded-sm h-[48%] transition-all duration-300"></div>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Sun</span>
+</div>
+</div>
+<!-- Hairline Divider -->
+<div class="border-t border-outline-variant pt-space-md space-y-gutter">
+<div class="flex items-center justify-between">
+<h3 class="font-title-sm text-title-sm text-on-surface">Format Breakdown</h3>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">100%</span>
+</div>
+<!-- Segmented Horizontal Distribution Bar -->
+<div class="w-full h-2.5 rounded-full overflow-hidden flex gap-0.5 bg-surface-container-lowest">
+<div class="h-full bg-primary rounded-l-full" style="width: 52%;"></div>
+<div class="h-full bg-on-surface-variant" style="width: 31%;"></div>
+<div class="h-full bg-surface-container-highest rounded-r-full" style="width: 17%;"></div>
+</div>
+<!-- Legend -->
+<div class="flex items-center justify-between pt-space-xs">
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-meta-mono text-meta-mono text-on-surface">Books 52%</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-on-surface-variant"></span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Manga 31%</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-surface-container-highest border border-outline"></span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Webtoons 17%</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Trackers & Backup Status Row -->
+<section aria-label="Trackers and Backup Status" class="flex items-center gap-space-sm overflow-x-auto no-scrollbar pb-space-xs">
+<div class="shrink-0 bg-surface-container-high border border-outline-variant rounded-full px-3.5 py-2 flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-meta-mono text-meta-mono text-on-surface">AniList · Synced</span>
+</div>
+<div class="shrink-0 bg-surface-container-high border border-outline-variant rounded-full px-3.5 py-2 flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-meta-mono text-meta-mono text-on-surface">Hardcover · Synced</span>
+</div>
+<div class="shrink-0 bg-surface-container-high border border-outline-variant rounded-full px-3.5 py-2 flex items-center gap-2">
+<span class="material-symbols-outlined text-[15px] text-on-surface-variant">inventory_2</span>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Backup (.capsa.zip) · 2h ago</span>
+</div>
+</section>
+<!-- 5. Integrated Settings Section -->
+<section aria-label="Settings" class="space-y-gutter">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant px-1">Settings</h2>
+<div class="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden divide-y divide-outline-variant">
+<!-- Appearance & Theme -->
+<div class="flex items-center justify-between p-space-md hover:bg-surface-container transition-colors">
+<div class="flex items-center gap-gutter">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">palette</span>
+<div>
+<p class="font-title-sm text-title-sm text-on-surface">Appearance &amp; Theme</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">Monochrome Dark · Material You toggle</p>
+</div>
+</div>
+<button aria-checked="false" aria-label="Toggle Material You theme" class="w-11 h-6 rounded-full bg-surface-container-highest border border-outline p-0.5 transition-colors duration-200 flex items-center" id="theme-toggle" role="switch" type="button">
+<span class="w-4.5 h-4.5 w-[18px] h-[18px] rounded-full bg-on-surface-variant transition-transform duration-200 translate-x-0" id="theme-toggle-thumb"></span>
+</button>
+</div>
+<!-- Reading Engines & Typography -->
+<button class="w-full flex items-center justify-between p-space-md text-left hover:bg-surface-container active:scale-[0.99] transition-all" type="button">
+<div class="flex items-center gap-gutter">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">menu_book</span>
+<div>
+<p class="font-title-sm text-title-sm text-on-surface">Reading Engines &amp; Typography</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">EPUB, Manga RTL/LTR, Webtoon strip</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
+</button>
+<!-- Pre-Import Security Gate -->
+<button class="w-full flex items-center justify-between p-space-md text-left hover:bg-surface-container active:scale-[0.99] transition-all" type="button">
+<div class="flex items-center gap-gutter">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">verified_user</span>
+<div>
+<p class="font-title-sm text-title-sm text-on-surface">Pre-Import Security Gate</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">Strict file verification &amp; ad-block ON</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
+</button>
+<!-- Sources, OPDS & JS Plugins -->
+<button class="w-full flex items-center justify-between p-space-md text-left hover:bg-surface-container active:scale-[0.99] transition-all" type="button">
+<div class="flex items-center gap-gutter">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">extension</span>
+<div>
+<p class="font-title-sm text-title-sm text-on-surface">Sources, OPDS &amp; JS Plugins</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">3 active sources · Bring-your-own-source</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
+</button>
+<!-- Importers & Backup -->
+<button class="w-full flex items-center justify-between p-space-md text-left hover:bg-surface-container active:scale-[0.99] transition-all" type="button">
+<div class="flex items-center gap-gutter">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">cloud_sync</span>
+<div>
+<p class="font-title-sm text-title-sm text-on-surface">Importers &amp; Backup</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">Goodreads CSV, Mihon backup, WebDAV</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
+</button>
+<!-- About Capsa -->
+<button class="w-full flex items-center justify-between p-space-md text-left hover:bg-surface-container active:scale-[0.99] transition-all" type="button">
+<div class="flex items-center gap-gutter">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">info</span>
+<div>
+<p class="font-title-sm text-title-sm text-on-surface">About Capsa</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">v0.1 · 100% FOSS · Reproducible Build</p>
+</div>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
+</button>
+</div>
+</section>
+</main>
+<!-- 6. Floating Liquid Glass Bottom Pill Navigation -->
+<nav aria-label="Primary Navigation" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 backdrop-blur-2xl bg-surface-container-low/75 border border-primary/15 rounded-full px-2 py-1.5 shadow-2xl flex items-center gap-1">
+<a class="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-all duration-200" href="#library">
+<span class="material-symbols-outlined text-[20px]">library_books</span>
+<span class="font-label-caps text-label-caps hidden sm:inline">Library</span>
+</a>
+<a class="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-all duration-200" href="#discover">
+<span class="material-symbols-outlined text-[20px]">explore</span>
+<span class="font-label-caps text-label-caps hidden sm:inline">Discover</span>
+</a>
+<a class="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60 active:scale-95 transition-all duration-200" href="#rankings">
+<span class="material-symbols-outlined text-[20px]">leaderboard</span>
+<span class="font-label-caps text-label-caps hidden sm:inline">Rankings</span>
+</a>
+<a aria-current="page" class="flex items-center gap-1.5 px-4 py-2 rounded-full bg-surface-container-high text-primary border border-primary/10 active:scale-95 transition-all duration-200" href="#profile">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="font-label-caps text-label-caps">Profile</span>
+</a>
+</nav>
+<!-- Subtle Export Toast -->
+<div class="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-surface-container-high border border-outline text-on-surface px-4 py-2 rounded-full font-meta-mono text-meta-mono opacity-0 pointer-events-none transition-opacity duration-300 shadow-lg" id="export-toast">
+    Exporting capsa-backup-2026.capsa.zip...
+  </div>
+<script>
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeThumb = document.getElementById('theme-toggle-thumb');
+    let isMaterialYou = false;
+
+    themeToggle.addEventListener('click', () => {
+      isMaterialYou = !isMaterialYou;
+      themeToggle.setAttribute('aria-checked', String(isMaterialYou));
+      if (isMaterialYou) {
+        themeToggle.classList.remove('bg-surface-container-highest');
+        themeToggle.classList.add('bg-primary');
+        themeThumb.classList.remove('translate-x-0', 'bg-on-surface-variant');
+        themeThumb.classList.add('translate-x-5', 'bg-on-primary');
+      } else {
+        themeToggle.classList.add('bg-surface-container-highest');
+        themeToggle.classList.remove('bg-primary');
+        themeThumb.classList.add('translate-x-0', 'bg-on-surface-variant');
+        themeThumb.classList.remove('translate-x-5', 'bg-on-primary');
+      }
+    });
+
+    const exportBtn = document.getElementById('export-btn');
+    const exportToast = document.getElementById('export-toast');
+    let toastTimeout;
+
+    exportBtn.addEventListener('click', () => {
+      exportToast.classList.remove('opacity-0');
+      exportToast.classList.add('opacity-100');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        exportToast.classList.remove('opacity-100');
+        exportToast.classList.add('opacity-0');
+      }, 2400);
+    });
+  </script>
+</body></html>

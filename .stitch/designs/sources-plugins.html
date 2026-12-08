@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Sources &amp; Plugins — Capsa</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Literata:opsz,wght@7..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#1a1c1c",
+            "surface-container-lowest": "#0e0e0e",
+            "inverse-surface": "#e5e2e1",
+            "error-container": "#93000a",
+            "tertiary-fixed": "#e2e2e2",
+            "on-tertiary-fixed-variant": "#454747",
+            "inverse-primary": "#5d5f5f",
+            "surface-container-low": "#1c1b1b",
+            "surface-container-high": "#242429",
+            "outline": "#3f3f46",
+            "on-tertiary-container": "#636565",
+            "on-surface": "#fafafa",
+            "secondary-fixed": "#e2e2e6",
+            "on-secondary-container": "#b8b8bc",
+            "error": "#f87171",
+            "primary-fixed-dim": "#c6c6c7",
+            "surface-dim": "#141313",
+            "primary": "#ffffff",
+            "on-error": "#690005",
+            "secondary-container": "#48494c",
+            "primary-container": "#e2e2e2",
+            "surface-variant": "#353434",
+            "tertiary-container": "#e2e2e2",
+            "surface-bright": "#1c1c20",
+            "on-tertiary": "#2f3131",
+            "on-primary": "#2f3131",
+            "background": "#141313",
+            "on-primary-container": "#636565",
+            "surface-container-highest": "#2e2e34",
+            "primary-fixed": "#e2e2e2",
+            "on-error-container": "#ffdad6",
+            "outline-variant": "#232328",
+            "tertiary": "#a1a1aa",
+            "on-secondary-fixed-variant": "#45474a",
+            "surface-tint": "#c6c6c7",
+            "surface": "#09090b",
+            "on-primary-fixed-variant": "#454747",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-surface-variant": "#8a8a94",
+            "inverse-on-surface": "#313030",
+            "on-secondary-fixed": "#1a1c1f",
+            "secondary": "#c6c6ca",
+            "surface-container": "#1c1c20",
+            "on-secondary": "#2f3034",
+            "on-background": "#e5e2e1",
+            "secondary-fixed-dim": "#c6c6ca"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "4px",
+            "margin": "16px",
+            "gutter": "12px",
+            "space-md": "16px",
+            "space-lg": "24px",
+            "space-sm": "8px",
+            "space-xl": "32px"
+          },
+          "fontFamily": {
+            "display-lg": ["Inter"],
+            "title-sm": ["Inter"],
+            "reader-serif": ["Literata"],
+            "label-caps": ["Inter"],
+            "body-base": ["Inter"],
+            "meta-mono": ["JetBrains Mono"],
+            "headline-md": ["Inter"]
+          },
+          "fontSize": {
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+    @keyframes spin-once {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-once {
+      animation: spin-once 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-base text-body-base min-h-screen antialiased selection:bg-primary selection:text-on-primary">
+<!-- Mobile App Container -->
+<div class="max-w-md mx-auto min-h-screen flex flex-col bg-surface">
+<!-- 1. Minimal Top Header -->
+<header class="sticky top-0 z-40 bg-surface/90 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<button aria-label="Back" class="w-9 h-9 -ml-1.5 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-150" onclick="showToast('Navigating back')" type="button">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<h1 class="font-headline-md text-headline-md text-on-surface truncate">Sources &amp; Plugins</h1>
+</div>
+<button class="shrink-0 bg-primary text-on-primary rounded-full px-3.5 py-1.5 font-title-sm text-title-sm flex items-center gap-1 hover:bg-primary-container active:scale-95 transition-all duration-150" onclick="showToast('Add new source or plugin')" type="button">
+<span class="material-symbols-outlined text-[16px]">add</span>
+<span>Add</span>
+</button>
+</header>
+<!-- Main Content -->
+<main class="flex-1 px-4 pt-2 pb-10 space-y-6">
+<!-- 2. Clean Core Security Notice Banner -->
+<section aria-label="Security Notice">
+<div class="bg-surface-container border border-outline-variant rounded-2xl p-3.5 flex items-start gap-3">
+<div class="w-8 h-8 rounded-xl bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px] text-primary">verified_user</span>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant leading-relaxed">
+<span class="text-on-surface font-semibold">100% Clean Core</span> · Zero bundled scrapers. All plugins run sandboxed in QuickJS with strict domain allowlists and LAN SSRF blocking.
+          </p>
+</div>
+</section>
+<!-- 3. Local Storage (SAF) Section -->
+<section aria-labelledby="local-folders-heading" class="space-y-2.5">
+<div class="flex items-center justify-between px-1">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant uppercase" id="local-folders-heading">Local Folders</h2>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">SAF</span>
+</div>
+<div class="bg-surface-container border border-outline-variant rounded-2xl overflow-hidden divide-y divide-outline-variant">
+<!-- Watched Folder Row -->
+<div class="p-4 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center shrink-0 text-on-surface">
+<span class="material-symbols-outlined text-[20px]">folder_open</span>
+</div>
+<div class="min-w-0">
+<div class="font-title-sm text-title-sm text-on-surface truncate">Documents/Capsa Library</div>
+<div class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5 truncate">84 files · Auto-scan ON</div>
+</div>
+</div>
+<!-- Toggle Switch -->
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow-sm ring-0 transition duration-200 ease-in-out mt-[1px]"></span>
+</button>
+</div>
+<!-- Secondary Action Row -->
+<button class="w-full px-4 py-3 flex items-center gap-2.5 text-left text-on-surface hover:bg-surface-container-high active:bg-surface-container-highest transition-colors" onclick="showToast('Opening Android SAF folder picker...')" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">add</span>
+<span class="font-title-sm text-title-sm">Watch Folder (SAF)</span>
+</button>
+</div>
+</section>
+<!-- 4. OPDS & Self-Hosted Servers Section -->
+<section aria-labelledby="servers-heading" class="space-y-2.5">
+<div class="flex items-center justify-between px-1">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant uppercase" id="servers-heading">Servers &amp; Open Catalogs</h2>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">2 active</span>
+</div>
+<div class="bg-surface-container border border-outline-variant rounded-2xl overflow-hidden divide-y divide-outline-variant">
+<!-- Server 1: Home Kavita Server -->
+<div class="p-4 flex items-center justify-between gap-3">
+<div class="flex items-start gap-3 min-w-0">
+<span aria-label="Connected" class="w-2 h-2 rounded-full shrink-0 mt-2" style="background-color: #4ade80;"></span>
+<div class="min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-title-sm text-title-sm text-on-surface truncate">Home Kavita Server</span>
+<span class="font-label-caps text-label-caps bg-surface-container-high text-on-secondary-container px-2 py-0.5 rounded-md">KAVITA</span>
+</div>
+<div class="font-meta-mono text-meta-mono text-on-surface-variant mt-1 truncate">Kavita REST · 412 works · Connected</div>
+</div>
+</div>
+<button aria-label="Sync Home Kavita Server" class="w-9 h-9 rounded-xl bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0 text-on-surface-variant hover:text-on-surface active:scale-95 transition-all" onclick="triggerSync(this, 'Home Kavita Server')" type="button">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+</button>
+</div>
+<!-- Server 2: Standard Ebooks -->
+<div class="p-4 flex items-center justify-between gap-3">
+<div class="flex items-start gap-3 min-w-0">
+<span aria-label="Connected" class="w-2 h-2 rounded-full shrink-0 mt-2" style="background-color: #4ade80;"></span>
+<div class="min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-title-sm text-title-sm text-on-surface truncate">Standard Ebooks</span>
+<span class="font-label-caps text-label-caps bg-surface-container-high text-on-secondary-container px-2 py-0.5 rounded-md">OPDS 2.0</span>
+</div>
+<div class="font-meta-mono text-meta-mono text-on-surface-variant mt-1 truncate">OPDS 2.0 · Public Domain · Connected</div>
+</div>
+</div>
+<button aria-label="Sync Standard Ebooks" class="w-9 h-9 rounded-xl bg-surface-container-high border border-outline-variant flex items-center justify-center shrink-0 text-on-surface-variant hover:text-on-surface active:scale-95 transition-all" onclick="triggerSync(this, 'Standard Ebooks')" type="button">
+<span class="material-symbols-outlined text-[18px]">sync</span>
+</button>
+</div>
+<!-- Secondary Action Row -->
+<button class="w-full px-4 py-3 flex items-center gap-2.5 text-left text-on-surface hover:bg-surface-container-high active:bg-surface-container-highest transition-colors" onclick="showToast('Connect OPDS, Kavita, Komga, or Suwayomi')" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">add</span>
+<span class="font-title-sm text-title-sm">Connect OPDS, Kavita, Komga, or Suwayomi</span>
+</button>
+</div>
+</section>
+<!-- 5. Sandboxed JS Plugins Section -->
+<section aria-labelledby="plugins-heading" class="space-y-2.5">
+<div class="flex items-center justify-between px-1">
+<h2 class="font-label-caps text-label-caps text-on-surface-variant uppercase" id="plugins-heading">User JS Plugins (QuickJS)</h2>
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">3 installed</span>
+</div>
+<div class="space-y-2.5">
+<!-- Plugin Card 1 -->
+<div class="bg-surface-container border border-outline-variant rounded-2xl p-4 space-y-2.5">
+<div class="flex items-start justify-between gap-3">
+<div class="min-w-0 space-y-1.5">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-title-sm text-title-sm text-on-surface">Gutenberg Direct</span>
+<span class="font-meta-mono text-meta-mono bg-surface-container-high text-on-surface px-2 py-0.5 rounded-md border border-outline-variant">EPUB_SEARCH</span>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Allowed: 1 domain · LAN blocked · 64MB cap</p>
+</div>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow-sm ring-0 transition duration-200 ease-in-out mt-[1px]"></span>
+</button>
+</div>
+</div>
+<!-- Plugin Card 2 -->
+<div class="bg-surface-container border border-outline-variant rounded-2xl p-4 space-y-2.5">
+<div class="flex items-start justify-between gap-3">
+<div class="min-w-0 space-y-1.5">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-title-sm text-title-sm text-on-surface">MangaDex Official API</span>
+<span class="font-meta-mono text-meta-mono bg-surface-container-high text-on-surface px-2 py-0.5 rounded-md border border-outline-variant">MANGA_STREAM</span>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Allowed: 2 domains · LAN blocked · 64MB cap</p>
+</div>
+<button aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent bg-primary transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-surface shadow-sm ring-0 transition duration-200 ease-in-out mt-[1px]"></span>
+</button>
+</div>
+</div>
+<!-- Plugin Card 3 -->
+<div class="bg-surface-container border border-outline-variant rounded-2xl p-4 space-y-2.5">
+<div class="flex items-start justify-between gap-3">
+<div class="min-w-0 space-y-1.5">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-title-sm text-title-sm text-on-surface">Webtoons Canvas</span>
+<span class="font-meta-mono text-meta-mono bg-surface-container-high text-on-surface px-2 py-0.5 rounded-md border border-outline-variant">WEBTOON_STREAM</span>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant">Allowed: 1 domain · LAN blocked · 64MB cap</p>
+</div>
+<button aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-outline bg-surface-container-highest transition-colors duration-200 ease-in-out focus:outline-none" onclick="toggleSwitch(this)" role="switch" type="button">
+<span class="translate-x-0.5 pointer-events-none inline-block h-5 w-5 transform rounded-full bg-on-surface-variant shadow-sm ring-0 transition duration-200 ease-in-out mt-[1px]"></span>
+</button>
+</div>
+</div>
+</div>
+<!-- Compact Footer CTA -->
+<button class="w-full bg-surface-container border border-outline-variant rounded-2xl px-4 py-3.5 flex items-center justify-center gap-2 text-on-surface hover:bg-surface-container-high active:scale-[0.99] transition-all" onclick="showToast('Import .js file or paste Plugin Index URL')" type="button">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">add</span>
+<span class="font-title-sm text-title-sm">Import .js File or Plugin Index URL</span>
+</button>
+</section>
+</main>
+</div>
+<!-- Minimal Toast Notification -->
+<div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200" id="toast">
+<div class="bg-surface-container-highest border border-outline text-on-surface font-meta-mono text-meta-mono px-4 py-2.5 rounded-full whitespace-nowrap">
+<span id="toast-message"></span>
+</div>
+</div>
+<script>
+    function toggleSwitch(btn) {
+      const isChecked = btn.getAttribute('aria-checked') === 'true';
+      const nextState = !isChecked;
+      btn.setAttribute('aria-checked', String(nextState));
+
+      const knob = btn.querySelector('span');
+      if (nextState) {
+        btn.classList.remove('bg-surface-container-highest', 'border-outline');
+        btn.classList.add('bg-primary', 'border-transparent');
+        knob.classList.remove('translate-x-0.5', 'bg-on-surface-variant');
+        knob.classList.add('translate-x-5', 'bg-surface');
+      } else {
+        btn.classList.remove('bg-primary', 'border-transparent');
+        btn.classList.add('bg-surface-container-highest', 'border-outline');
+        knob.classList.remove('translate-x-5', 'bg-surface');
+        knob.classList.add('translate-x-0.5', 'bg-on-surface-variant');
+      }
+    }
+
+    function triggerSync(btn, name) {
+      const icon = btn.querySelector('.material-symbols-outlined');
+      icon.classList.remove('animate-spin-once');
+      void icon.offsetWidth;
+      icon.classList.add('animate-spin-once');
+      showToast('Syncing ' + name + '...');
+    }
+
+    let toastTimeout;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2200);
+    }
+  </script>
+</body></html>

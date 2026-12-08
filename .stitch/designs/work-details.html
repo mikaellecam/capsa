@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Capsa — Vagabond</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed": "#1a1c1c",
+            "surface-container-lowest": "#0c0c0e",
+            "on-primary-container": "#636565",
+            "on-tertiary-container": "#636565",
+            "on-surface-variant": "#8a8a94",
+            "primary-fixed-dim": "#c6c6c7",
+            "secondary-container": "#48494c",
+            "secondary": "#c6c6ca",
+            "on-secondary-container": "#b8b8bc",
+            "inverse-on-surface": "#313030",
+            "secondary-fixed-dim": "#c6c6ca",
+            "surface-dim": "#050506",
+            "outline-variant": "#444748",
+            "surface": "#09090b",
+            "on-error-container": "#ffdad6",
+            "error-container": "#93000a",
+            "on-error": "#690005",
+            "surface-bright": "#3a3939",
+            "on-tertiary": "#2f3131",
+            "error": "#f87171",
+            "surface-container": "#1c1c20",
+            "tertiary": "#a1a1aa",
+            "primary": "#ffffff",
+            "on-secondary-fixed-variant": "#45474a",
+            "surface-container-high": "#242429",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-secondary": "#2f3034",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "background": "#141313",
+            "surface-tint": "#c6c6c7",
+            "surface-container-highest": "#353434",
+            "on-background": "#e5e2e1",
+            "inverse-surface": "#e5e2e1",
+            "surface-container-low": "#141416",
+            "tertiary-fixed": "#e2e2e2",
+            "surface-variant": "#353434",
+            "on-surface": "#fafafa",
+            "primary-fixed": "#e2e2e2",
+            "secondary-fixed": "#e2e2e6",
+            "primary-container": "#e2e2e2",
+            "on-secondary-fixed": "#1a1c1f",
+            "on-primary-fixed-variant": "#454747",
+            "tertiary-container": "#e2e2e2",
+            "on-primary": "#2f3131",
+            "on-tertiary-fixed-variant": "#454747",
+            "outline": "#3f3f46",
+            "inverse-primary": "#5d5f5f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "16px",
+            "space-sm": "8px",
+            "space-lg": "24px",
+            "gutter": "12px",
+            "space-xs": "4px",
+            "space-md": "16px",
+            "space-xl": "32px"
+          },
+          "fontFamily": {
+            "label-caps": ["Inter"],
+            "body-base": ["Inter"],
+            "display-lg": ["Inter"],
+            "meta-mono": ["JetBrains Mono"],
+            "title-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "reader-serif": ["Literata"]
+          },
+          "fontSize": {
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface font-body-base text-body-base antialiased selection:bg-primary selection:text-surface">
+<div class="max-w-md mx-auto min-h-screen bg-surface flex flex-col pb-10">
+<!-- 1. Translucent Top Navigation Bar -->
+<header class="sticky top-0 z-50 w-full bg-surface/80 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+<button aria-label="Back" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[22px]">arrow_back</span>
+</button>
+<div class="flex items-center gap-1">
+<button aria-label="Share" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[20px]">ios_share</span>
+</button>
+<button aria-label="Bookmark" class="w-9 h-9 rounded-full flex items-center justify-center text-primary hover:bg-surface-container active:scale-95 transition-all duration-200" id="bookmark-btn">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">bookmark</span>
+</button>
+<button aria-label="More options" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[20px]">more_vert</span>
+</button>
+</div>
+</header>
+<!-- Main Content -->
+<main class="px-4 pt-2 space-y-6">
+<!-- 2. Work Hero Header -->
+<section class="flex gap-4 items-start">
+<!-- Cover Card (2:3 aspect ratio, rounded-xl, zero dark dimming overlays) -->
+<div class="w-[120px] shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant/40">
+<img class="w-full h-full object-cover" data-alt="A bright, vivid, true-to-original full-color Japanese manga cover illustration for Vagabond. A lone, determined samurai with windswept dark hair and a calm gaze stands in a sunlit bamboo grove, rendered in expressive traditional sumi ink brushwork and rich watercolor washes of warm ochre, deep forest green, and crisp ivory paper tones. High-contrast, sharp linework, editorial fine-art aesthetic with zero dark overlays." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAvBQuGVzgJFUMgIHhVoPk-8Odhw2tY_phM5aIv5K8I1pB1YA0ZVf4xNddTI_6mBo2LWYZmg5zHc4RAKP67Bs29-zOpg5uEpQj1-rVTyTWy6Dz3lKPFSGkW_Mj1IkhEt49LMC5feWQpPmNRl1OorBpQHwv1sp20jcIxEtjvlDSv7hpuIRPy1H8RSwvDDSrEwenC0QpIX8BLZpDZCuwx2tCREXFCEWYIhNK3KppSTOwiBe_CmjSBJGVtnepkXmav"/>
+</div>
+<!-- Metadata Column -->
+<div class="flex-1 min-w-0 pt-0.5 flex flex-col justify-between min-h-[180px]">
+<div>
+<!-- Format & Status Pills -->
+<div class="flex items-center gap-1.5 mb-2">
+<span class="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-label-caps text-label-caps">MANGA</span>
+<span class="px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-caps text-label-caps">Reading</span>
+</div>
+<!-- Title & Author -->
+<h1 class="font-headline-md text-headline-md text-primary tracking-tight leading-snug">Vagabond</h1>
+<p class="font-body-base text-body-base text-on-surface-variant mt-0.5">Takehiko Inoue</p>
+<!-- Personal Rating Badge -->
+<div class="inline-flex items-center gap-1.5 mt-2.5 px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant/50">
+<span class="font-meta-mono text-meta-mono text-primary">★ 10.0 / 10</span>
+</div>
+</div>
+<!-- Reading Progress -->
+<div class="mt-4">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant">Ch. 142 of 327 · 43%</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 43%;"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Primary Action & Quick Controls Row -->
+<section class="space-y-3">
+<!-- Primary CTA -->
+<button class="w-full py-3.5 px-5 rounded-full bg-primary text-surface font-title-sm text-title-sm flex items-center justify-center gap-2 hover:bg-primary-fixed active:scale-[0.98] transition-all duration-200">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span>Continue Reading · Ch. 142</span>
+</button>
+<!-- 4-Button Icon Action Row -->
+<div class="grid grid-cols-4 gap-2 pt-1">
+<button class="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[20px] text-primary" style="font-variation-settings: 'FILL' 1;">library_add_check</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">In Shelf</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">star</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">Rate &amp; Rank</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant">download</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">Download</span>
+</button>
+<button class="flex flex-col items-center justify-center gap-1.5 py-2.5 px-1 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[20px] text-primary">sync</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">AniList Synced</span>
+</button>
+</div>
+</section>
+<!-- 4. Synopsis & Genre Tags -->
+<section class="space-y-3">
+<div class="relative">
+<p class="font-body-base text-body-base text-on-surface-variant leading-relaxed line-clamp-3 transition-all duration-200" id="synopsis-text">
+            In 17th-century Japan, the unruly youth Shinmen Takezo leaves behind his village and a bloody past to walk the perilous path of the sword. Reborn as Miyamoto Musashi, he faces legendary duelists, inner turmoil, and the true meaning of strength on his relentless journey toward enlightenment.
+          </p>
+<button class="mt-1 font-title-sm text-title-sm text-primary hover:underline focus:outline-none" id="synopsis-toggle">
+            More
+          </button>
+</div>
+<!-- Genre Tags -->
+<div class="flex flex-wrap gap-1.5 pt-1">
+<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps">Seinen</span>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps">Historical</span>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps">Action</span>
+<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-caps text-label-caps">Samurai</span>
+</div>
+</section>
+<!-- 5. Linked Source & Security Badge Card -->
+<section>
+<div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/60 flex items-center justify-between gap-3">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">dns</span>
+<span class="font-title-sm text-title-sm text-on-surface truncate">Home Kavita · CBZ Archive</span>
+</div>
+<div class="flex items-center gap-1.5 mt-1">
+<span class="material-symbols-outlined text-[14px] text-primary" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span class="font-meta-mono text-meta-mono text-primary">Verified</span>
+</div>
+</div>
+<button class="shrink-0 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/50 font-title-sm text-title-sm text-on-surface active:scale-95 transition-all duration-200">
+            Switch Source
+          </button>
+</div>
+</section>
+<!-- 6. Chapters List Section -->
+<section class="pt-1">
+<!-- Section Header -->
+<div class="flex items-center justify-between pb-3 border-b border-outline-variant/40">
+<h2 class="font-title-sm text-title-sm text-primary">Chapters (327)</h2>
+<div class="flex items-center gap-1">
+<button aria-label="Sort chapters" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[18px]">swap_vert</span>
+</button>
+<button aria-label="Batch download" class="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-200">
+<span class="material-symbols-outlined text-[18px]">download_for_offline</span>
+</button>
+</div>
+</div>
+<!-- Chapter Rows -->
+<div class="divide-y divide-outline-variant/30">
+<!-- Ch. 143 (Unread) -->
+<div class="py-3.5 flex items-center justify-between gap-3 hover:bg-surface-container-low/60 -mx-2 px-2 rounded-lg transition-colors cursor-pointer">
+<div class="min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface truncate">Ch. 143 · Kojiro's Path</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant mt-0.5">Unread · 2d ago</p>
+</div>
+<button aria-label="Download Ch. 143" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container-high active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[18px]">download</span>
+</button>
+</div>
+<!-- Ch. 142 (In Progress - Highlighted/Active) -->
+<div class="py-3.5 flex items-center justify-between gap-3 bg-surface-container-low -mx-2 px-2.5 rounded-xl border border-outline-variant/50 my-1 cursor-pointer">
+<div class="min-w-0">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+<p class="font-title-sm text-title-sm text-primary truncate">Ch. 142 · The Bamboo Grove</p>
+</div>
+<p class="font-meta-mono text-meta-mono text-on-surface mt-0.5 pl-3.5">In progress · Page 14/21</p>
+</div>
+<span class="material-symbols-outlined text-[18px] text-primary shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<!-- Ch. 141 (Read Muted) -->
+<div class="py-3.5 flex items-center justify-between gap-3 hover:bg-surface-container-low/60 -mx-2 px-2 rounded-lg transition-colors cursor-pointer">
+<div class="min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface-variant truncate">Ch. 141 · Silent Blade</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant/70 mt-0.5">Read · Oct 18</p>
+</div>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/70 shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<!-- Ch. 140 (Read Muted) -->
+<div class="py-3.5 flex items-center justify-between gap-3 hover:bg-surface-container-low/60 -mx-2 px-2 rounded-lg transition-colors cursor-pointer">
+<div class="min-w-0">
+<p class="font-title-sm text-title-sm text-on-surface-variant truncate">Ch. 140 · Turning Point</p>
+<p class="font-meta-mono text-meta-mono text-on-surface-variant/70 mt-0.5">Read · Oct 15</p>
+</div>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/70 shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    const synopsisText = document.getElementById('synopsis-text');
+    const synopsisToggle = document.getElementById('synopsis-toggle');
+
+    synopsisToggle.addEventListener('click', () => {
+      const isClamped = synopsisText.classList.contains('line-clamp-3');
+      if (isClamped) {
+        synopsisText.classList.remove('line-clamp-3');
+        synopsisToggle.textContent = 'Less';
+      } else {
+        synopsisText.classList.add('line-clamp-3');
+        synopsisToggle.textContent = 'More';
+      }
+    });
+  </script>
+</body></html>

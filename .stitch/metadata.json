@@ -1,0 +1,203 @@
+{
+  "projectId": "746196114653708795",
+  "title": "Capsa",
+  "canvasUrl": "https://stitch.withgoogle.com/projects/746196114653708795",
+  "screens": [
+    {
+      "screenId": "24b412fb27254ee88abf3693864a4d67",
+      "title": "Capsa Library (Refined)",
+      "slug": "home-library-refined",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/home-library-refined.html",
+      "screenshot": ".stitch/designs/home-library-refined.png"
+    },
+    {
+      "screenId": "45cae24b5a9140f486638d51991709db",
+      "title": "Capsa — Discover",
+      "slug": "discover",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/discover.html",
+      "screenshot": ".stitch/designs/discover.png"
+    },
+    {
+      "screenId": "e9513b9c3cd54171b9ab6d5c8494c769",
+      "title": "Capsa — Rankings",
+      "slug": "rankings",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/rankings.html",
+      "screenshot": ".stitch/designs/rankings.png"
+    },
+    {
+      "screenId": "81a80e4f0b3147558a55e70997170c16",
+      "title": "Capsa — Reader Profile & Settings",
+      "slug": "profile-settings",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/profile-settings.html",
+      "screenshot": ".stitch/designs/profile-settings.png"
+    },
+    {
+      "screenId": "9c42ef6e81764c7eb070162abb8e5aa6",
+      "title": "Capsa Library",
+      "slug": "home-library",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/home-library.html",
+      "screenshot": ".stitch/designs/home-library.png"
+    },
+    {
+      "screenId": "0def2f349cab431b952c3e7737f500bd",
+      "title": "Capsa — Editorial Home Dashboard",
+      "slug": "home-variant-editorial-dashboard",
+      "deviceType": "MOBILE",
+      "variantOf": "9c42ef6e81764c7eb070162abb8e5aa6",
+      "html": ".stitch/designs/home-variant-editorial-dashboard.html",
+      "screenshot": ".stitch/designs/home-variant-editorial-dashboard.png"
+    },
+    {
+      "screenId": "c7700ddceba04c21aee051936ef8058c",
+      "title": "Capsa — Artwork-First Gallery",
+      "slug": "home-variant-artwork-gallery",
+      "deviceType": "MOBILE",
+      "variantOf": "9c42ef6e81764c7eb070162abb8e5aa6",
+      "html": ".stitch/designs/home-variant-artwork-gallery.html",
+      "screenshot": ".stitch/designs/home-variant-artwork-gallery.png"
+    },
+    {
+      "screenId": "12df2ec7e8054ed1af73f0624cf5ecda",
+      "title": "Capsa — High-Density Reader List",
+      "slug": "home-variant-high-density-list",
+      "deviceType": "MOBILE",
+      "variantOf": "9c42ef6e81764c7eb070162abb8e5aa6",
+      "html": ".stitch/designs/home-variant-high-density-list.html",
+      "screenshot": ".stitch/designs/home-variant-high-density-list.png"
+    },
+    {
+      "screenId": "770e2daef8234757995be1f05f15dd18",
+      "title": "Capsa EPUB Reader",
+      "slug": "book-reader-epub",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/book-reader-epub.html",
+      "screenshot": ".stitch/designs/book-reader-epub.png"
+    },
+    {
+      "screenId": "b39b3a24677841a8bd57de78fd76213b",
+      "title": "Capsa Manga Reader",
+      "slug": "manga-reader",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/manga-reader.html",
+      "screenshot": ".stitch/designs/manga-reader.png"
+    },
+    {
+      "screenId": "7906def077254ef1b0ddcfafef9c7113",
+      "title": "Capsa Webtoon Reader",
+      "slug": "webtoon-reader",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/webtoon-reader.html",
+      "screenshot": ".stitch/designs/webtoon-reader.png"
+    },
+    {
+      "screenId": "ce0f6ae912f74003bd645ad7a0fb9253",
+      "title": "Capsa — Security Gate",
+      "slug": "security-gate-notifications",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/security-gate-notifications.html",
+      "screenshot": ".stitch/designs/security-gate-notifications.png"
+    },
+    {
+      "screenId": "5a4dcd99172f4157b288a3cee321dd7a",
+      "title": "Capsa — Reading Stats",
+      "slug": "reading-stats",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/reading-stats.html",
+      "screenshot": ".stitch/designs/reading-stats.png"
+    },
+    {
+      "screenId": "fce912a9cdf64571a76907388c6374ae",
+      "title": "Capsa — Work Details (Vagabond)",
+      "slug": "work-details",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/work-details.html",
+      "screenshot": ".stitch/designs/work-details.png"
+    },
+    {
+      "screenId": "6a2c59ce412f4c7bb422af7de07a3584",
+      "title": "Capsa — Hardened Smart Browser",
+      "slug": "smart-browser",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/smart-browser.html",
+      "screenshot": ".stitch/designs/smart-browser.png"
+    },
+    {
+      "screenId": "3a608528ee274c7bba783b649047ee9c",
+      "title": "Capsa — Sources & Plugins",
+      "slug": "sources-plugins",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/sources-plugins.html",
+      "screenshot": ".stitch/designs/sources-plugins.png"
+    },
+    {
+      "screenId": "782eafd8a2f4447fa91382bef12edfab",
+      "title": "Capsa — Data, Trackers & Backup",
+      "slug": "data-trackers-backup",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/data-trackers-backup.html",
+      "screenshot": ".stitch/designs/data-trackers-backup.png"
+    },
+    {
+      "screenId": "d84409345bd64a0d82ee24b5228ab359",
+      "title": "Capsa — Next Reads",
+      "slug": "next-reads-wishlist",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/next-reads-wishlist.html",
+      "screenshot": ".stitch/designs/next-reads-wishlist.png"
+    },
+    {
+      "screenId": "5d607930a21c49cdbc8d37526add5190",
+      "title": "Capsa — Onboarding & Theme Customizer",
+      "slug": "onboarding-theme-customizer",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/onboarding-theme-customizer.html",
+      "screenshot": ".stitch/designs/onboarding-theme-customizer.png"
+    },
+    {
+      "screenId": "2b19a496a3f94a1e927b9ab822e74a43",
+      "title": "Capsa — Activity & Stats",
+      "slug": "activity-stats-monochrome",
+      "deviceType": "MOBILE",
+      "html": ".stitch/designs/activity-stats-monochrome.html",
+      "screenshot": ".stitch/designs/activity-stats-monochrome.png"
+    },
+    {
+      "screenId": "8e1a5793c51f4a0fb39bf78db9b7f99a",
+      "title": "Capsa Library — Cool Sky Light (Material You + Liquid Glass)",
+      "slug": "home-library-light-cool-sky",
+      "deviceType": "MOBILE",
+      "variantOf": "24b412fb27254ee88abf3693864a4d67",
+      "html": ".stitch/designs/home-library-light-cool-sky.html",
+      "screenshot": ".stitch/designs/home-library-light-cool-sky.png"
+    },
+    {
+      "screenId": "eeef8d4118444a06bd62bdd15951fbb0",
+      "title": "Capsa Library — Warm Sunlit Sand (Material You + Liquid Glass)",
+      "slug": "home-library-light-warm-sand",
+      "deviceType": "MOBILE",
+      "variantOf": "24b412fb27254ee88abf3693864a4d67",
+      "html": ".stitch/designs/home-library-light-warm-sand.html",
+      "screenshot": ".stitch/designs/home-library-light-warm-sand.png"
+    }
+  ],
+  "designSystem": {
+    "assetId": "ba21f4bb621e4defad75ceeae0043c51",
+    "resourceName": "assets/ba21f4bb621e4defad75ceeae0043c51",
+    "displayName": "Capsa Monochrome",
+    "status": "published",
+    "colorMode": "DARK",
+    "colorVariant": "MONOCHROME",
+    "primaryColor": "#ffffff",
+    "secondaryColor": "#d4d4d8",
+    "backgroundColor": "#09090b",
+    "headlineFont": "INTER",
+    "bodyFont": "INTER",
+    "roundness": "ROUND_TWELVE",
+    "navigationPattern": "floating-liquid-glass-pill (Library | Discover | Rankings | Profile)"
+  }
+}

@@ -1,0 +1,134 @@
+package app.capsa.feature.library.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.capsa.core.designsystem.LocalCapsaColors
+
+@Composable
+internal fun LibraryImportMenuButton(
+    expanded: Boolean,
+    onExpandChange: (Boolean) -> Unit,
+    onImportSingleFile: () -> Unit,
+    onWatchSafFolder: () -> Unit,
+    onOpenSecurityGate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .padding(start = 4.dp, end = 6.dp)
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(colors.accent)
+                .clickable { onExpandChange(true) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = "Import books or watch folder",
+                tint = colors.onAccent,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandChange(false) },
+            containerColor = colors.surface,
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(
+                            text = "Import File",
+                            color = colors.onSurface,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        Text(
+                            text = "EPUB, CBZ, or PDF via Security Gate",
+                            color = colors.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.UploadFile,
+                        contentDescription = null,
+                        tint = colors.accent,
+                    )
+                },
+                onClick = onImportSingleFile,
+            )
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(
+                            text = "Watch Local Folder",
+                            color = colors.onSurface,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        Text(
+                            text = "Import all supported files via SAF",
+                            color = colors.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.CreateNewFolder,
+                        contentDescription = null,
+                        tint = colors.accent,
+                    )
+                },
+                onClick = onWatchSafFolder,
+            )
+            HorizontalDivider(color = colors.border)
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "Pre-Import Security Gate",
+                        color = colors.onSurface,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = colors.verified,
+                    )
+                },
+                onClick = onOpenSecurityGate,
+            )
+        }
+    }
+}

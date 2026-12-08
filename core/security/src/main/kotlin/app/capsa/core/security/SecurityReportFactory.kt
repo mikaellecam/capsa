@@ -1,0 +1,239 @@
+package app.capsa.core.security
+
+import app.capsa.core.model.FileFormat
+import app.capsa.core.model.FindingSeverity
+import app.capsa.core.model.SecurityFinding
+import app.capsa.core.model.SecurityReport
+import app.capsa.core.model.SecurityStatus
+import java.io.File
+
+internal object SecurityReportFactory {
+    fun rejected(
+        fileName: String,
+        format: FileFormat?,
+        headline: String,
+        summary: String,
+        code: String,
+        title: String,
+        detail: String,
+        startMs: Long,
+    ): SecurityReport = SecurityReport(
+        fileName = fileName,
+        detectedFormat = format,
+        status = SecurityStatus.REJECTED,
+        headline = headline,
+        summary = summary,
+        findings = listOf(SecurityFinding(code, title, detail, FindingSeverity.BLOCKED)),
+        outputFilePath = null,
+        durationMs = System.currentTimeMillis() - startMs,
+    )
+
+    fun verifiedSimpleArchive(
+        inputFile: File,
+        displayName: String,
+        format: FileFormat,
+        title: String,
+        detail: String,
+        summary: String,
+        startMs: Long,
+    ): SecurityReport = SecurityReport(
+        fileName = displayName,
+        detectedFormat = format,
+        status = SecurityStatus.VERIFIED,
+        headline = "Verified clean · Ready to read",
+        summary = summary,
+        findings = listOf(SecurityFinding("MAGIC_OK", title, detail, FindingSeverity.INFO)),
+        outputFilePath = inputFile.absolutePath,
+        durationMs = System.currentTimeMillis() - startMs,
+    )
+
+    fun pdfReport(
+        inputFile: File,
+        displayName: String,
+        hasJs: Boolean,
+        startMs: Long,
+    ): SecurityReport {
+        val findings = buildList {
+            add(SecurityFinding("MAGIC_PDF", "Valid PDF header", "%PDF- signature verified.", FindingSeverity.INFO))
+            add(
+                SecurityFinding(
+                    "STATIC_PDF",
+                    "Static page rendering active",
+                    "Embedded PDF JavaScript & auto-launch actions are disabled.",
+                    FindingSeverity.INFO,
+                ),
+            )
+            if (hasJs) {
+                add(
+                    SecurityFinding(
+                        "PDF_JS_NEUTRALIZED",
+                        "PDF scripts neutralized",
+                        "Detected script/action dictionaries; rendered strictly as static pages.",
+                        FindingSeverity.SANITIZED,
+                    ),
+                )
+            }
+        }
+        return SecurityReport(
+            fileName = displayName,
+            detectedFormat = FileFormat.PDF,
+            status = if (hasJs) SecurityStatus.SANITIZED else SecurityStatus.VERIFIED,
+            headline = if (hasJs) "Imported safely · Sanitized" else "Verified clean · Ready to read",
+            summary = if (hasJs) {
+                "PDF embedded actions disabled; rendered strictly as static pages."
+            } else {
+                "Valid PDF document · Static rendering enforced · Zero threats detected."
+            },
+            findings = findings,
+            outputFilePath = inputFile.absolutePath,
+            durationMs = System.currentTimeMillis() - startMs,
+        )
+    }
+
+    fun zipArchiveReport(
+        displayName: String,
+        detectedFormat: FileFormat,
+        isEpub: Boolean,
+        finalPath: String,
+        scan: ZipScanSummary,
+        startMs: Long,
+    ): SecurityReport = SecurityReport(
+        fileName = displayName,
+        detectedFormat = detectedFormat,
+        status = if (scan.needsSanitization) SecurityStatus.SANITIZED else SecurityStatus.VERIFIED,
+        headline = if (scan.needsSanitization) "Imported safely · Sanitized" else "Verified clean · Ready to read",
+        summary = buildArchiveSummary(detectedFormat, scan),
+        findings = buildArchiveFindings(detectedFormat, isEpub, scan),
+        outputFilePath = finalPath,
+        durationMs = System.currentTimeMillis() - startMs,
+    )
+
+    private fun buildArchiveFindings(
+        detectedFormat: FileFormat,
+        isEpub: Boolean,
+        scan: ZipScanSummary,
+    ): List<SecurityFinding> = buildList {
+        if (scan.scriptsStripped > 0) {
+            add(
+                SecurityFinding(
+                    "EPUB_SCRIPT_STRIPPED",
+                    "Embedded scripts stripped",
+                    "Removed ${scan.scriptsStripped} embedded <script>/<iframe>/<object> tag(s).",
+                    FindingSeverity.SANITIZED,
+                ),
+            )
+        }
+        if (scan.eventHandlersStripped > 0) {
+            add(
+                SecurityFinding(
+                    "EPUB_INLINE_JS_STRIPPED",
+                    "Inline JS event handlers removed",
+                    "Stripped ${scan.eventHandlersStripped} inline JS attribute(s) (onload/onerror/onclick).",
+                    FindingSeverity.SANITIZED,
+                ),
+            )
+        }
+        if (scan.trackersBlocked > 0) {
+            add(
+                SecurityFinding(
+                    "EPUB_TRACKERS_BLOCKED",
+                    "External trackers blocked",
+                    "Neutralized ${scan.trackersBlocked} remote http(s):// tracking pixel " +
+                        "or external resource link(s).",
+                    FindingSeverity.SANITIZED,
+                ),
+            )
+        }
+        if (detectedFormat == FileFormat.CBZ && scan.ignoredNonImageCount > 0) {
+            add(
+                SecurityFinding(
+                    "CBZ_STRICT_ALLOWLIST",
+                    "Strict image allowlist applied",
+                    "Ignored ${scan.ignoredNonImageCount} non-image file(s) inside comic archive.",
+                    FindingSeverity.INFO,
+                ),
+            )
+        }
+        if (isEpub) {
+            add(
+                SecurityFinding(
+                    "CSP_ENFORCED",
+                    "Network-isolated CSP active",
+                    "EPUB reader enforces default-src 'self' with zero network access.",
+                    FindingSeverity.INFO,
+                ),
+            )
+        }
+    }
+
+    private fun buildArchiveSummary(detectedFormat: FileFormat, scan: ZipScanSummary): String {
+        if (scan.needsSanitization) {
+            val totalScripts = scan.scriptsStripped + scan.eventHandlersStripped
+            val parts = buildList {
+                if (scan.trackersBlocked > 0) add("blocked ${scan.trackersBlocked} external tracker(s)")
+                if (totalScripts > 0) add("stripped $totalScripts embedded script(s)")
+            }
+            return parts.joinToString(" and ").replaceFirstChar { it.uppercase() } + " before saving."
+        }
+        return when (detectedFormat) {
+            FileFormat.EPUB -> "Valid EPUB archive · 0 scripts · 0 external trackers."
+            FileFormat.CBZ -> "Valid CBZ comic archive · ${scan.validImageCount} verified image page(s)."
+            else -> "Archive passed all integrity checks."
+        }
+    }
+
+    fun corruptZip(fileName: String, message: String?, startMs: Long): SecurityReport = rejected(
+        fileName = fileName,
+        format = null,
+        headline = "Blocked · Corrupted archive",
+        summary = "Could not safely inspect archive structure: ${message ?: "invalid ZIP stream"}.",
+        code = "CORRUPT_ZIP",
+        title = "Archive read failure",
+        detail = message ?: "Corrupted ZIP",
+        startMs = startMs,
+    )
+
+    fun zipEntryLimit(fileName: String, maxEntries: Int, startMs: Long): SecurityReport = rejected(
+        fileName = fileName,
+        format = null,
+        headline = "Blocked · Archive exceeds entry limit",
+        summary = "Archive contains more than $maxEntries entries (possible Zip Bomb).",
+        code = "ZIP_BOMB_ENTRIES",
+        title = "Too many archive entries",
+        detail = "Exceeded $maxEntries files.",
+        startMs = startMs,
+    )
+
+    fun zipSlip(fileName: String, entryName: String, startMs: Long): SecurityReport = rejected(
+        fileName = fileName,
+        format = null,
+        headline = "Blocked · Zip Slip path traversal",
+        summary = "Malicious archive path detected: '$entryName'. Temporary file deleted.",
+        code = "ZIP_SLIP",
+        title = "Path traversal blocked",
+        detail = "Unsafe path: $entryName",
+        startMs = startMs,
+    )
+
+    fun zipSizeCap(fileName: String, maxBytes: Long, startMs: Long): SecurityReport = rejected(
+        fileName = fileName,
+        format = null,
+        headline = "Blocked · Zip Bomb size limit exceeded",
+        summary = "Archive uncompressed size exceeds safety cap (${maxBytes / (1024L * 1024L)} MB).",
+        code = "ZIP_BOMB_SIZE",
+        title = "Uncompressed size cap exceeded",
+        detail = "Exceeded safety size threshold.",
+        startMs = startMs,
+    )
+
+    fun zipRatioCap(fileName: String, maxRatio: Double, startMs: Long): SecurityReport = rejected(
+        fileName = fileName,
+        format = null,
+        headline = "Blocked · Suspicious compression ratio",
+        summary = "Archive compression ratio exceeded safety limit (${maxRatio.toInt()}x).",
+        code = "ZIP_BOMB_RATIO",
+        title = "Zip Bomb ratio detected",
+        detail = "Ratio exceeded ${maxRatio}x.",
+        startMs = startMs,
+    )
+}

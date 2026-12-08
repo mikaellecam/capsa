@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Capsa — Red Rising · Ch. 1</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline-variant": "#232328",
+            "surface-container-lowest": "#0e0e0e",
+            "on-error": "#690005",
+            "surface-variant": "#353434",
+            "primary-container": "#e2e2e2",
+            "surface-bright": "#1c1c20",
+            "secondary-container": "#48494c",
+            "secondary": "#c6c6ca",
+            "on-tertiary-fixed": "#1a1c1c",
+            "on-primary-container": "#636565",
+            "on-secondary": "#2f3034",
+            "surface-container-high": "#2a2a2a",
+            "tertiary-fixed": "#e2e2e2",
+            "surface-container-highest": "#353434",
+            "tertiary-fixed-dim": "#c6c6c7",
+            "on-background": "#e5e2e1",
+            "primary-fixed-dim": "#c6c6c7",
+            "secondary-fixed-dim": "#c6c6ca",
+            "surface-tint": "#c6c6c7",
+            "on-secondary-fixed-variant": "#45474a",
+            "on-secondary-container": "#b8b8bc",
+            "inverse-primary": "#5d5f5f",
+            "primary-fixed": "#e2e2e2",
+            "surface-container-low": "#141416",
+            "surface-container": "#1c1c20",
+            "background": "#141313",
+            "surface-dim": "#050506",
+            "on-surface": "#e5e2e1",
+            "tertiary-container": "#e2e2e2",
+            "outline": "#3f3f46",
+            "on-tertiary-container": "#636565",
+            "on-primary": "#2f3131",
+            "on-secondary-fixed": "#1a1c1f",
+            "on-tertiary-fixed-variant": "#454747",
+            "inverse-on-surface": "#313030",
+            "tertiary": "#a1a1aa",
+            "on-surface-variant": "#c4c7c8",
+            "on-error-container": "#ffdad6",
+            "on-primary-fixed": "#1a1c1c",
+            "error-container": "#93000a",
+            "primary": "#ffffff",
+            "on-primary-fixed-variant": "#454747",
+            "secondary-fixed": "#e2e2e6",
+            "inverse-surface": "#e5e2e1",
+            "error": "#f87171",
+            "surface": "#09090b",
+            "on-tertiary": "#2f3131"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "8px",
+            "space-xs": "4px",
+            "space-lg": "24px",
+            "space-md": "16px",
+            "gutter": "12px",
+            "margin": "16px",
+            "space-xl": "32px"
+          },
+          "fontFamily": {
+            "body-base": ["Inter"],
+            "meta-mono": ["JetBrains Mono"],
+            "headline-md": ["Inter"],
+            "display-lg": ["Inter"],
+            "label-caps": ["Inter"],
+            "title-sm": ["Inter"],
+            "reader-serif": ["Literata"]
+          },
+          "fontSize": {
+            "body-base": ["15px", { "lineHeight": "22px", "letterSpacing": "0", "fontWeight": "400" }],
+            "meta-mono": ["11px", { "lineHeight": "16px", "letterSpacing": "0", "fontWeight": "500" }],
+            "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "display-lg": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.03em", "fontWeight": "600" }],
+            "label-caps": ["11px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "600" }],
+            "title-sm": ["14px", { "lineHeight": "20px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "reader-serif": ["17px", { "lineHeight": "28px", "letterSpacing": "0", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
+    .annotation-amber {
+      background-color: rgba(250, 204, 21, 0.14);
+      border-bottom: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 2px;
+      padding: 1px 0;
+    }
+    .page-curl-hint {
+      background: linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.1) 100%);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 9999px;
+      background: #232328;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      width: 12px;
+      border-radius: 9999px;
+      background: #ffffff;
+      margin-top: -4.5px;
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface min-h-screen flex flex-col justify-between antialiased selection:bg-surface-container-highest selection:text-primary">
+<!-- 1. Collapsible Top Reader Bar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container-low/95 backdrop-blur-md transition-transform duration-300" id="top-reader-bar">
+<div class="max-w-md mx-auto flex items-center justify-between px-4 py-3">
+<button aria-label="Back to library" class="p-1.5 -ml-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">arrow_back</span>
+</button>
+<h1 class="font-title-sm text-title-sm text-on-surface tracking-tight truncate px-3">
+        Red Rising · Ch. 1
+      </h1>
+<div class="flex items-center gap-1 -mr-1.5">
+<button aria-label="Table of Contents" class="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">format_list_bulleted</span>
+</button>
+<button aria-label="Toggle Bookmark" class="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all duration-200" id="bookmark-btn" type="button">
+<span class="material-symbols-outlined" id="bookmark-icon" style="font-variation-settings: 'FILL' 1;">bookmark</span>
+</button>
+<button aria-label="Search in book" class="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all duration-200" type="button">
+<span class="material-symbols-outlined">search</span>
+</button>
+</div>
+</div>
+</header>
+<!-- 2. Primary Reading Canvas -->
+<main class="relative flex-1 w-full max-w-md mx-auto px-6 pt-7 pb-36 flex flex-col justify-start" id="reading-canvas">
+<!-- Chapter Kicker -->
+<div class="mb-5">
+<span class="font-label-caps text-label-caps text-tertiary uppercase tracking-widest">
+        PART I · HELLDIVER
+      </span>
+</div>
+<!-- Literary Prose -->
+<article class="font-reader-serif text-reader-serif text-on-surface space-y-5 leading-[1.65]" id="prose-container">
+<p>
+<span class="annotation-amber">I would have lived in peace. But my enemies brought me war.</span> We were Reds, born beneath the rust-choked crust of Mars to mine the helium-3 that fueled the Society’s expansion across the solar system.
+      </p>
+<p class="relative">
+        In the deep tunnels of Lykos, we believed our sacrifice was noble—that we were the pioneers terraforming a dead world for future generations. We did not know that above the bedrock, the Golds already ruled an
+        <button class="inline underline decoration-outline underline-offset-4 text-primary font-medium hover:decoration-primary transition-colors" id="word-imperium" type="button">imperium</button>
+        of marble cities, orbital shipyards, and gilded fleets.
+
+        <!-- Floating Offline Dictionary Popover -->
+</p><div aria-label="Offline Dictionary" class="mt-3 mb-2 w-full rounded-xl bg-surface-container-high border border-outline-variant p-4 transition-all duration-200" id="dictionary-popover" role="dialog">
+<div class="flex items-center justify-between gap-2 mb-1.5">
+<div class="flex items-center gap-2">
+<span class="font-title-sm text-title-sm text-primary">Offline Dictionary · imperium</span>
+<span class="font-meta-mono text-meta-mono text-tertiary bg-surface-container-highest px-1.5 py-0.5 rounded">noun</span>
+</div>
+<button aria-label="Close dictionary" class="text-on-surface-variant hover:text-primary p-0.5 rounded" id="close-popover" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">close</span>
+</button>
+</div>
+<p class="font-body-base text-body-base text-on-surface-variant mb-3">
+            Supreme executive authority or sovereign power; an empire.
+          </p>
+<div class="flex items-center gap-2 pt-2 border-t border-outline-variant">
+<button class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface font-label-caps text-label-caps active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">ink_highlighter</span>
+<span>Highlight</span>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface font-label-caps text-label-caps active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">edit_note</span>
+<span>Add Note</span>
+</button>
+<button class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface font-label-caps text-label-caps active:scale-95 transition-all ml-auto" id="copy-word-btn" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">content_copy</span>
+<span>Copy</span>
+</button>
+</div>
+</div>
+<p></p>
+<p>
+        Down in the heat of the drillhead, my father taught me that a man’s worth is measured by the weight of his hands and the quietness of his pride. Yet even in the dark, Eo sang of a sky we were never meant to see.
+      </p>
+</article>
+<!-- Subtle Page-Curl Corner Hint -->
+<div aria-hidden="true" class="pointer-events-none fixed bottom-[108px] right-0 w-9 h-9 page-curl-hint rounded-tl-xl opacity-80"></div>
+</main>
+<!-- 3. Compact Bottom Reading HUD -->
+<footer class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container-low border-t border-outline-variant transition-transform duration-300" id="bottom-hud">
+<div class="max-w-md mx-auto px-4 pt-2.5 pb-3 space-y-2.5">
+<!-- Chapter Progress Scrubber -->
+<div class="space-y-1">
+<div class="flex items-center justify-between">
+<span class="font-meta-mono text-meta-mono text-on-surface-variant tabular-nums" id="progress-label">
+            Page 142 of 220 · 64% · 12m left
+          </span>
+<span class="font-meta-mono text-meta-mono text-tertiary tabular-nums">
+            CH 1
+          </span>
+</div>
+<input aria-label="Chapter progress" class="w-full" id="progress-scrubber" max="220" min="1" type="range" value="142"/>
+</div>
+<!-- Icon-and-Label Action Row -->
+<div class="flex items-center justify-between pt-0.5">
+<!-- Typography Size A- / A+ -->
+<div class="flex items-center bg-surface-container rounded-lg border border-outline-variant">
+<button aria-label="Decrease font size" class="px-2.5 py-1.5 text-on-surface-variant hover:text-primary font-title-sm text-title-sm active:scale-95 transition-all" id="font-dec" type="button">
+            A-
+          </button>
+<span class="w-px h-3.5 bg-outline-variant"></span>
+<button aria-label="Increase font size" class="px-2.5 py-1.5 text-on-surface-variant hover:text-primary font-title-sm text-title-sm active:scale-95 transition-all" id="font-inc" type="button">
+            A+
+          </button>
+</div>
+<!-- Font & Spacing Settings -->
+<button class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined">tune</span>
+<span class="font-meta-mono text-meta-mono">Spacing</span>
+</button>
+<!-- Reading Theme Presets -->
+<div aria-label="Reading theme presets" class="flex items-center gap-1.5" role="group">
+<button class="w-5 h-5 rounded-full bg-primary-fixed border border-outline hover:scale-110 transition-transform" title="Light" type="button"></button>
+<button class="w-5 h-5 rounded-full bg-secondary-fixed-dim border border-outline hover:scale-110 transition-transform" title="Sepia" type="button"></button>
+<button class="w-5 h-5 rounded-full bg-surface-container-high border-2 border-primary hover:scale-110 transition-transform" title="Dark" type="button"></button>
+<button class="w-5 h-5 rounded-full bg-surface-dim border border-outline hover:scale-110 transition-transform" title="AMOLED" type="button"></button>
+</div>
+<!-- Saved Highlights -->
+<button class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container active:scale-95 transition-all" type="button">
+<span class="material-symbols-outlined">bookmarks</span>
+<span class="font-meta-mono text-meta-mono">Notes</span>
+</button>
+</div>
+</div>
+</footer>
+<script>
+    (function () {
+      const wordBtn = document.getElementById('word-imperium');
+      const popover = document.getElementById('dictionary-popover');
+      const closePopover = document.getElementById('close-popover');
+      const bookmarkBtn = document.getElementById('bookmark-btn');
+      const bookmarkIcon = document.getElementById('bookmark-icon');
+      const scrubber = document.getElementById('progress-scrubber');
+      const progressLabel = document.getElementById('progress-label');
+      const prose = document.getElementById('prose-container');
+      const fontDec = document.getElementById('font-dec');
+      const fontInc = document.getElementById('font-inc');
+      const copyBtn = document.getElementById('copy-word-btn');
+
+      let currentSize = 17;
+      let isBookmarked = true;
+
+      wordBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popover.classList.toggle('hidden');
+      });
+
+      closePopover.addEventListener('click', (e) => {
+        e.stopPropagation();
+        popover.classList.add('hidden');
+      });
+
+      bookmarkBtn.addEventListener('click', () => {
+        isBookmarked = !isBookmarked;
+        bookmarkIcon.style.fontVariationSettings = isBookmarked ? "'FILL' 1" : "'FILL' 0";
+      });
+
+      scrubber.addEventListener('input', (e) => {
+        const page = parseInt(e.target.value, 10);
+        const pct = Math.round((page / 220) * 100);
+        const minsLeft = Math.max(1, Math.round(((220 - page) / 220) * 34));
+        progressLabel.textContent = `Page ${page} of 220 · ${pct}% · ${minsLeft}m left`;
+      });
+
+      fontDec.addEventListener('click', () => {
+        if (currentSize > 14) {
+          currentSize -= 1;
+          prose.style.fontSize = `${currentSize}px`;
+        }
+      });
+
+      fontInc.addEventListener('click', () => {
+        if (currentSize < 22) {
+          currentSize += 1;
+          prose.style.fontSize = `${currentSize}px`;
+        }
+      });
+
+      copyBtn.addEventListener('click', () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText('imperium');
+        }
+        const label = copyBtn.querySelector('span:last-child');
+        label.textContent = 'Copied';
+        setTimeout(() => { label.textContent = 'Copy'; }, 1200);
+      });
+    })();
+  </script>
+</body></html>
