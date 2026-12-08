@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.model.Annotation
-import app.capsa.core.model.AnnotationType
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.core.model.BookSearchHit
 import app.capsa.core.model.Chapter
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class BookReaderViewModel(
@@ -51,6 +49,31 @@ internal class BookReaderViewModel(
         onFeedback = ::showFeedback,
     )
 
+    val annotations = BookReaderAnnotationController(
+        workId = workId,
+        repository = repository,
+        scope = viewModelScope,
+        currentStateProvider = { _uiState.value },
+        chaptersProvider = { latestDbChapters },
+        annotationsProvider = { latestAnnotations },
+        updateCachedAnnotations = { latestAnnotations = it },
+        onSkipNextHtmlRebuild = { skipNextHighlightHtmlRebuild = true },
+        onInlineNoteUpdated = { updated ->
+            _uiState.update { state ->
+                val current = state.activeInlineNote
+                state.copy(
+                    activeInlineNote = if (current?.annotation?.id == updated.id) {
+                        current.copy(annotation = updated)
+                    } else {
+                        current
+                    },
+                )
+            }
+        },
+        onInlineNoteCleared = { _uiState.update { it.copy(activeInlineNote = null) } },
+        onFeedback = ::showFeedback,
+    )
+
     private var initialProgressCaptured = false
     private var initialProgressFraction = 0f
     private var latestWork: Work? = null
@@ -71,13 +94,14 @@ internal class BookReaderViewModel(
     }
 
     fun toggleHud() {
-        _uiState.update { it.copy(hudVisible = !it.hudVisible) }
+        _uiState.update { it.copy(hudVisible = !it.hudVisible, activeInlineNote = null) }
     }
 
     fun setActiveSheet(mode: ReaderSheetMode, initialTocSearch: String = "") {
         _uiState.update {
             it.copy(
                 activeSheet = mode,
+                activeInlineNote = null,
                 tocInitialSearchQuery = if (mode == ReaderSheetMode.TOC_AND_SEARCH) initialTocSearch else "",
             )
         }
@@ -87,9 +111,37 @@ internal class BookReaderViewModel(
         _uiState.update { state ->
             state.copy(
                 activeSelection = selection,
+                activeInlineNote = if (selection != null) null else state.activeInlineNote,
                 hudVisible = if (selection != null) false else state.hudVisible,
             )
         }
+    }
+
+    fun onTapInlineNote(
+        annotationId: String,
+        topRatio: Float,
+        bottomRatio: Float,
+        centerXRatio: Float,
+    ) {
+        val match = latestAnnotations.firstOrNull {
+            it.id == annotationId && !it.noteText.isNullOrBlank()
+        } ?: return
+        _uiState.update {
+            it.copy(
+                activeInlineNote = ActiveInlineNote(
+                    annotation = match,
+                    topRatio = topRatio.coerceIn(0f, 1f),
+                    bottomRatio = bottomRatio.coerceIn(0f, 1f),
+                    centerXRatio = centerXRatio.coerceIn(0f, 1f),
+                ),
+                activeSelection = null,
+                hudVisible = false,
+            )
+        }
+    }
+
+    fun dismissInlineNote() {
+        _uiState.update { it.copy(activeInlineNote = null) }
     }
 
     fun lookupWord(word: String) {
@@ -97,6 +149,7 @@ internal class BookReaderViewModel(
             it.copy(
                 dictionaryQuery = word,
                 activeSelection = null,
+                activeInlineNote = null,
                 activeSheet = ReaderSheetMode.DICTIONARY,
             )
         }
@@ -111,9 +164,11 @@ internal class BookReaderViewModel(
             (safePage.toFloat() / (safeTotal - 1).toFloat()).coerceIn(0f, 1f)
         }
         _uiState.update { state ->
+            val pageMoved = safePage != state.currentVirtualPage
             state.copy(
                 currentVirtualPage = safePage,
                 totalVirtualPages = safeTotal,
+                activeInlineNote = if (pageMoved) null else state.activeInlineNote,
                 overallProgressFraction = computeOverallProgress(
                     safeIndex = state.currentIndex,
                     totalUnits = state.totalUnits,
@@ -158,151 +213,6 @@ internal class BookReaderViewModel(
     fun selectUnit(index: Int) {
         openUnit(index = index, atEnd = false)
         _uiState.update { it.copy(activeSheet = ReaderSheetMode.NONE) }
-    }
-
-    fun toggleBookmark() {
-        val state = _uiState.value
-        val existing = findCurrentBookmark(latestAnnotations, state.currentIndex)
-        viewModelScope.launch {
-            if (existing != null) {
-                repository.softDeleteAnnotation(existing.id)
-                showFeedback("Bookmark removed")
-            } else {
-                saveAnnotationWithFeedback(
-                    type = AnnotationType.BOOKMARK,
-                    quote = state.unitLabel,
-                    note = "Bookmarked in ${state.bookTitle}",
-                    colorHex = DEFAULT_HIGHLIGHT_HEX,
-                    feedbackMessage = "Bookmarked ${state.unitLabel}",
-                )
-            }
-        }
-    }
-
-    fun addAnnotation(
-        type: AnnotationType,
-        quote: String,
-        note: String,
-        colorHex: String,
-    ) {
-        val msg = if (type == AnnotationType.HIGHLIGHT) "Highlight saved" else "Note saved"
-        skipNextHighlightHtmlRebuild = true
-        viewModelScope.launch {
-            saveAnnotationWithFeedback(
-                type = type,
-                quote = quote.takeIf { it.isNotBlank() },
-                note = note.takeIf { it.isNotBlank() },
-                colorHex = colorHex,
-                feedbackMessage = msg,
-            )
-        }
-    }
-
-    fun toggleOrRecolorSelectionHighlight(
-        selection: ReaderTextSelection,
-        targetCssClass: String,
-        targetColorHex: String,
-    ): Boolean {
-        val matches = findMatchingHighlightAnnotations(selection)
-        val currentCssClass = selection.activeHighlightCssClass
-        val isRemoving = currentCssClass != null && currentCssClass == targetCssClass
-
-        skipNextHighlightHtmlRebuild = true
-        if (isRemoving) {
-            if (matches.isNotEmpty()) {
-                val idsToRemove = matches.mapTo(HashSet()) { it.id }
-                latestAnnotations = latestAnnotations.filterNot { it.id in idsToRemove }
-                viewModelScope.launch {
-                    matches.forEach { repository.softDeleteAnnotation(it.id) }
-                    showFeedback("Highlight removed")
-                }
-            } else {
-                showFeedback("Highlight removed")
-            }
-            return false
-        }
-
-        if (matches.isNotEmpty()) {
-            val primary = matches.first()
-            val duplicates = matches.drop(1)
-            val updated = primary.copy(colorHex = targetColorHex)
-            val duplicateIds = duplicates.mapTo(HashSet()) { it.id }
-            latestAnnotations = latestAnnotations
-                .filterNot { it.id in duplicateIds }
-                .map { if (it.id == primary.id) updated else it }
-            viewModelScope.launch {
-                repository.upsertAnnotation(updated)
-                duplicates.forEach { repository.softDeleteAnnotation(it.id) }
-                showFeedback("Highlight color updated")
-            }
-        } else {
-            viewModelScope.launch {
-                saveAnnotationWithFeedback(
-                    type = AnnotationType.HIGHLIGHT,
-                    quote = selection.text.takeIf { it.isNotBlank() },
-                    note = null,
-                    colorHex = targetColorHex,
-                    feedbackMessage = "Highlight saved",
-                )
-            }
-        }
-        return true
-    }
-
-    fun resolveActiveHighlightCssClass(selection: ReaderTextSelection): String? =
-        selection.activeHighlightCssClass
-
-    private fun findMatchingHighlightAnnotations(selection: ReaderTextSelection): List<Annotation> {
-        val state = _uiState.value
-        val chapterId = latestDbChapters.getOrNull(state.currentIndex)?.id
-        val chapterLocator = """"chapter":${state.currentIndex + 1}"""
-        val candidates = listOfNotNull(
-            selection.activeHighlightText?.let(::normalizeQuoteForMatch),
-            normalizeQuoteForMatch(selection.text),
-        ).filter { it.isNotEmpty() }.distinct()
-        if (candidates.isEmpty()) return emptyList()
-        return latestAnnotations.filter { ann ->
-            val isHighlightOrNote = ann.type == AnnotationType.HIGHLIGHT || ann.type == AnnotationType.NOTE
-            val matchesChapter = chapterId == null ||
-                ann.chapterId == chapterId ||
-                ann.locatorJson.contains(chapterLocator)
-            val normalizedQuote = ann.quoteText?.let(::normalizeQuoteForMatch).orEmpty()
-            isHighlightOrNote && !isGlossaryAnnotation(ann) && matchesChapter &&
-                normalizedQuote.isNotEmpty() &&
-                candidates.any { target ->
-                    normalizedQuote == target ||
-                        normalizedQuote.contains(target) ||
-                        target.contains(normalizedQuote)
-                }
-        }
-    }
-
-    private fun normalizeQuoteForMatch(raw: String): String = raw
-        .replace(Regex("\\s+"), " ")
-        .trim()
-        .lowercase(Locale.ROOT)
-
-    fun saveDictionaryAnnotation(word: String, definition: String, asHighlight: Boolean) {
-        val type = if (asHighlight) AnnotationType.HIGHLIGHT else AnnotationType.NOTE
-        val colorHex = if (asHighlight) DEFAULT_HIGHLIGHT_HEX else VOCAB_NOTE_HEX
-        val feedback = if (asHighlight) {
-            "Saved '$word' to Highlights"
-        } else {
-            "Added vocabulary note for '$word'"
-        }
-        viewModelScope.launch {
-            saveAnnotationWithFeedback(
-                type = type,
-                quote = word,
-                note = definition.take(MAX_SAVED_DEFINITION_CHARS),
-                colorHex = colorHex,
-                feedbackMessage = feedback,
-            )
-        }
-    }
-
-    fun deleteAnnotation(annotationId: String) {
-        viewModelScope.launch { repository.softDeleteAnnotation(annotationId) }
     }
 
     fun jumpToAnnotation(annotation: Annotation) {
@@ -351,28 +261,6 @@ internal class BookReaderViewModel(
         super.onCleared()
     }
 
-    private suspend fun saveAnnotationWithFeedback(
-        type: AnnotationType,
-        quote: String?,
-        note: String?,
-        colorHex: String,
-        feedbackMessage: String,
-    ) {
-        val state = _uiState.value
-        BookReaderPersistence.saveAnnotation(
-            repository = repository,
-            workId = workId,
-            chapterId = latestDbChapters.getOrNull(state.currentIndex)?.id,
-            chapterNumber = state.currentIndex + 1,
-            progress = state.overallProgressFraction,
-            type = type,
-            quote = quote,
-            note = note,
-            colorHex = colorHex,
-        )
-        showFeedback(feedbackMessage)
-    }
-
     private fun startObservers() {
         viewModelScope.launch {
             repository.bookReaderPreferences.collect { prefs ->
@@ -410,11 +298,16 @@ internal class BookReaderViewModel(
                     dbChapters = latestDbChapters,
                 )
                 val updatedHtml = rebuildHtmlIfHighlightsChanged(state, newHighlights)
+                val syncedInlineNote = state.activeInlineNote?.let { active ->
+                    annotations.firstOrNull { it.id == active.annotation.id && !it.noteText.isNullOrBlank() }
+                        ?.let { active.copy(annotation = it) }
+                }
                 _uiState.update {
                     it.copy(
                         annotations = annotations,
                         bookGlossary = extractBookGlossaryEntries(annotations),
                         isBookmarked = isBookmarked,
+                        activeInlineNote = syncedInlineNote,
                         styledHtml = updatedHtml ?: it.styledHtml,
                     )
                 }
@@ -528,6 +421,7 @@ internal class BookReaderViewModel(
                 currentVirtualPage = 0,
                 totalVirtualPages = 1,
                 activeSelection = null,
+                activeInlineNote = null,
                 overallProgressFraction = progress,
                 styledHtml = if (it.activeContent is ActiveBookContent.Epub) null else it.styledHtml,
                 isBookmarked = findCurrentBookmark(latestAnnotations, safeIndex) != null,
@@ -587,9 +481,6 @@ internal class BookReaderViewModel(
 
     companion object {
         private const val FEEDBACK_DURATION_MS = 2200L
-        private const val MAX_SAVED_DEFINITION_CHARS = 480
-        private const val DEFAULT_HIGHLIGHT_HEX = "#D4AF6A"
-        private const val VOCAB_NOTE_HEX = "#818CF8"
 
         fun provideFactory(
             appContext: Context,

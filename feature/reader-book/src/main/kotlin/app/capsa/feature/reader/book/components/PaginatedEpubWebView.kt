@@ -47,6 +47,7 @@ internal fun PaginatedEpubWebView(
     onRequestPrevChapter: () -> Unit,
     onLookupWord: (String) -> Unit,
     onSelectionChanged: (ReaderTextSelection?) -> Unit,
+    onTapNote: (annotationId: String, topRatio: Float, bottomRatio: Float, centerXRatio: Float) -> Unit,
     onZoomChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -59,6 +60,7 @@ internal fun PaginatedEpubWebView(
     val latestOnPrevChapter by rememberUpdatedState(onRequestPrevChapter)
     val latestOnLookupWord by rememberUpdatedState(onLookupWord)
     val latestOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
+    val latestOnTapNote by rememberUpdatedState(onTapNote)
     val latestOnZoomChanged by rememberUpdatedState(onZoomChanged)
 
     val canvasColorInt = remember(canvasColor) { canvasColor.toAndroidColorInt() }
@@ -81,6 +83,7 @@ internal fun PaginatedEpubWebView(
                     onNextChapter = { latestOnNextChapter() },
                     onPrevChapter = { latestOnPrevChapter() },
                     onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
+                    onTapNote = { id, top, bottom, cx -> latestOnTapNote(id, top, bottom, cx) },
                 )
                 addJavascriptInterface(bridge, BRIDGE_NAME)
                 val fontManager = CapsaFontManager.getInstance(ctx)
@@ -153,6 +156,7 @@ private class CapsaWebViewBridge(
     private val onNextChapter: () -> Unit,
     private val onPrevChapter: () -> Unit,
     private val onSelectionChanged: (ReaderTextSelection?) -> Unit,
+    private val onTapNote: (String, Float, Float, Float) -> Unit,
 ) {
     @JavascriptInterface
     fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
@@ -192,6 +196,25 @@ private class CapsaWebViewBridge(
             )
         }
         postToUi { onSelectionChanged.invoke(selection) }
+    }
+
+    @JavascriptInterface
+    fun onTapNote(
+        annotationId: String,
+        topRatio: Float,
+        bottomRatio: Float,
+        centerXRatio: Float,
+    ) {
+        val cleanId = annotationId.trim()
+        if (cleanId.isEmpty()) return
+        postToUi {
+            onTapNote.invoke(
+                cleanId,
+                topRatio.coerceIn(0f, 1f),
+                bottomRatio.coerceIn(0f, 1f),
+                centerXRatio.coerceIn(0f, 1f),
+            )
+        }
     }
 }
 

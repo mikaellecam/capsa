@@ -52,11 +52,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.fonts.CapsaFontManager
-import app.capsa.core.model.AnnotationType
+import app.capsa.core.model.Annotation
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
 import app.capsa.feature.reader.book.components.ReaderBottomHud
 import app.capsa.feature.reader.book.components.ReaderChromePalette
+import app.capsa.feature.reader.book.components.ReaderNotePopover
 import app.capsa.feature.reader.book.components.ReaderSelectionMenu
 import app.capsa.feature.reader.book.components.ReaderTopBar
 import app.capsa.feature.reader.book.components.SelectionNoteDialog
@@ -100,7 +101,6 @@ fun BookReaderScreen(
     val epubController = remember(workId) { PaginatedEpubController() }
     val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
-    var pendingNoteQuote by remember { mutableStateOf<String?>(null) }
     var readerContainerSize by remember { mutableStateOf(IntSize.Zero) }
     var epubZoomScale by remember(workId) { mutableFloatStateOf(1f) }
 
@@ -138,6 +138,7 @@ fun BookReaderScreen(
         val showMinimalFooter = !uiState.hudVisible &&
             !isEpubZoomed &&
             uiState.activeSelection == null &&
+            uiState.activeInlineNote == null &&
             uiState.hasReadableContent
         if (showMinimalFooter) {
             ReaderMinimalPageFooter(
@@ -159,64 +160,14 @@ fun BookReaderScreen(
             )
         }
 
-        val activeSelection = uiState.activeSelection
-        if (activeSelection != null) {
-            val activeHighlightCss = remember(activeSelection, uiState.annotations) {
-                viewModel.resolveActiveHighlightCssClass(activeSelection)
-            }
-            ReaderSelectionMenu(
-                selection = activeSelection,
-                activeHighlightCssClass = activeHighlightCss,
-                containerSize = readerContainerSize,
-                palette = palette,
-                onHighlight = { swatch ->
-                    val appliedHighlight = viewModel.toggleOrRecolorSelectionHighlight(
-                        selection = activeSelection,
-                        targetCssClass = swatch.cssClass,
-                        targetColorHex = swatch.colorHex,
-                    )
-                    if (appliedHighlight) {
-                        epubController.highlightSelection(swatch.cssClass)
-                    } else {
-                        epubController.removeHighlightSelection()
-                    }
-                    viewModel.onSelectionChanged(null)
-                },
-                onAddNote = {
-                    pendingNoteQuote = activeSelection.text
-                },
-                onDefine = {
-                    epubController.clearSelection()
-                    viewModel.lookupWord(activeSelection.cleanLookupWord)
-                },
-                onTranslate = {
-                    val launched = ExternalDictionaryLauncher.launchTranslation(
-                        context = context,
-                        rawText = activeSelection.text,
-                    )
-                    if (!launched) {
-                        viewModel.showFeedback("No translator app installed")
-                    }
-                    epubController.clearSelection()
-                    viewModel.onSelectionChanged(null)
-                },
-                onCopy = {
-                    copyToClipboard(context, activeSelection.text)
-                    epubController.clearSelection()
-                    viewModel.onSelectionChanged(null)
-                    viewModel.showFeedback("Copied to clipboard")
-                },
-                onSearchInBook = {
-                    val searchPhrase = activeSelection.text.take(60)
-                    epubController.clearSelection()
-                    viewModel.onSelectionChanged(null)
-                    viewModel.setActiveSheet(
-                        mode = ReaderSheetMode.TOC_AND_SEARCH,
-                        initialTocSearch = searchPhrase,
-                    )
-                },
-            )
-        }
+        ReaderAnnotationOverlays(
+            uiState = uiState,
+            readerContainerSize = readerContainerSize,
+            palette = palette,
+            context = context,
+            epubController = epubController,
+            viewModel = viewModel,
+        )
 
         AnimatedVisibility(
             visible = uiState.hudVisible,
@@ -234,7 +185,7 @@ fun BookReaderScreen(
                     onBack()
                 },
                 onOpenToc = { viewModel.setActiveSheet(ReaderSheetMode.TOC_AND_SEARCH) },
-                onToggleBookmark = viewModel::toggleBookmark,
+                onToggleBookmark = viewModel.annotations::toggleBookmark,
                 onOpenDictionary = { viewModel.setActiveSheet(ReaderSheetMode.DICTIONARY) },
             )
         }
@@ -316,23 +267,135 @@ fun BookReaderScreen(
         context = context,
         viewModel = viewModel,
     )
+}
 
-    pendingNoteQuote?.let { quote ->
+@Composable
+private fun ReaderAnnotationOverlays(
+    uiState: BookReaderUiState,
+    readerContainerSize: IntSize,
+    palette: ReaderChromePalette,
+    context: Context,
+    epubController: PaginatedEpubController,
+    viewModel: BookReaderViewModel,
+) {
+    var pendingNoteSelection by remember { mutableStateOf<ReaderTextSelection?>(null) }
+    var editingInlineNote by remember { mutableStateOf<Annotation?>(null) }
+
+    val activeSelection = uiState.activeSelection
+    if (activeSelection != null) {
+        ReaderSelectionMenu(
+            selection = activeSelection,
+            activeHighlightCssClass = activeSelection.activeHighlightCssClass,
+            containerSize = readerContainerSize,
+            palette = palette,
+            onHighlight = { swatch ->
+                val result = viewModel.annotations.toggleOrRecolorSelectionHighlight(
+                    selection = activeSelection,
+                    targetCssClass = swatch.cssClass,
+                    targetColorHex = swatch.colorHex,
+                )
+                if (result.applied) {
+                    epubController.highlightSelection(
+                        cssClass = swatch.cssClass,
+                        annotationId = result.annotationId,
+                        hasNote = result.hasNote,
+                    )
+                } else {
+                    epubController.removeHighlightSelection()
+                }
+                viewModel.onSelectionChanged(null)
+            },
+            onAddNote = { pendingNoteSelection = activeSelection },
+            onDefine = {
+                epubController.clearSelection()
+                viewModel.lookupWord(activeSelection.cleanLookupWord)
+            },
+            onTranslate = {
+                val launched = ExternalDictionaryLauncher.launchTranslation(
+                    context = context,
+                    rawText = activeSelection.text,
+                )
+                if (!launched) viewModel.showFeedback("No translator app installed")
+                epubController.clearSelection()
+                viewModel.onSelectionChanged(null)
+            },
+            onCopy = {
+                copyToClipboard(context, activeSelection.text)
+                epubController.clearSelection()
+                viewModel.onSelectionChanged(null)
+                viewModel.showFeedback("Copied to clipboard")
+            },
+            onSearchInBook = {
+                val searchPhrase = activeSelection.text.take(60)
+                epubController.clearSelection()
+                viewModel.onSelectionChanged(null)
+                viewModel.setActiveSheet(
+                    mode = ReaderSheetMode.TOC_AND_SEARCH,
+                    initialTocSearch = searchPhrase,
+                )
+            },
+        )
+    }
+
+    val activeInlineNote = uiState.activeInlineNote
+    if (activeInlineNote != null) {
+        ReaderNotePopover(
+            inlineNote = activeInlineNote,
+            containerSize = readerContainerSize,
+            palette = palette,
+            onEdit = { editingInlineNote = it },
+            onDelete = { annotation ->
+                epubController.removeAnnotationById(annotation.id)
+                viewModel.annotations.deleteInlineNote(annotation.id)
+            },
+            onDismiss = viewModel::dismissInlineNote,
+        )
+    }
+
+    pendingNoteSelection?.let { selection ->
         SelectionNoteDialog(
-            selectedQuote = quote,
+            selectedQuote = selection.text,
             palette = palette,
             onSave = { noteText, colorHex ->
-                epubController.highlightSelection(cssClassForColorHex(colorHex))
-                viewModel.addAnnotation(
-                    type = AnnotationType.NOTE,
-                    quote = quote,
+                val newId = viewModel.annotations.addSelectionNote(
+                    selection = selection,
+                    quote = selection.text,
                     note = noteText,
                     colorHex = colorHex,
                 )
+                epubController.highlightSelection(
+                    cssClass = highlightColorHexToCssClass(colorHex),
+                    annotationId = newId,
+                    hasNote = true,
+                )
                 viewModel.onSelectionChanged(null)
-                pendingNoteQuote = null
+                pendingNoteSelection = null
             },
-            onDismiss = { pendingNoteQuote = null },
+            onDismiss = { pendingNoteSelection = null },
+        )
+    }
+
+    editingInlineNote?.let { annotation ->
+        SelectionNoteDialog(
+            selectedQuote = annotation.quoteText.orEmpty(),
+            palette = palette,
+            title = "Edit Note",
+            initialNoteText = annotation.noteText.orEmpty(),
+            initialColorHex = annotation.colorHex,
+            onSave = { noteText, colorHex ->
+                viewModel.annotations.updateInlineNote(
+                    annotation = annotation,
+                    newNoteText = noteText,
+                    newColorHex = colorHex,
+                )
+                epubController.updateAnnotationStyle(
+                    annotationId = annotation.id,
+                    cssClass = highlightColorHexToCssClass(colorHex),
+                    hasNote = true,
+                )
+                editingInlineNote = null
+            },
+            onDismiss = { editingInlineNote = null },
         )
     }
 }
@@ -366,6 +429,7 @@ private fun ReaderCanvasContent(
                     onRequestPrevChapter = viewModel::requestPrevChapter,
                     onLookupWord = viewModel::lookupWord,
                     onSelectionChanged = viewModel::onSelectionChanged,
+                    onTapNote = viewModel::onTapInlineNote,
                     onZoomChanged = onZoomChanged,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -552,8 +616,8 @@ private fun ReaderModalSheets(
                 currentChapterLabel = uiState.unitLabel,
                 palette = palette,
                 onJumpToAnnotation = viewModel::jumpToAnnotation,
-                onAddAnnotation = viewModel::addAnnotation,
-                onDeleteAnnotation = viewModel::deleteAnnotation,
+                onAddAnnotation = viewModel.annotations::addAnnotation,
+                onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
                 onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
             )
         }
@@ -574,7 +638,7 @@ private fun ReaderModalSheets(
                 onImportPacks = { dictionaryPicker.launch(arrayOf("*/*")) },
                 onDeletePack = viewModel.dictionary::deletePack,
                 onSaveGlossaryTerm = viewModel.dictionary::saveGlossaryTerm,
-                onDeleteGlossaryTerm = viewModel::deleteAnnotation,
+                onDeleteGlossaryTerm = viewModel.annotations::deleteAnnotation,
                 onOpenExternalDictionary = { word ->
                     val launched = ExternalDictionaryLauncher.launchLookup(context, word)
                     if (!launched) {
@@ -582,10 +646,10 @@ private fun ReaderModalSheets(
                     }
                 },
                 onHighlightWord = { word, definition ->
-                    viewModel.saveDictionaryAnnotation(word, definition, asHighlight = true)
+                    viewModel.annotations.saveDictionaryAnnotation(word, definition, asHighlight = true)
                 },
                 onAddNoteWord = { word, definition ->
-                    viewModel.saveDictionaryAnnotation(word, definition, asHighlight = false)
+                    viewModel.annotations.saveDictionaryAnnotation(word, definition, asHighlight = false)
                 },
                 onCopyWord = { word ->
                     copyToClipboard(context, word)
@@ -595,13 +659,6 @@ private fun ReaderModalSheets(
             )
         }
     }
-}
-
-private fun cssClassForColorHex(colorHex: String): String = when (colorHex.uppercase()) {
-    "#7FA68E" -> "annotation-sage"
-    "#818CF8" -> "annotation-indigo"
-    "#E06C62" -> "annotation-crimson"
-    else -> "annotation-amber"
 }
 
 private fun copyToClipboard(context: Context, text: String) {

@@ -313,6 +313,17 @@ private fun buildReaderHighlightCss(): String = """
       border-radius: 2px;
       padding: 1px 0;
     }
+    .has-note {
+      border-bottom-style: dashed;
+      border-bottom-width: 1.75px;
+    }
+    .has-note::after {
+      content: '•';
+      font-size: 0.72em;
+      vertical-align: super;
+      margin-left: 1px;
+      opacity: 0.8;
+    }
     #capsa-end {
       display: inline-block;
       width: 1px;

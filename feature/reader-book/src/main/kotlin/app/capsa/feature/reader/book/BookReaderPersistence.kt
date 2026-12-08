@@ -24,22 +24,23 @@ internal object BookReaderPersistence {
         quote: String?,
         note: String?,
         colorHex: String,
-    ) {
+        annotationId: String? = null,
+    ): Annotation {
         val now = System.currentTimeMillis()
-        repository.upsertAnnotation(
-            Annotation(
-                id = UuidV7.generate(now),
-                workId = workId,
-                chapterId = chapterId,
-                type = type,
-                locatorJson = buildLocatorJson(chapterNumber = chapterNumber, progress = progress),
-                quoteText = quote,
-                noteText = note,
-                colorHex = colorHex,
-                createdAt = now,
-                updatedAt = now,
-            ),
+        val record = Annotation(
+            id = annotationId ?: UuidV7.generate(now),
+            workId = workId,
+            chapterId = chapterId,
+            type = type,
+            locatorJson = buildLocatorJson(chapterNumber = chapterNumber, progress = progress),
+            quoteText = quote,
+            noteText = note,
+            colorHex = colorHex,
+            createdAt = now,
+            updatedAt = now,
         )
+        repository.upsertAnnotation(record)
+        return record
     }
 
     internal suspend fun upsertGlossaryTerm(

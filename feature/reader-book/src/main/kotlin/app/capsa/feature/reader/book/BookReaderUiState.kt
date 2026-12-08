@@ -29,6 +29,7 @@ internal data class BookReaderUiState(
     val hudVisible: Boolean = false,
     val activeSheet: ReaderSheetMode = ReaderSheetMode.NONE,
     val activeSelection: ReaderTextSelection? = null,
+    val activeInlineNote: ActiveInlineNote? = null,
     val tocInitialSearchQuery: String = "",
     val dictionaryQuery: String = "",
     val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),
@@ -88,9 +89,24 @@ internal data class ReaderTextSelection(
         get() = text.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
 }
 
+internal data class ActiveInlineNote(
+    val annotation: Annotation,
+    val topRatio: Float,
+    val bottomRatio: Float,
+    val centerXRatio: Float,
+)
+
+internal data class HighlightToggleResult(
+    val applied: Boolean,
+    val annotationId: String? = null,
+    val hasNote: Boolean = false,
+)
+
 data class ChapterHighlightDecoration(
+    val annotationId: String,
     val quoteText: String,
     val cssClass: String,
+    val hasNote: Boolean = false,
 )
 
 internal fun highlightColorHexToCssClass(colorHex: String?): String =
@@ -275,8 +291,10 @@ internal fun computeChapterHighlights(
         .mapNotNull { ann ->
             val quote = ann.quoteText?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             ChapterHighlightDecoration(
+                annotationId = ann.id,
                 quoteText = quote,
                 cssClass = highlightColorHexToCssClass(ann.colorHex),
+                hasNote = !ann.noteText.isNullOrBlank(),
             )
         }
 }

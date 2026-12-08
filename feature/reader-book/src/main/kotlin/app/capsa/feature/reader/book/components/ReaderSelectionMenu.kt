@@ -281,16 +281,23 @@ internal fun SelectionNoteDialog(
     palette: ReaderChromePalette,
     onSave: (noteText: String, colorHex: String) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "Add Note",
+    initialNoteText: String = "",
+    initialColorHex: String? = null,
 ) {
-    var noteText by remember(selectedQuote) { mutableStateOf("") }
-    var selectedSwatch by remember { mutableStateOf(ReaderHighlightSwatches.first()) }
+    val initialSwatch = remember(initialColorHex) {
+        ReaderHighlightSwatches.firstOrNull { it.colorHex.equals(initialColorHex, ignoreCase = true) }
+            ?: ReaderHighlightSwatches.first()
+    }
+    var noteText by remember(selectedQuote, initialNoteText) { mutableStateOf(initialNoteText) }
+    var selectedSwatch by remember(initialSwatch) { mutableStateOf(initialSwatch) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = palette.hudSurface,
         title = {
             Text(
-                text = "Add Note",
+                text = title,
                 color = palette.onSurface,
                 style = MaterialTheme.typography.titleLarge,
             )

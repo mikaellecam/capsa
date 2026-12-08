@@ -141,8 +141,10 @@ private fun applyChapterHighlights(
         .take(32)
         .forEach { item ->
             val escaped = EpubXmlParsers.escapeHtml(item.quoteText)
-            val wrapped = """<span class="${item.cssClass}">$escaped</span>"""
-            if (!decoratedBody.contains(wrapped)) {
+            val safeId = EpubXmlParsers.escapeHtml(item.annotationId)
+            val classAttr = if (item.hasNote) "${item.cssClass} has-note" else item.cssClass
+            val wrapped = """<span class="$classAttr" data-annotation-id="$safeId">$escaped</span>"""
+            if (!decoratedBody.contains("""data-annotation-id="$safeId"""")) {
                 decoratedBody = replaceFirstInHtmlText(decoratedBody, escaped, wrapped)
             }
         }
@@ -181,7 +183,9 @@ private fun buildPaginatorScript(
     appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd))
     appendLine(buildSelectionJs())
     appendLine(buildHighlightMutationJs())
-    appendLine(buildPaginatorStyleAndBootJs())
+    appendLine(buildInlineNoteJs())
+    appendLine(buildPaginatorStyleJs())
+    appendLine(buildPaginatorBootJs())
     appendLine("  })();")
     append("</script>")
 }
@@ -399,14 +403,17 @@ private fun buildHighlightMutationJs(): String = """
       parent.normalize();
     }
 
-    function highlightSelection(cssClass) {
-      const targetClass = cssClass || 'annotation-amber';
+    function highlightSelection(cssClass, annotationId, hasNote) {
+      const baseClass = cssClass || 'annotation-amber';
+      const fullClass = hasNote ? (baseClass + ' has-note') : baseClass;
       const sel = window.getSelection();
       const range = (sel && !sel.isCollapsed && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
       const existing = range ? findHighlightSpan(range) : null;
       const targetSpan = (existing && existing.span) ? existing.span : lastHighlightSpan;
       if (targetSpan && targetSpan.isConnected) {
-        targetSpan.className = targetClass;
+        const keepNote = hasNote || targetSpan.classList.contains('has-note');
+        targetSpan.className = keepNote ? (baseClass + ' has-note') : baseClass;
+        if (annotationId) targetSpan.setAttribute('data-annotation-id', annotationId);
         clearSelection();
         return;
       }
@@ -416,12 +423,14 @@ private fun buildHighlightMutationJs(): String = """
       }
       try {
         const span = document.createElement('span');
-        span.className = targetClass;
+        span.className = fullClass;
+        if (annotationId) span.setAttribute('data-annotation-id', annotationId);
         range.surroundContents(span);
       } catch (e) {
         try {
           const span = document.createElement('span');
-          span.className = targetClass;
+          span.className = fullClass;
+          if (annotationId) span.setAttribute('data-annotation-id', annotationId);
           span.appendChild(range.extractContents());
           range.insertNode(span);
         } catch (ignored) {}
@@ -455,7 +464,77 @@ private fun buildHighlightMutationJs(): String = """
     }
 """.trimIndent()
 
-private fun buildPaginatorStyleAndBootJs(): String = """
+private fun buildInlineNoteJs(): String = """
+    function updateAnnotationStyle(annotationId, cssClass, hasNote) {
+      if (!annotationId) return;
+      const spans = pagesEl.querySelectorAll('span[data-annotation-id]');
+      for (let i = 0; i < spans.length; i++) {
+        if (spans[i].getAttribute('data-annotation-id') === annotationId) {
+          const baseClass = cssClass || 'annotation-amber';
+          spans[i].className = hasNote ? (baseClass + ' has-note') : baseClass;
+        }
+      }
+    }
+
+    function removeAnnotationById(annotationId) {
+      if (!annotationId) return;
+      const spans = Array.from(pagesEl.querySelectorAll('span[data-annotation-id]'));
+      for (let i = 0; i < spans.length; i++) {
+        if (spans[i].getAttribute('data-annotation-id') === annotationId) {
+          unwrapSpan(spans[i]);
+        }
+      }
+    }
+
+    function emitNoteTap(span, anchorRect) {
+      const annId = span.getAttribute('data-annotation-id') || '';
+      if (!annId || !window.CapsaBridge || !window.CapsaBridge.onTapNote) return false;
+      const rect = anchorRect || span.getBoundingClientRect();
+      const vwPx = Math.max(1, window.innerWidth || 1);
+      const vh = Math.max(1, window.innerHeight || 1);
+      const topRatio = Math.max(0, Math.min(1, rect.top / vh));
+      const bottomRatio = Math.max(0, Math.min(1, rect.bottom / vh));
+      const centerXRatio = Math.max(0, Math.min(1, ((rect.left + rect.right) / 2) / vwPx));
+      window.CapsaBridge.onTapNote(annId, topRatio, bottomRatio, centerXRatio);
+      return true;
+    }
+
+    function findMatchingRect(span, xCss, yCss, pad) {
+      const rects = span.getClientRects ? span.getClientRects() : [span.getBoundingClientRect()];
+      for (let i = 0; i < rects.length; i++) {
+        const r = rects[i];
+        if (r.width <= 0 || r.height <= 0) continue;
+        if (xCss >= r.left - pad && xCss <= r.right + pad && yCss >= r.top - pad && yCss <= r.bottom + pad) {
+          return r;
+        }
+      }
+      return null;
+    }
+
+    function inspectNoteAtPoint(xCss, yCss) {
+      if (document.elementsFromPoint) {
+        const els = document.elementsFromPoint(xCss, yCss);
+        for (let i = 0; i < els.length; i++) {
+          let cur = els[i];
+          while (cur && cur !== pagesEl) {
+            if (cur.classList && cur.classList.contains('has-note')) {
+              const hitRect = findMatchingRect(cur, xCss, yCss, 6);
+              if (emitNoteTap(cur, hitRect)) return true;
+            }
+            cur = cur.parentElement;
+          }
+        }
+      }
+      const noteSpans = pagesEl.querySelectorAll('span.has-note[data-annotation-id]');
+      for (let i = 0; i < noteSpans.length; i++) {
+        const hitRect = findMatchingRect(noteSpans[i], xCss, yCss, 6);
+        if (hitRect && emitNoteTap(noteSpans[i], hitRect)) return true;
+      }
+      return false;
+    }
+""".trimIndent()
+
+private fun buildPaginatorStyleJs(): String = """
     function applyStyle(cfg) {
       const ratio = totalPages > 1 ? (currentPage / (totalPages - 1)) : 0;
       const root = document.documentElement.style;
@@ -533,7 +612,9 @@ private fun buildPaginatorStyleAndBootJs(): String = """
       setTimeout(function() { recalcLayout(true); }, 100);
       setTimeout(function() { recalcLayout(true); }, 320);
     }
+""".trimIndent()
 
+private fun buildPaginatorBootJs(): String = """
     window.__capsa = {
       goToPage: function(index, animated) {
         userNavigated = true;
@@ -557,6 +638,9 @@ private fun buildPaginatorStyleAndBootJs(): String = """
       clearSelection: clearSelection,
       highlightSelection: highlightSelection,
       removeHighlightSelection: removeHighlightSelection,
+      updateAnnotationStyle: updateAnnotationStyle,
+      removeAnnotationById: removeAnnotationById,
+      inspectNoteAtPoint: inspectNoteAtPoint,
       recalc: function() {
         recalcLayout(false);
       }

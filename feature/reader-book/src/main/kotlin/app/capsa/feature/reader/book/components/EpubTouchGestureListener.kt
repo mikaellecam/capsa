@@ -285,7 +285,7 @@ internal class EpubTouchGestureListener(
             isWithinTapSlop(dx, dy) -> {
                 // Cancel Chromium's pending tap/long-press so single taps never select text or buzz.
                 cancelWebViewGesture(webView, event)
-                handleTap(webView, event.x)
+                handleTap(webView, event.x, event.y, density)
             }
             else -> {
                 cancelWebViewGesture(webView, event)
@@ -303,8 +303,21 @@ internal class EpubTouchGestureListener(
         return true
     }
 
-    private fun handleTap(webView: WebView, tapX: Float): Boolean {
+    private fun handleTap(webView: WebView, tapX: Float, tapY: Float, density: Float): Boolean {
         if (webView.hitTestResult.type == WebView.HitTestResult.SRC_ANCHOR_TYPE) return false
+        val xCss = tapX / density
+        val yCss = tapY / density
+        webView.evaluateJavascript(
+            "window.__capsa && window.__capsa.inspectNoteAtPoint($xCss, $yCss);",
+        ) { result ->
+            if (result != "true") {
+                performNormalTapAction(webView, tapX)
+            }
+        }
+        return true
+    }
+
+    private fun performNormalTapAction(webView: WebView, tapX: Float) {
         val width = webView.width.coerceAtLeast(1).toFloat()
         val xFraction = tapX / width
         when {
@@ -316,7 +329,6 @@ internal class EpubTouchGestureListener(
             }
             else -> onToggleHud()
         }
-        return true
     }
 
     private fun handleCancel(webView: WebView): Boolean {

@@ -69,10 +69,36 @@ internal class PaginatedEpubController {
         webView?.evaluateJavascript("window.__capsa && window.__capsa.clearSelection();", null)
     }
 
-    fun highlightSelection(cssClass: String) {
+    fun highlightSelection(
+        cssClass: String,
+        annotationId: String? = null,
+        hasNote: Boolean = false,
+    ) {
+        val safeClass = cssClass.replace("'", "")
+        val safeId = annotationId.orEmpty().replace("'", "")
+        webView?.evaluateJavascript(
+            "window.__capsa && window.__capsa.highlightSelection('$safeClass', '$safeId', $hasNote);",
+            null,
+        )
+    }
+
+    fun updateAnnotationStyle(
+        annotationId: String,
+        cssClass: String,
+        hasNote: Boolean,
+    ) {
+        val safeId = annotationId.replace("'", "")
         val safeClass = cssClass.replace("'", "")
         webView?.evaluateJavascript(
-            "window.__capsa && window.__capsa.highlightSelection('$safeClass');",
+            "window.__capsa && window.__capsa.updateAnnotationStyle('$safeId', '$safeClass', $hasNote);",
+            null,
+        )
+    }
+
+    fun removeAnnotationById(annotationId: String) {
+        val safeId = annotationId.replace("'", "")
+        webView?.evaluateJavascript(
+            "window.__capsa && window.__capsa.removeAnnotationById('$safeId');",
             null,
         )
     }

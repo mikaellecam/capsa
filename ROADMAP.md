@@ -24,7 +24,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Static PDF reader with pinch-zoom, pan, and page controls
 - [x] Light / Sepia / Dark / AMOLED themes, font size, line height, and side margin live reflow
 - [x] Persist & re-render multi-color highlights across sessions (active color indicator in selection popover, live recolor, tap active color to remove)
-- [ ] Tappable inline margin note indicators inside chapters
+- [x] Tappable inline note highlights inside chapters (dashed cue, floating note popover on tap with Edit & Delete)
 - [ ] Volume-key page turning & page-turn animation options (slide / fade / curl)
 
 ### Typography & Fonts (Book Reader + App UI)
