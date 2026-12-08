@@ -47,6 +47,7 @@ internal fun PaginatedEpubWebView(
     onRequestPrevChapter: () -> Unit,
     onLookupWord: (String) -> Unit,
     onSelectionChanged: (ReaderTextSelection?) -> Unit,
+    onZoomChanged: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val resourceProviderRef = remember { AtomicReference(resourceProvider) }
@@ -58,6 +59,7 @@ internal fun PaginatedEpubWebView(
     val latestOnPrevChapter by rememberUpdatedState(onRequestPrevChapter)
     val latestOnLookupWord by rememberUpdatedState(onLookupWord)
     val latestOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
+    val latestOnZoomChanged by rememberUpdatedState(onZoomChanged)
 
     val canvasColorInt = remember(canvasColor) { canvasColor.toAndroidColorInt() }
     var lastLoadedHtml by remember { mutableStateOf<String?>(null) }
@@ -89,14 +91,15 @@ internal fun PaginatedEpubWebView(
                     resourceProvider = { path -> resourceProviderRef.get()(path) },
                     onLookupWord = { word -> latestOnLookupWord(word) },
                 )
-                setOnTouchListener(
-                    EpubTouchGestureListener(
-                        touchSlop = touchSlop,
-                        hasActiveSelection = { latestHasActiveSelection },
-                        onToggleHud = { latestOnToggleHud() },
-                    ),
+                val touchListener = EpubTouchGestureListener(
+                    context = ctx,
+                    touchSlop = touchSlop,
+                    hasActiveSelection = { latestHasActiveSelection },
+                    onToggleHud = { latestOnToggleHud() },
+                    onZoomChanged = { scale -> post { latestOnZoomChanged(scale) } },
                 )
-                controller.attach(this)
+                setOnTouchListener(touchListener)
+                controller.attach(this, touchListener)
             }
         },
         update = { webView ->
@@ -104,6 +107,7 @@ internal fun PaginatedEpubWebView(
             controller.attach(webView)
             if (lastLoadedHtml != html) {
                 lastLoadedHtml = html
+                controller.resetZoom(animated = false)
                 webView.scrollTo(0, 0)
                 // Non-null synthetic origin avoids Chromium data: URI truncation at '#' characters.
                 webView.loadDataWithBaseURL(

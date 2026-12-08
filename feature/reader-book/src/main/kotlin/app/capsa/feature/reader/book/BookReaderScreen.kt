@@ -12,22 +12,29 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ZoomOutMap
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,6 +102,7 @@ fun BookReaderScreen(
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
     var pendingNoteQuote by remember { mutableStateOf<String?>(null) }
     var readerContainerSize by remember { mutableStateOf(IntSize.Zero) }
+    var epubZoomScale by remember(workId) { mutableFloatStateOf(1f) }
 
     LaunchedEffect(uiState.readerPrefs, installedFonts) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
@@ -123,9 +131,12 @@ fun BookReaderScreen(
             palette = palette,
             epubController = epubController,
             viewModel = viewModel,
+            onZoomChanged = { epubZoomScale = it },
         )
 
+        val isEpubZoomed = epubZoomScale > 1.04f && uiState.activeContent is ActiveBookContent.Epub
         val showMinimalFooter = !uiState.hudVisible &&
+            !isEpubZoomed &&
             uiState.activeSelection == null &&
             uiState.hasReadableContent
         if (showMinimalFooter) {
@@ -133,6 +144,18 @@ fun BookReaderScreen(
                 uiState = uiState,
                 palette = palette,
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+
+        if (isEpubZoomed) {
+            ReaderZoomResetPill(
+                zoomScale = epubZoomScale,
+                palette = palette,
+                onReset = { epubController.resetZoom(animated = true) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 14.dp),
             )
         }
 
@@ -320,6 +343,7 @@ private fun ReaderCanvasContent(
     palette: ReaderChromePalette,
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
+    onZoomChanged: (Float) -> Unit,
 ) {
     when (val content = uiState.activeContent) {
         ActiveBookContent.Loading -> CenteredLoadingIndicator(palette = palette)
@@ -342,6 +366,7 @@ private fun ReaderCanvasContent(
                     onRequestPrevChapter = viewModel::requestPrevChapter,
                     onLookupWord = viewModel::lookupWord,
                     onSelectionChanged = viewModel::onSelectionChanged,
+                    onZoomChanged = onZoomChanged,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -409,6 +434,38 @@ private fun UnavailableBookNotice(
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+@Composable
+private fun ReaderZoomResetPill(
+    zoomScale: Float,
+    palette: ReaderChromePalette,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = "%.1f× · Tap to reset".format(java.util.Locale.ROOT, zoomScale)
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(palette.hudSurface.copy(alpha = 0.94f))
+            .border(1.dp, palette.border, CircleShape)
+            .clickable(onClick = onReset)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.ZoomOutMap,
+            contentDescription = "Reset zoom",
+            tint = palette.accent,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = label,
+            color = palette.onSurface,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }
 

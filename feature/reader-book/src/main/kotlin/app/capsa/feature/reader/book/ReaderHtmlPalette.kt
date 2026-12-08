@@ -156,6 +156,8 @@ private fun buildReaderLayoutCss(
       height: var(--page-h);
       overflow: hidden !important;
       background-color: var(--bg);
+      transform-origin: center center;
+      will-change: transform;
     }
     #capsa-pages {
       position: absolute;

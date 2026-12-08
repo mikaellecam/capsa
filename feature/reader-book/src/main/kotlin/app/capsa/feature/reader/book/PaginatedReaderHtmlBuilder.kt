@@ -187,6 +187,7 @@ private fun buildPaginatorScript(
 }
 
 private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String = """
+    const viewportEl = document.getElementById('capsa-viewport');
     const pagesEl = document.getElementById('capsa-pages');
     const endEl = document.getElementById('capsa-end');
     let currentPage = 0;
@@ -267,6 +268,21 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
       applyTransform(effective, false);
     }
 
+    function setZoom(scale, panX, panY, animated) {
+      if (!viewportEl) return;
+      viewportEl.style.transition = animated
+        ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
+        : 'none';
+      if (!scale || scale <= 1.005) {
+        viewportEl.style.transform = 'none';
+      } else {
+        const px = Number(panX || 0).toFixed(1);
+        const py = Number(panY || 0).toFixed(1);
+        const sc = Number(scale).toFixed(3);
+        viewportEl.style.transform = 'translate3d(' + px + 'px, ' + py + 'px, 0) scale(' + sc + ')';
+      }
+    }
+
     function endDrag(dx, velocityX) {
       const w = vw();
       const threshold = Math.min(w * 0.16, 84);
@@ -283,6 +299,7 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
 private fun buildSelectionJs(): String = """
     let selectionDebounce = null;
     let lastNotifiedKey = '';
+    let lastHighlightSpan = null;
 
     function extractAnnotationClass(el) {
       if (!el || !el.classList) return '';
@@ -346,6 +363,7 @@ private fun buildSelectionJs(): String = """
       const bottomRatio = Math.max(0, Math.min(1, rect.bottom / vh));
       const centerXRatio = Math.max(0, Math.min(1, ((rect.left + rect.right) / 2) / vwPx));
       const existing = findHighlightSpan(range);
+      lastHighlightSpan = existing ? existing.span : null;
       const hlClass = existing ? existing.cssClass : '';
       const hlText = existing ? (existing.span.textContent || '').replace(/\s+/g, ' ').trim() : '';
       lastNotifiedKey = rawText + '|' + hlClass;
@@ -353,6 +371,7 @@ private fun buildSelectionJs(): String = """
     }
 
     function clearSelection() {
+      lastHighlightSpan = null;
       const sel = window.getSelection();
       if (sel) sel.removeAllRanges();
       if (lastNotifiedKey !== '') {
@@ -370,14 +389,28 @@ private fun buildSelectionJs(): String = """
 """.trimIndent()
 
 private fun buildHighlightMutationJs(): String = """
+    function unwrapSpan(span) {
+      if (!span || !span.parentNode) return;
+      const parent = span.parentNode;
+      while (span.firstChild) {
+        parent.insertBefore(span.firstChild, span);
+      }
+      parent.removeChild(span);
+      parent.normalize();
+    }
+
     function highlightSelection(cssClass) {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
-      const range = sel.getRangeAt(0);
       const targetClass = cssClass || 'annotation-amber';
-      const existing = findHighlightSpan(range);
-      if (existing && existing.span) {
-        existing.span.className = targetClass;
+      const sel = window.getSelection();
+      const range = (sel && !sel.isCollapsed && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
+      const existing = range ? findHighlightSpan(range) : null;
+      const targetSpan = (existing && existing.span) ? existing.span : lastHighlightSpan;
+      if (targetSpan && targetSpan.isConnected) {
+        targetSpan.className = targetClass;
+        clearSelection();
+        return;
+      }
+      if (!range) {
         clearSelection();
         return;
       }
@@ -398,17 +431,25 @@ private fun buildHighlightMutationJs(): String = """
 
     function removeHighlightSelection() {
       const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0) return;
-      const range = sel.getRangeAt(0);
-      const existing = findHighlightSpan(range);
-      if (existing && existing.span && existing.span.parentNode) {
-        const span = existing.span;
-        const parent = span.parentNode;
-        while (span.firstChild) {
-          parent.insertBefore(span.firstChild, span);
+      const range = (sel && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
+      let removedAny = false;
+      if (range) {
+        const direct = findHighlightSpan(range);
+        if (direct && direct.span) {
+          unwrapSpan(direct.span);
+          removedAny = true;
         }
-        parent.removeChild(span);
-        parent.normalize();
+        const spans = Array.from(pagesEl.querySelectorAll('span[class*="annotation-"]'));
+        for (let i = 0; i < spans.length; i++) {
+          const sp = spans[i];
+          if (sp.isConnected && extractAnnotationClass(sp) && range.intersectsNode(sp)) {
+            unwrapSpan(sp);
+            removedAny = true;
+          }
+        }
+      }
+      if (!removedAny && lastHighlightSpan && lastHighlightSpan.isConnected) {
+        unwrapSpan(lastHighlightSpan);
       }
       clearSelection();
     }
@@ -512,6 +553,7 @@ private fun buildPaginatorStyleAndBootJs(): String = """
         endDrag(dx, velocityX);
       },
       applyStyle: applyStyle,
+      setZoom: setZoom,
       clearSelection: clearSelection,
       highlightSelection: highlightSelection,
       removeHighlightSelection: removeHighlightSelection,

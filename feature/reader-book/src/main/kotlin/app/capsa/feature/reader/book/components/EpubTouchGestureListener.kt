@@ -1,7 +1,9 @@
 package app.capsa.feature.reader.book.components
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
@@ -9,14 +11,16 @@ import android.webkit.WebView
 import kotlin.math.abs
 
 /**
- * Handles horizontal 1:1 page drag, Left/Right tap zones, and Center HUD toggle on the
- * paginated EPUB WebView while yielding completely to Chromium during native text selection
- * so the user can long-press any word and drag start/end handles across full sentences.
+ * Handles horizontal 1:1 page drag, Left/Right tap zones, Center HUD toggle, and two-finger
+ * pinch-to-zoom + pan on the paginated EPUB WebView while yielding cleanly to Chromium during
+ * native long-press text selection.
  */
 internal class EpubTouchGestureListener(
+    context: Context,
     private val touchSlop: Float,
     private val hasActiveSelection: () -> Boolean,
     private val onToggleHud: () -> Unit,
+    private val onZoomChanged: (Float) -> Unit,
     private val longPressTimeoutMs: Long = ViewConfiguration.getLongPressTimeout().toLong(),
 ) : View.OnTouchListener {
 
@@ -28,16 +32,192 @@ internal class EpubTouchGestureListener(
     private var webViewGestureCancelled = false
     private var velocityTracker: VelocityTracker? = null
 
+    private var activeWebView: WebView? = null
+    private var zoomScale = 1f
+    private var panXCss = 0f
+    private var panYCss = 0f
+    private var lastPanTouchX = 0f
+    private var lastPanTouchY = 0f
+    private var lastFocusX = 0f
+    private var lastFocusY = 0f
+    private var pinchingInGesture = false
+    private var panningWhileZoomed = false
+    private var lastZoomTapUpMs = 0L
+
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                lastFocusX = detector.focusX
+                lastFocusY = detector.focusY
+                pinchingInGesture = true
+                return true
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val webView = activeWebView ?: return false
+                applyPinchScale(webView, detector)
+                return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                val webView = activeWebView ?: return
+                if (zoomScale < SNAP_RESET_ZOOM_THRESHOLD) {
+                    resetZoom(webView, animated = true)
+                }
+            }
+        },
+    )
+
+    fun resetZoom(webView: WebView?, animated: Boolean = true) {
+        val wasZoomed = zoomScale > 1.005f || panXCss != 0f || panYCss != 0f
+        zoomScale = 1f
+        panXCss = 0f
+        panYCss = 0f
+        pinchingInGesture = false
+        panningWhileZoomed = false
+        if (wasZoomed) {
+            webView?.evaluateJavascript("window.__capsa && window.__capsa.setZoom(1, 0, 0, $animated);", null)
+            onZoomChanged(1f)
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouch(view: View, event: MotionEvent): Boolean {
         val webView = view as? WebView ?: return false
+        activeWebView = webView
         val density = webView.resources.displayMetrics.density.coerceAtLeast(1f)
+
+        scaleDetector.onTouchEvent(event)
+
+        if (event.pointerCount >= 2 || scaleDetector.isInProgress) {
+            cancelPendingPageDragAndLongPress(webView, event)
+            pinchingInGesture = true
+            return true
+        }
+
+        if (zoomScale > ZOOM_ACTIVE_THRESHOLD || pinchingInGesture) {
+            return handleZoomedTouch(webView, event, density)
+        }
+
         return when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> handleDown(event)
             MotionEvent.ACTION_MOVE -> handleMove(webView, event, density)
             MotionEvent.ACTION_UP -> handleUp(webView, event, density)
             MotionEvent.ACTION_CANCEL -> handleCancel(webView)
             else -> false
+        }
+    }
+
+    private fun applyPinchScale(webView: WebView, detector: ScaleGestureDetector) {
+        val density = webView.resources.displayMetrics.density.coerceAtLeast(1f)
+        val vwCss = (webView.width.coerceAtLeast(1) / density)
+        val vhCss = (webView.height.coerceAtLeast(1) / density)
+        val prevScale = zoomScale
+        val nextScale = (prevScale * detector.scaleFactor).coerceIn(1f, MAX_ZOOM_SCALE)
+        val ratio = if (prevScale > 0.01f) nextScale / prevScale else 1f
+
+        val fxCss = (detector.focusX / density) - vwCss / 2f
+        val fyCss = (detector.focusY / density) - vhCss / 2f
+        val focusDeltaX = (detector.focusX - lastFocusX) / density
+        val focusDeltaY = (detector.focusY - lastFocusY) / density
+        lastFocusX = detector.focusX
+        lastFocusY = detector.focusY
+
+        val rawPanX = fxCss - (fxCss - panXCss) * ratio + focusDeltaX
+        val rawPanY = fyCss - (fyCss - panYCss) * ratio + focusDeltaY
+
+        zoomScale = nextScale
+        clampAndApplyZoom(webView, rawPanX, rawPanY, vwCss, vhCss)
+        onZoomChanged(zoomScale)
+    }
+
+    private fun handleZoomedTouch(
+        webView: WebView,
+        event: MotionEvent,
+        density: Float,
+    ): Boolean {
+        val vwCss = (webView.width.coerceAtLeast(1) / density)
+        val vhCss = (webView.height.coerceAtLeast(1) / density)
+        return when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                lastPanTouchX = event.x
+                lastPanTouchY = event.y
+                panningWhileZoomed = false
+                webViewGestureCancelled = false
+                cancelWebViewGesture(webView, event)
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (pinchingInGesture) return true
+                val moveDx = event.x - lastPanTouchX
+                val moveDy = event.y - lastPanTouchY
+                lastPanTouchX = event.x
+                lastPanTouchY = event.y
+                if (!panningWhileZoomed &&
+                    (abs(event.x - downX) > touchSlop || abs(event.y - downY) > touchSlop)
+                ) {
+                    panningWhileZoomed = true
+                }
+                if (panningWhileZoomed && zoomScale > ZOOM_ACTIVE_THRESHOLD) {
+                    clampAndApplyZoom(
+                        webView = webView,
+                        candidatePanX = panXCss + moveDx / density,
+                        candidatePanY = panYCss + moveDy / density,
+                        vwCss = vwCss,
+                        vhCss = vhCss,
+                    )
+                }
+                true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val wasPinch = pinchingInGesture
+                val wasPan = panningWhileZoomed
+                pinchingInGesture = false
+                panningWhileZoomed = false
+                if (zoomScale < SNAP_RESET_ZOOM_THRESHOLD) {
+                    resetZoom(webView, animated = true)
+                } else if (!wasPinch && !wasPan && event.actionMasked == MotionEvent.ACTION_UP) {
+                    val now = event.eventTime
+                    if (now - lastZoomTapUpMs <= DOUBLE_TAP_RESET_WINDOW_MS) {
+                        lastZoomTapUpMs = 0L
+                        resetZoom(webView, animated = true)
+                    } else {
+                        lastZoomTapUpMs = now
+                    }
+                }
+                true
+            }
+            else -> true
+        }
+    }
+
+    private fun clampAndApplyZoom(
+        webView: WebView,
+        candidatePanX: Float,
+        candidatePanY: Float,
+        vwCss: Float,
+        vhCss: Float,
+    ) {
+        val maxPanX = ((vwCss * (zoomScale - 1f)) / 2f).coerceAtLeast(0f)
+        val maxPanY = ((vhCss * (zoomScale - 1f)) / 2f).coerceAtLeast(0f)
+        panXCss = candidatePanX.coerceIn(-maxPanX, maxPanX)
+        panYCss = candidatePanY.coerceIn(-maxPanY, maxPanY)
+        webView.evaluateJavascript(
+            "window.__capsa && window.__capsa.setZoom($zoomScale, $panXCss, $panYCss, false);",
+            null,
+        )
+    }
+
+    private fun cancelPendingPageDragAndLongPress(webView: WebView, event: MotionEvent) {
+        cancelWebViewGesture(webView, event)
+        releaseVelocityTracker()
+        gestureDelegatedToSelection = false
+        if (draggingHorizontally) {
+            webView.evaluateJavascript("window.__capsa && window.__capsa.endDrag(0, 0);", null)
+            draggingHorizontally = false
         }
     }
 
@@ -179,5 +359,9 @@ internal class EpubTouchGestureListener(
         private const val HORIZONTAL_BIAS = 0.85f
         private const val LEFT_TAP_ZONE = 0.28f
         private const val RIGHT_TAP_ZONE = 0.72f
+        private const val MAX_ZOOM_SCALE = 4.5f
+        private const val ZOOM_ACTIVE_THRESHOLD = 1.02f
+        private const val SNAP_RESET_ZOOM_THRESHOLD = 1.06f
+        private const val DOUBLE_TAP_RESET_WINDOW_MS = 300L
     }
 }

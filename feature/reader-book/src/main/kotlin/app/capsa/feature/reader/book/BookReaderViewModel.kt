@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class BookReaderViewModel(
@@ -202,16 +203,17 @@ internal class BookReaderViewModel(
         targetCssClass: String,
         targetColorHex: String,
     ): Boolean {
-        val existing = findMatchingHighlightAnnotation(selection)
+        val matches = findMatchingHighlightAnnotations(selection)
         val currentCssClass = selection.activeHighlightCssClass
-            ?: existing?.let { highlightColorHexToCssClass(it.colorHex) }
         val isRemoving = currentCssClass != null && currentCssClass == targetCssClass
 
         skipNextHighlightHtmlRebuild = true
         if (isRemoving) {
-            if (existing != null) {
+            if (matches.isNotEmpty()) {
+                val idsToRemove = matches.mapTo(HashSet()) { it.id }
+                latestAnnotations = latestAnnotations.filterNot { it.id in idsToRemove }
                 viewModelScope.launch {
-                    repository.softDeleteAnnotation(existing.id)
+                    matches.forEach { repository.softDeleteAnnotation(it.id) }
                     showFeedback("Highlight removed")
                 }
             } else {
@@ -220,9 +222,17 @@ internal class BookReaderViewModel(
             return false
         }
 
-        if (existing != null) {
+        if (matches.isNotEmpty()) {
+            val primary = matches.first()
+            val duplicates = matches.drop(1)
+            val updated = primary.copy(colorHex = targetColorHex)
+            val duplicateIds = duplicates.mapTo(HashSet()) { it.id }
+            latestAnnotations = latestAnnotations
+                .filterNot { it.id in duplicateIds }
+                .map { if (it.id == primary.id) updated else it }
             viewModelScope.launch {
-                repository.upsertAnnotation(existing.copy(colorHex = targetColorHex))
+                repository.upsertAnnotation(updated)
+                duplicates.forEach { repository.softDeleteAnnotation(it.id) }
                 showFeedback("Highlight color updated")
             }
         } else {
@@ -241,27 +251,36 @@ internal class BookReaderViewModel(
 
     fun resolveActiveHighlightCssClass(selection: ReaderTextSelection): String? =
         selection.activeHighlightCssClass
-            ?: findMatchingHighlightAnnotation(selection)?.let { highlightColorHexToCssClass(it.colorHex) }
 
-    private fun findMatchingHighlightAnnotation(selection: ReaderTextSelection): Annotation? {
+    private fun findMatchingHighlightAnnotations(selection: ReaderTextSelection): List<Annotation> {
         val state = _uiState.value
         val chapterId = latestDbChapters.getOrNull(state.currentIndex)?.id
         val chapterLocator = """"chapter":${state.currentIndex + 1}"""
         val candidates = listOfNotNull(
-            selection.activeHighlightText?.trim()?.takeIf { it.isNotEmpty() },
-            selection.text.trim().takeIf { it.isNotEmpty() },
-        )
-        if (candidates.isEmpty()) return null
-        return latestAnnotations.firstOrNull { ann ->
+            selection.activeHighlightText?.let(::normalizeQuoteForMatch),
+            normalizeQuoteForMatch(selection.text),
+        ).filter { it.isNotEmpty() }.distinct()
+        if (candidates.isEmpty()) return emptyList()
+        return latestAnnotations.filter { ann ->
             val isHighlightOrNote = ann.type == AnnotationType.HIGHLIGHT || ann.type == AnnotationType.NOTE
             val matchesChapter = chapterId == null ||
                 ann.chapterId == chapterId ||
                 ann.locatorJson.contains(chapterLocator)
-            val quote = ann.quoteText?.trim().orEmpty()
+            val normalizedQuote = ann.quoteText?.let(::normalizeQuoteForMatch).orEmpty()
             isHighlightOrNote && !isGlossaryAnnotation(ann) && matchesChapter &&
-                candidates.any { target -> quote.equals(target, ignoreCase = true) }
+                normalizedQuote.isNotEmpty() &&
+                candidates.any { target ->
+                    normalizedQuote == target ||
+                        normalizedQuote.contains(target) ||
+                        target.contains(normalizedQuote)
+                }
         }
     }
+
+    private fun normalizeQuoteForMatch(raw: String): String = raw
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .lowercase(Locale.ROOT)
 
     fun saveDictionaryAnnotation(word: String, definition: String, asHighlight: Boolean) {
         val type = if (asHighlight) AnnotationType.HIGHLIGHT else AnnotationType.NOTE

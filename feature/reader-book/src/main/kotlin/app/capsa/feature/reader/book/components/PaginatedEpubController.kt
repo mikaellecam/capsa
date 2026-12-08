@@ -7,16 +7,27 @@ import app.capsa.feature.reader.book.buildLiveStyleUpdateJs
 
 internal class PaginatedEpubController {
     private var webView: WebView? = null
+    private var gestureListener: EpubTouchGestureListener? = null
     private var latestPreferences: BookReaderPreferences? = null
     private var latestInstalledFont: InstalledFont? = null
     private var latestFontFaceCss: String = ""
 
-    fun attach(view: WebView) {
+    fun attach(view: WebView, touchListener: EpubTouchGestureListener? = null) {
         webView = view
+        if (touchListener != null) {
+            gestureListener = touchListener
+        }
     }
 
     fun detach(view: WebView) {
-        if (webView === view) webView = null
+        if (webView === view) {
+            webView = null
+            gestureListener = null
+        }
+    }
+
+    fun resetZoom(animated: Boolean = true) {
+        gestureListener?.resetZoom(webView, animated)
     }
 
     fun nextPage() {

@@ -17,7 +17,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 
 ### EPUB & PDF Book Reader
 - [x] Strict network-isolated paginated WebView EPUB reader (`https://capsa.local/` synthetic origin + CSP nonce)
-- [x] Offline EPUB embedded image streaming (covers, maps, illustrations)
+- [x] Offline EPUB embedded image streaming (covers, maps, illustrations) with two-finger pinch-to-zoom & pan
 - [x] Collapsible Table of Contents Parts with chevrons (Reader TOC & Work Details) and accurate page counts
 - [x] Draggable native word & sentence selection with Google Play Books-style floating action menu (Highlight + 4 colors, Note, Define [single-word only], Translate, Copy, Search in Book)
 - [x] Pure-Kotlin offline StarDict dictionary engine (`.ifo`/`.idx`/`.dict`/`.dict.dz`), per-book custom glossary, and external dictionary app fallback
