@@ -97,7 +97,17 @@ fun SecurityGateScreen(
             item(key = "pipeline_status") {
                 PipelineStatusCard(
                     limits = limits,
-                    onScanLocalFile = { filePickerLauncher.launch(arrayOf("*/*")) },
+                    onScanLocalFile = {
+                        filePickerLauncher.launch(
+                            arrayOf(
+                                "application/epub+zip",
+                                "application/pdf",
+                                "application/vnd.comicbook+zip",
+                                "application/x-cbz",
+                                "application/zip",
+                            ),
+                        )
+                    },
                 )
             }
 

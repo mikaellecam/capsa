@@ -115,7 +115,17 @@ fun SourcesPluginsScreen(
                     libraryWorkCount = uiState.libraryWorkCount,
                     isImporting = uiState.isImporting,
                     onMountFolder = { folderLauncher.launch(null) },
-                    onImportFile = { singleFileLauncher.launch(arrayOf("*/*")) },
+                    onImportFile = {
+                        singleFileLauncher.launch(
+                            arrayOf(
+                                "application/epub+zip",
+                                "application/pdf",
+                                "application/vnd.comicbook+zip",
+                                "application/x-cbz",
+                                "application/zip",
+                            ),
+                        )
+                    },
                 )
             }
 

@@ -63,8 +63,7 @@ private val FontImportMimeTypes = arrayOf(
     "font/woff2",
     "application/x-font-ttf",
     "application/x-font-otf",
-    "application/octet-stream",
-    "*/*",
+    "application/font-woff2",
 )
 
 private val BuiltInSystemFontOptions = listOf(

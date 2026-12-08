@@ -103,7 +103,9 @@ fun DataTrackersBackupScreen(
                     onExportZip = {
                         exportZipLauncher.launch("capsa-backup-${uiState.dateStamp}.capsa.zip")
                     },
-                    onRestoreBackup = { restoreLauncher.launch(arrayOf("*/*")) },
+                    onRestoreBackup = {
+                        restoreLauncher.launch(arrayOf("application/json", "text/json", "application/zip"))
+                    },
                     onExportJson = {
                         exportJsonLauncher.launch("capsa-backup-${uiState.dateStamp}.json")
                     },

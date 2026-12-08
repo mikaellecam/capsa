@@ -65,11 +65,9 @@ import kotlin.math.roundToInt
 private val LinkableFileMimeTypes = arrayOf(
     "application/epub+zip",
     "application/pdf",
-    "application/zip",
-    "application/x-cbz",
     "application/vnd.comicbook+zip",
-    "application/octet-stream",
-    "*/*",
+    "application/x-cbz",
+    "application/zip",
 )
 
 @Composable
