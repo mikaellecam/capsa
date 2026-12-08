@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import app.capsa.feature.reader.book.BookGlossaryEntry
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.readerTextFieldColors
-import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
 import app.capsa.feature.reader.book.dictionary.StarDictHit
 
 @Composable
@@ -301,93 +299,6 @@ internal fun SuggestionChipsRow(
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.onSurface,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun InstalledDictionariesCard(
-    packs: List<InstalledDictionaryPack>,
-    palette: ReaderChromePalette,
-    onImportPacks: () -> Unit,
-    onDeletePack: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(palette.surfaceElevated.copy(alpha = 0.72f))
-            .border(1.dp, palette.border, RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "OFFLINE STARDICT PACKS",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.muted,
-                )
-                Text(
-                    text = if (packs.isEmpty()) {
-                        "Import any free StarDict (.zip or .ifo/.idx/.dict.dz) dictionary"
-                    } else {
-                        "${packs.size} offline ${if (packs.size == 1) "dictionary" else "dictionaries"} installed"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.muted,
-                )
-            }
-            DictionaryActionChip(
-                label = "Import",
-                icon = Icons.Rounded.FileUpload,
-                palette = palette,
-                onClick = onImportPacks,
-            )
-        }
-
-        packs.forEach { pack ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.hudSurface)
-                    .border(0.75.dp, palette.border, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = pack.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${pack.wordCount} entries · 100% offline",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.muted,
-                    )
-                }
-                IconButton(
-                    onClick = { onDeletePack(pack.id) },
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Remove dictionary",
-                        tint = palette.muted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
         }
     }

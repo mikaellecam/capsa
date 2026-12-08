@@ -260,8 +260,19 @@ internal class OfflineDictionaryManager(context: Context) {
     }
 
     private fun ensureLoaded() {
-        if (!rootDir.exists() || !rootDir.isDirectory) return
+        if (!rootDir.exists() || !rootDir.isDirectory) {
+            synchronized(cacheLock) {
+                loadedDictionaries.values.forEach { it.close() }
+                loadedDictionaries.clear()
+            }
+            return
+        }
         val packDirs = rootDir.listFiles()?.filter { it.isDirectory }.orEmpty().sortedBy { it.name }
+        val diskIds = packDirs.mapTo(HashSet()) { it.name }
+        synchronized(cacheLock) {
+            val staleIds = loadedDictionaries.keys.filter { it !in diskIds }
+            staleIds.forEach { id -> loadedDictionaries.remove(id)?.close() }
+        }
         for (dir in packDirs) {
             val alreadyLoaded = synchronized(cacheLock) { loadedDictionaries.containsKey(dir.name) }
             if (!alreadyLoaded) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
@@ -52,6 +53,7 @@ fun ProfileSettingsScreen(
     repository: CapsaRepository,
     onOpenStats: () -> Unit,
     onOpenThemeStudio: () -> Unit,
+    onOpenDictionaries: () -> Unit,
     onOpenSecurityGate: () -> Unit,
     onOpenSources: () -> Unit,
     onOpenDataBackup: () -> Unit,
@@ -181,6 +183,13 @@ fun ProfileSettingsScreen(
                 MaterialYouToggleRow(
                     checked = uiState.useMaterialYou,
                     onCheckedChange = viewModel::setMaterialYouEnabled,
+                )
+                SettingsRowDivider()
+                SettingsNavRow(
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    title = "Offline Dictionaries",
+                    subtitle = "Download free StarDict packs or import your own",
+                    onClick = onOpenDictionaries,
                 )
                 SettingsRowDivider()
                 SettingsNavRow(

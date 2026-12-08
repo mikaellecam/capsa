@@ -53,6 +53,7 @@ import app.capsa.feature.rankings.ProfileSettingsScreen
 import app.capsa.feature.rankings.RankingsScreen
 import app.capsa.feature.rankings.SecurityGateScreen
 import app.capsa.feature.reader.book.BookReaderScreen
+import app.capsa.feature.reader.book.OfflineDictionariesSettingsScreen
 import app.capsa.feature.reader.image.MangaReaderScreen
 import app.capsa.feature.reader.image.WebtoonReaderScreen
 import app.capsa.source.local.LocalFileImporter
@@ -144,6 +145,7 @@ private object CapsaRoutes {
     const val SOURCES_PLUGINS = "sources_plugins"
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
+    const val OFFLINE_DICTIONARIES = "offline_dictionaries"
     const val SECURITY_GATE = "security_gate"
     const val DATA_BACKUP = "data_backup"
 
@@ -224,6 +226,7 @@ private fun CapsaAppRoot(
                     repository = repository,
                     onOpenStats = { navController.navigate(CapsaRoutes.ACTIVITY_STATS) },
                     onOpenThemeStudio = { navController.navigate(CapsaRoutes.THEME_STUDIO) },
+                    onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
                     onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
                     onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
                     onOpenDataBackup = { navController.navigate(CapsaRoutes.DATA_BACKUP) },
@@ -258,6 +261,7 @@ private fun CapsaAppRoot(
                     initialChapterIndex = entry.arguments?.getInt("chapter") ?: 0,
                     repository = repository,
                     onBack = { navController.popBackStack() },
+                    onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
                 )
             }
 
@@ -346,6 +350,12 @@ private fun CapsaAppRoot(
                     repository = repository,
                     isOnboarding = false,
                     onDone = { navController.popBackStack() },
+                )
+            }
+
+            composable(CapsaRoutes.OFFLINE_DICTIONARIES) {
+                OfflineDictionariesSettingsScreen(
+                    onBack = { navController.popBackStack() },
                 )
             }
 

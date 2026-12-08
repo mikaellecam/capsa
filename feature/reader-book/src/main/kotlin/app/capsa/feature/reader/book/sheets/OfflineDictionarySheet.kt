@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import app.capsa.feature.reader.book.BookGlossaryEntry
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.readerTextFieldColors
-import app.capsa.feature.reader.book.dictionary.CatalogDictionaryPack
 import app.capsa.feature.reader.book.dictionary.DictionaryLookupResult
 import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
 
@@ -51,14 +52,10 @@ import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
 internal fun OfflineDictionarySheet(
     initialQuery: String,
     installedPacks: List<InstalledDictionaryPack>,
-    downloadingPackId: String?,
-    downloadProgress: Float,
     bookGlossary: List<BookGlossaryEntry>,
     palette: ReaderChromePalette,
     onLookup: suspend (String) -> DictionaryLookupResult,
-    onDownloadCatalogPack: (CatalogDictionaryPack) -> Unit,
-    onImportPacks: () -> Unit,
-    onDeletePack: (String) -> Unit,
+    onConfigureDictionaries: () -> Unit,
     onSaveGlossaryTerm: (String, String) -> Unit,
     onDeleteGlossaryTerm: (String) -> Unit,
     onOpenExternalDictionary: (String) -> Unit,
@@ -119,6 +116,7 @@ internal fun OfflineDictionarySheet(
                 packCount = installedPacks.size,
                 glossaryCount = bookGlossary.size,
                 palette = palette,
+                onConfigureDictionaries = onConfigureDictionaries,
             )
 
             OutlinedTextField(
@@ -198,12 +196,15 @@ internal fun OfflineDictionarySheet(
                             onCopy = { onCopyWord(hit.headword) },
                         )
                     }
-                } else if (trimmedQuery.isNotEmpty() && !isSearching && matchingGlossary.isEmpty()) {
-                    item(key = "no_local_match") {
-                        NoLocalDefinitionCard(
+                } else if (!isSearching) {
+                    item(key = "empty_definition_state") {
+                        EmptyDefinitionFallbackItem(
                             query = trimmedQuery,
                             hasPacks = installedPacks.isNotEmpty(),
+                            hasGlossaryMatches = matchingGlossary.isNotEmpty(),
                             palette = palette,
+                            onConfigureDictionaries = onConfigureDictionaries,
+                            onUseDefaultDefinition = { onOpenExternalDictionary(trimmedQuery) },
                         )
                     }
                 }
@@ -218,7 +219,7 @@ internal fun OfflineDictionarySheet(
                     }
                 }
 
-                if (trimmedQuery.isNotEmpty()) {
+                if (trimmedQuery.isNotEmpty() && installedPacks.isNotEmpty()) {
                     item(key = "external_dict") {
                         ExternalDictionaryRow(
                             query = trimmedQuery,
@@ -229,53 +230,25 @@ internal fun OfflineDictionarySheet(
                 }
 
                 item(key = "glossary_composer") {
-                    if (showGlossaryComposer) {
-                        GlossaryTermComposerCard(
-                            term = composerTerm,
-                            definition = composerDefinition,
-                            palette = palette,
-                            onTermChange = { composerTerm = it },
-                            onDefinitionChange = { composerDefinition = it },
-                            onSave = {
-                                onSaveGlossaryTerm(composerTerm, composerDefinition)
-                                composerDefinition = ""
-                                showGlossaryComposer = false
-                            },
-                            onCancel = { showGlossaryComposer = false },
-                        )
-                    } else {
-                        AddBookTermTriggerRow(
-                            query = trimmedQuery,
-                            palette = palette,
-                            onClick = {
-                                composerTerm = trimmedQuery
-                                composerDefinition = ""
-                                showGlossaryComposer = true
-                            },
-                        )
-                    }
-                }
-
-                item(key = "catalog_packs") {
-                    val installedIds = remember(installedPacks) {
-                        installedPacks.mapTo(HashSet()) { it.id }
-                    }
-                    DictionaryCatalogCard(
-                        installedPackIds = installedIds,
-                        downloadingPackId = downloadingPackId,
-                        downloadProgress = downloadProgress,
-                        initiallyExpanded = installedPacks.isEmpty(),
+                    GlossaryComposerSection(
+                        showComposer = showGlossaryComposer,
+                        query = trimmedQuery,
+                        term = composerTerm,
+                        definition = composerDefinition,
                         palette = palette,
-                        onDownloadPack = onDownloadCatalogPack,
-                    )
-                }
-
-                item(key = "installed_packs") {
-                    InstalledDictionariesCard(
-                        packs = installedPacks,
-                        palette = palette,
-                        onImportPacks = onImportPacks,
-                        onDeletePack = onDeletePack,
+                        onOpenComposer = {
+                            composerTerm = trimmedQuery
+                            composerDefinition = ""
+                            showGlossaryComposer = true
+                        },
+                        onTermChange = { composerTerm = it },
+                        onDefinitionChange = { composerDefinition = it },
+                        onSave = {
+                            onSaveGlossaryTerm(composerTerm, composerDefinition)
+                            composerDefinition = ""
+                            showGlossaryComposer = false
+                        },
+                        onCancel = { showGlossaryComposer = false },
                     )
                 }
             }
@@ -284,27 +257,91 @@ internal fun OfflineDictionarySheet(
 }
 
 @Composable
+private fun EmptyDefinitionFallbackItem(
+    query: String,
+    hasPacks: Boolean,
+    hasGlossaryMatches: Boolean,
+    palette: ReaderChromePalette,
+    onConfigureDictionaries: () -> Unit,
+    onUseDefaultDefinition: () -> Unit,
+) {
+    when {
+        !hasPacks -> NoDictionariesConfiguredCard(
+            query = query,
+            palette = palette,
+            onConfigureDictionaries = onConfigureDictionaries,
+            onUseDefaultDefinition = onUseDefaultDefinition,
+        )
+        query.isNotEmpty() && !hasGlossaryMatches -> NoLocalDefinitionCard(
+            query = query,
+            palette = palette,
+        )
+    }
+}
+
+@Composable
+private fun GlossaryComposerSection(
+    showComposer: Boolean,
+    query: String,
+    term: String,
+    definition: String,
+    palette: ReaderChromePalette,
+    onOpenComposer: () -> Unit,
+    onTermChange: (String) -> Unit,
+    onDefinitionChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    if (showComposer) {
+        GlossaryTermComposerCard(
+            term = term,
+            definition = definition,
+            palette = palette,
+            onTermChange = onTermChange,
+            onDefinitionChange = onDefinitionChange,
+            onSave = onSave,
+            onCancel = onCancel,
+        )
+    } else {
+        AddBookTermTriggerRow(
+            query = query,
+            palette = palette,
+            onClick = onOpenComposer,
+        )
+    }
+}
+
+@Composable
 private fun DictionarySheetHeader(
     packCount: Int,
     glossaryCount: Int,
     palette: ReaderChromePalette,
+    onConfigureDictionaries: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "Offline Dictionary",
-            style = MaterialTheme.typography.titleMedium,
-            color = palette.onSurface,
-        )
-        Text(
-            text = "$packCount packs · $glossaryCount glossary",
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Dictionary",
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.onSurface,
+            )
+            Text(
+                text = "$packCount offline ${if (packCount == 1) "pack" else "packs"} · $glossaryCount glossary",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        DictionaryActionChip(
+            label = "Settings",
+            icon = Icons.Rounded.Tune,
+            palette = palette,
+            onClick = onConfigureDictionaries,
         )
     }
 }
@@ -319,9 +356,57 @@ private fun SectionLabel(text: String, palette: ReaderChromePalette) {
 }
 
 @Composable
+private fun NoDictionariesConfiguredCard(
+    query: String,
+    palette: ReaderChromePalette,
+    onConfigureDictionaries: () -> Unit,
+    onUseDefaultDefinition: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.surfaceElevated.copy(alpha = 0.72f))
+            .border(1.dp, palette.border, RoundedCornerShape(14.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = "No offline dictionaries configured",
+            style = MaterialTheme.typography.titleSmall,
+            color = palette.onSurface,
+        )
+        Text(
+            text = "Download free StarDict dictionaries in Settings for instant offline definitions, " +
+                "or use your device's default definition lookup.",
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.muted,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DictionaryActionChip(
+                label = "Configure in Settings",
+                icon = Icons.Rounded.Tune,
+                palette = palette,
+                onClick = onConfigureDictionaries,
+            )
+            if (query.isNotEmpty()) {
+                DictionaryActionChip(
+                    label = "Default Define",
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    palette = palette,
+                    onClick = onUseDefaultDefinition,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun NoLocalDefinitionCard(
     query: String,
-    hasPacks: Boolean,
     palette: ReaderChromePalette,
 ) {
     Box(
@@ -333,13 +418,8 @@ private fun NoLocalDefinitionCard(
             .padding(14.dp),
     ) {
         Text(
-            text = if (hasPacks) {
-                "No entry for \"$query\" in your installed StarDict packs. You can look it up " +
-                    "in an external dictionary app or save a custom note in this book's glossary."
-            } else {
-                "No offline StarDict dictionary installed yet. Download a free pack below " +
-                    "in one tap for instant offline definitions & translations, or import your own."
-            },
+            text = "No entry for \"$query\" in your installed StarDict packs. You can look it up " +
+                "with your default dictionary app or save a custom note in this book's glossary.",
             style = MaterialTheme.typography.bodySmall,
             color = palette.muted,
         )

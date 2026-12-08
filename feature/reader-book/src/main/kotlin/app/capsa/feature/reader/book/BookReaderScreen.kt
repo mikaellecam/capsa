@@ -3,8 +3,6 @@ package app.capsa.feature.reader.book
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,6 +46,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
@@ -85,6 +86,7 @@ fun BookReaderScreen(
     initialChapterIndex: Int = 0,
     repository: CapsaRepository,
     onBack: () -> Unit,
+    onOpenDictionaries: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val viewModel: BookReaderViewModel = viewModel(
@@ -119,6 +121,17 @@ fun BookReaderScreen(
 
     DisposableEffect(workId) {
         onDispose { viewModel.persistSessionAndProgress() }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.dictionary.refresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Box(
@@ -268,6 +281,7 @@ fun BookReaderScreen(
         palette = palette,
         context = context,
         viewModel = viewModel,
+        onOpenDictionaries = onOpenDictionaries,
     )
 }
 
@@ -660,6 +674,7 @@ private fun ReaderModalSheets(
     palette: ReaderChromePalette,
     context: Context,
     viewModel: BookReaderViewModel,
+    onOpenDictionaries: () -> Unit,
 ) {
     when (uiState.activeSheet) {
         ReaderSheetMode.NONE -> Unit
@@ -697,24 +712,13 @@ private fun ReaderModalSheets(
             )
         }
         ReaderSheetMode.DICTIONARY -> {
-            val dictionaryPicker = rememberLauncherForActivityResult(
-                contract = ActivityResultContracts.OpenMultipleDocuments(),
-            ) { uris ->
-                if (uris.isNotEmpty()) {
-                    viewModel.dictionary.importUris(uris)
-                }
-            }
             OfflineDictionarySheet(
                 initialQuery = uiState.dictionaryQuery,
                 installedPacks = uiState.installedDictionaries,
-                downloadingPackId = uiState.downloadingDictionaryPackId,
-                downloadProgress = uiState.dictionaryDownloadProgress,
                 bookGlossary = uiState.bookGlossary,
                 palette = palette,
                 onLookup = viewModel.dictionary::lookup,
-                onDownloadCatalogPack = viewModel.dictionary::downloadCatalogPack,
-                onImportPacks = { dictionaryPicker.launch(arrayOf("*/*")) },
-                onDeletePack = viewModel.dictionary::deletePack,
+                onConfigureDictionaries = onOpenDictionaries,
                 onSaveGlossaryTerm = viewModel.dictionary::saveGlossaryTerm,
                 onDeleteGlossaryTerm = viewModel.annotations::deleteAnnotation,
                 onOpenExternalDictionary = { word ->
