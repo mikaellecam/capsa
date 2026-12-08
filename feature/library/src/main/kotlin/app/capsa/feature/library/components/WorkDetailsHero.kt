@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
@@ -129,6 +130,7 @@ internal fun WorkDetailsHeroSection(
     primarySource: WorkSource?,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
+    onOpenProgressDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -198,7 +200,10 @@ internal fun WorkDetailsHeroSection(
                 )
             }
 
-            WorkHeroProgress(work = work)
+            WorkHeroProgress(
+                work = work,
+                onClick = onOpenProgressDialog,
+            )
         }
     }
 }
@@ -221,14 +226,29 @@ private fun RatingMetadataPill(
 }
 
 @Composable
-private fun WorkHeroProgress(work: Work) {
+private fun WorkHeroProgress(
+    work: Work,
+    onClick: () -> Unit,
+) {
     val colors = LocalCapsaColors.current
     val progress = work.progressPercent.coerceIn(0f, 1f)
+    val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f
+    val barColor = if (isCompleted) colors.verified else colors.accent
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.surfaceLow)
+            .border(
+                width = 0.75.dp,
+                color = if (isCompleted) colors.verified.copy(alpha = 0.35f) else colors.border,
+                shape = RoundedCornerShape(10.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -236,22 +256,37 @@ private fun WorkHeroProgress(work: Work) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = work.currentChapterLabel?.takeIf { it.isNotBlank() }
-                    ?: if (progress > 0f) "In progress" else "Not started",
-                color = colors.muted,
+                text = when {
+                    isCompleted -> "Completed"
+                    !work.currentChapterLabel.isNullOrBlank() -> work.currentChapterLabel!!
+                    progress > 0f -> "In progress"
+                    else -> "Not started"
+                },
+                color = if (isCompleted) colors.verified else colors.muted,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "${(progress * 100f).roundToInt()}%",
-                color = colors.onSurface,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "${(progress * 100f).roundToInt()}%",
+                    color = if (isCompleted) colors.verified else colors.onSurface,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Edit progress",
+                    tint = colors.muted,
+                    modifier = Modifier.size(12.dp),
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -265,7 +300,7 @@ private fun WorkHeroProgress(work: Work) {
                     .fillMaxWidth(fraction = progress)
                     .height(5.dp)
                     .clip(CircleShape)
-                    .background(colors.accent),
+                    .background(barColor),
             )
         }
     }

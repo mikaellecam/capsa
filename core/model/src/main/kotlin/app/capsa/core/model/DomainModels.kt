@@ -143,6 +143,7 @@ data class ReadingCollection(
     val name: String,
     val description: String? = null,
     val kind: CollectionKind,
+    val parentCollectionId: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
 )

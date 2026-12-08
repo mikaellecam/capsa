@@ -207,8 +207,23 @@ interface CollectionDao {
     @Query("UPDATE collections SET deletedAt = :deletedAt, updatedAt = :deletedAt WHERE id = :collectionId")
     suspend fun softDeleteCollection(collectionId: String, deletedAt: Long)
 
+    @Query("SELECT * FROM collection_entries ORDER BY collectionId ASC, rankPosition ASC")
+    fun observeAllCollectionEntries(): Flow<List<CollectionEntryEntity>>
+
     @Query("SELECT * FROM collection_entries WHERE collectionId = :collectionId ORDER BY rankPosition ASC")
     fun observeCollectionEntries(collectionId: String): Flow<List<CollectionEntryEntity>>
+
+    @Query(
+        """
+        UPDATE collections
+        SET parentCollectionId = :newParentId, updatedAt = :updatedAt
+        WHERE parentCollectionId = :oldParentId AND deletedAt IS NULL
+        """,
+    )
+    suspend fun reparentChildren(oldParentId: String, newParentId: String?, updatedAt: Long)
+
+    @Query("SELECT * FROM collections WHERE id = :collectionId AND deletedAt IS NULL LIMIT 1")
+    suspend fun getCollectionById(collectionId: String): CollectionEntity?
 
     @Query("SELECT * FROM collection_entries ORDER BY collectionId ASC, rankPosition ASC")
     suspend fun getAllCollectionEntriesOnce(): List<CollectionEntryEntity>

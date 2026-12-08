@@ -8,6 +8,7 @@ import app.capsa.core.model.Work
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.Locale
+import kotlin.math.roundToInt
 
 interface WorkRepository {
     fun observeLibraryWorks(): Flow<List<Work>>
@@ -18,6 +19,12 @@ interface WorkRepository {
     suspend fun upsertWork(work: Work)
     suspend fun softDeleteWork(workId: String)
     suspend fun updateWorkProgress(workId: String, progressPercent: Float, chapterLabel: String?)
+    suspend fun setManualWorkProgress(
+        workId: String,
+        progressFraction: Float,
+        statusOverride: ReadingStatus? = null,
+        syncChapters: Boolean = true,
+    )
     suspend fun updateWorkRating(workId: String, rating: Float?)
     suspend fun updateWorkStatus(workId: String, status: ReadingStatus)
     suspend fun addCatalogItemToWishlist(item: CatalogSearchItem, note: String? = null): Work
@@ -29,6 +36,7 @@ internal class RoomWorkRepository(
 ) : WorkRepository {
     private val workDao = database.workDao()
     private val wishlistDao = database.wishlistDao()
+    private val chapterDao = database.chapterDao()
 
     override fun observeLibraryWorks(): Flow<List<Work>> =
         workDao.observeLibraryWorks().map { entities -> entities.map { it.toDomain() } }
@@ -69,6 +77,63 @@ internal class RoomWorkRepository(
             chapterLabel = chapterLabel,
             nowMs = System.currentTimeMillis(),
         )
+    }
+
+    override suspend fun setManualWorkProgress(
+        workId: String,
+        progressFraction: Float,
+        statusOverride: ReadingStatus?,
+        syncChapters: Boolean,
+    ) {
+        val clamped = progressFraction.coerceIn(0f, 1f)
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            val chapters = chapterDao.getChaptersForWorkOnce(workId)
+            val label = when {
+                clamped >= 0.999f -> "Completed"
+                clamped <= 0.001f -> "Not started"
+                chapters.isNotEmpty() -> {
+                    val idx = ((chapters.size * clamped).roundToInt() - 1)
+                        .coerceIn(0, chapters.lastIndex)
+                    chapters[idx].title
+                }
+                else -> "${(clamped * 100f).roundToInt()}% read"
+            }
+            workDao.updateProgress(
+                workId = workId,
+                progressPercent = clamped,
+                chapterLabel = label,
+                nowMs = now,
+            )
+            if (statusOverride != null) {
+                workDao.updateStatus(workId = workId, status = statusOverride.name, updatedAt = now)
+            }
+            if (syncChapters && chapters.isNotEmpty()) {
+                val readCount = when {
+                    clamped >= 0.999f -> chapters.size
+                    clamped <= 0.001f -> 0
+                    else -> (chapters.size * clamped).roundToInt().coerceIn(0, chapters.size)
+                }
+                val updatedChapters = chapters.mapIndexed { idx, ch ->
+                    val safePages = ch.pageCount.coerceAtLeast(1)
+                    if (idx < readCount) {
+                        ch.copy(
+                            isRead = true,
+                            currentPage = safePages,
+                            lastReadAt = now,
+                            updatedAt = now,
+                        )
+                    } else {
+                        ch.copy(
+                            isRead = false,
+                            currentPage = 0,
+                            updatedAt = now,
+                        )
+                    }
+                }
+                chapterDao.upsertChapters(updatedChapters)
+            }
+        }
     }
 
     override suspend fun updateWorkRating(workId: String, rating: Float?) {

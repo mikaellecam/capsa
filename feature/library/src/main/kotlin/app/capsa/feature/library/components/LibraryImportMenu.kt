@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
@@ -32,6 +33,7 @@ internal fun LibraryImportMenuButton(
     onExpandChange: (Boolean) -> Unit,
     onImportSingleFile: () -> Unit,
     onWatchSafFolder: () -> Unit,
+    onCreateCollection: () -> Unit,
     onOpenSecurityGate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -110,6 +112,32 @@ internal fun LibraryImportMenuButton(
                     )
                 },
                 onClick = onWatchSafFolder,
+            )
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text(
+                            text = "New Collection",
+                            color = colors.onSurface,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                        Text(
+                            text = "Group sagas, genres & nested collections",
+                            color = colors.muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.CollectionsBookmark,
+                        contentDescription = null,
+                        tint = colors.accent,
+                    )
+                },
+                onClick = onCreateCollection,
             )
             HorizontalDivider(color = colors.border)
             DropdownMenuItem(

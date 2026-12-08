@@ -187,6 +187,7 @@ fun CollectionEntity.toDomain(): ReadingCollection = ReadingCollection(
     name = name,
     description = description,
     kind = parseEnumOrDefault(kind, CollectionKind.SHELF),
+    parentCollectionId = parentCollectionId,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
 )
@@ -196,6 +197,7 @@ fun ReadingCollection.toEntity(): CollectionEntity = CollectionEntity(
     name = name,
     description = description,
     kind = kind.name,
+    parentCollectionId = parentCollectionId,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
 )

@@ -60,6 +60,7 @@ internal fun LibraryStickyHeader(
     onImportMenuExpandChange: (Boolean) -> Unit,
     onImportSingleFile: () -> Unit,
     onWatchSafFolder: () -> Unit,
+    onCreateCollection: () -> Unit,
     onOpenSecurityGate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -110,6 +111,7 @@ internal fun LibraryStickyHeader(
                     onExpandChange = onImportMenuExpandChange,
                     onImportSingleFile = onImportSingleFile,
                     onWatchSafFolder = onWatchSafFolder,
+                    onCreateCollection = onCreateCollection,
                     onOpenSecurityGate = onOpenSecurityGate,
                 )
             }

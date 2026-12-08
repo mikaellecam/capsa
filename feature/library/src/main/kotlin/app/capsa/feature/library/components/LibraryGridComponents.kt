@@ -68,9 +68,11 @@ internal fun LibraryCoverGridCard(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            if (progress > 0f) {
+            val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f
+            if (progress > 0f || isCompleted) {
                 CoverProgressStrip(
-                    progress = progress,
+                    progress = if (isCompleted) 1f else progress,
+                    isCompleted = isCompleted,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -96,12 +98,14 @@ internal fun LibraryCoverGridCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f
                 Text(
                     text = progressLabel,
-                    color = colors.muted,
+                    color = if (isCompleted) colors.verified else colors.muted,
                     style = MaterialTheme.typography.bodySmall.copy(
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
+                        fontWeight = if (isCompleted) FontWeight.SemiBold else FontWeight.Normal,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -119,6 +123,7 @@ internal fun LibraryCoverGridCard(
 @Composable
 private fun CoverProgressStrip(
     progress: Float,
+    isCompleted: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -133,7 +138,7 @@ private fun CoverProgressStrip(
                 .fillMaxWidth(fraction = progress.coerceAtLeast(0.06f))
                 .height(3.dp)
                 .clip(CircleShape)
-                .background(colors.accent),
+                .background(if (isCompleted) colors.verified else colors.accent),
         )
     }
 }
@@ -301,7 +306,7 @@ private fun EmptyStateActions(
 private fun computeWorkProgressLabel(work: Work, progress: Float): String {
     val chapterLabel = work.currentChapterLabel
     return when {
-        work.status == ReadingStatus.COMPLETED -> "Done"
+        work.status == ReadingStatus.COMPLETED || progress >= 0.999f -> "100% · Done"
         work.status == ReadingStatus.PLAN_TO_READ -> "Queued"
         progress > 0f -> "${(progress * 100f).roundToInt()}%"
         !chapterLabel.isNullOrBlank() -> chapterLabel.substringBefore(" · ")

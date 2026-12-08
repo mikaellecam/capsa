@@ -107,13 +107,17 @@ data class AnnotationEntity(
 
 @Entity(
     tableName = "collections",
-    indices = [Index("deletedAt")],
+    indices = [
+        Index("deletedAt"),
+        Index("parentCollectionId"),
+    ],
 )
 data class CollectionEntity(
     @PrimaryKey val id: String,
     val name: String,
     val description: String?,
     val kind: String,
+    val parentCollectionId: String? = null,
     val updatedAt: Long,
     val deletedAt: Long?,
 )

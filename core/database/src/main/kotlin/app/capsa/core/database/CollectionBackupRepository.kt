@@ -28,8 +28,10 @@ data class CapsaPortableBackup(
 
 interface CollectionBackupRepository {
     fun observeCollections(): Flow<List<ReadingCollection>>
+    fun observeAllCollectionEntries(): Flow<List<CollectionEntry>>
     fun observeCollectionEntries(collectionId: String): Flow<List<CollectionEntry>>
     suspend fun upsertCollection(collection: ReadingCollection)
+    suspend fun softDeleteCollection(collectionId: String)
     suspend fun upsertCollectionEntry(entry: CollectionEntry)
     suspend fun deleteCollectionEntry(collectionId: String, workId: String)
     suspend fun exportPortableBackupJson(): String
@@ -55,11 +57,28 @@ internal class RoomCollectionBackupRepository(
     override fun observeCollections(): Flow<List<ReadingCollection>> =
         collectionDao.observeCollections().map { entities -> entities.map { it.toDomain() } }
 
+    override fun observeAllCollectionEntries(): Flow<List<CollectionEntry>> =
+        collectionDao.observeAllCollectionEntries().map { entities -> entities.map { it.toDomain() } }
+
     override fun observeCollectionEntries(collectionId: String): Flow<List<CollectionEntry>> =
         collectionDao.observeCollectionEntries(collectionId).map { entities -> entities.map { it.toDomain() } }
 
     override suspend fun upsertCollection(collection: ReadingCollection) {
         collectionDao.upsertCollection(collection.copy(updatedAt = System.currentTimeMillis()).toEntity())
+    }
+
+    override suspend fun softDeleteCollection(collectionId: String) {
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            val target = collectionDao.getCollectionById(collectionId)
+            collectionDao.reparentChildren(
+                oldParentId = collectionId,
+                newParentId = target?.parentCollectionId,
+                updatedAt = now,
+            )
+            collectionDao.deleteAllEntriesForCollection(collectionId)
+            collectionDao.softDeleteCollection(collectionId, now)
+        }
     }
 
     override suspend fun upsertCollectionEntry(entry: CollectionEntry) {

@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
+import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
@@ -42,13 +43,19 @@ import app.capsa.feature.library.components.ChapterPartRow
 import app.capsa.feature.library.components.LinkedSourceSection
 import app.capsa.feature.library.components.WorkChaptersEmptyCard
 import app.capsa.feature.library.components.WorkChaptersHeader
+import app.capsa.feature.library.components.WorkCollectionsSection
 import app.capsa.feature.library.components.WorkDetailsActionsSection
 import app.capsa.feature.library.components.WorkDetailsHeroSection
 import app.capsa.feature.library.components.WorkDetailsTopBar
 import app.capsa.feature.library.components.WorkSynopsisAndTagsSection
+import app.capsa.feature.library.dialogs.CompleteWorkPromptDialog
+import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
+import app.capsa.feature.library.dialogs.EditProgressDialog
+import app.capsa.feature.library.dialogs.ManageWorkCollectionsDialog
 import app.capsa.feature.library.dialogs.PersonalRatingDialog
 import app.capsa.feature.library.dialogs.ReadingStatusPickerDialog
 import app.capsa.feature.library.dialogs.SourceSecurityDialog
+import kotlin.math.roundToInt
 
 private val LinkableFileMimeTypes = arrayOf(
     "application/epub+zip",
@@ -77,8 +84,12 @@ fun WorkDetailsScreen(
 
     var synopsisExpanded by rememberSaveable(workId) { mutableStateOf(false) }
     var showStatusDialog by remember { mutableStateOf(false) }
+    var showCompletePromptDialog by remember { mutableStateOf(false) }
+    var showProgressDialog by remember { mutableStateOf(false) }
     var showRatingDialog by remember { mutableStateOf(false) }
     var showSecurityDialog by remember { mutableStateOf(false) }
+    var showCollectionsDialog by remember { mutableStateOf(false) }
+    var showCreateCollectionDialog by remember { mutableStateOf(false) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -110,6 +121,8 @@ fun WorkDetailsScreen(
                     onToggleSynopsis = { synopsisExpanded = !synopsisExpanded },
                     onOpenStatusPicker = { showStatusDialog = true },
                     onOpenRatingDialog = { showRatingDialog = true },
+                    onOpenProgressDialog = { showProgressDialog = true },
+                    onOpenCollectionsDialog = { showCollectionsDialog = true },
                     onOpenSecurityDialog = { showSecurityDialog = true },
                     onToggleNextReads = viewModel::toggleNextReads,
                     onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
@@ -135,9 +148,80 @@ fun WorkDetailsScreen(
                     currentStatus = currentWork.status,
                     onSelect = { newStatus ->
                         showStatusDialog = false
-                        viewModel.updateStatus(newStatus)
+                        val hasIncomplete = currentWork.progressPercent < 0.999f ||
+                            uiState.chapters.any { !it.isRead }
+                        if (newStatus == ReadingStatus.COMPLETED && hasIncomplete) {
+                            showCompletePromptDialog = true
+                        } else {
+                            viewModel.updateStatus(newStatus)
+                        }
                     },
                     onDismiss = { showStatusDialog = false },
+                )
+            }
+
+            if (showCompletePromptDialog) {
+                CompleteWorkPromptDialog(
+                    workTitle = currentWork.title,
+                    currentPercent = (currentWork.progressPercent.coerceIn(0f, 1f) * 100f).roundToInt(),
+                    chapterCount = uiState.chapters.size,
+                    onSetFullCompletion = {
+                        showCompletePromptDialog = false
+                        viewModel.updateManualProgress(
+                            progressFraction = 1f,
+                            syncChapters = true,
+                            markCompletedAtFull = true,
+                        )
+                    },
+                    onKeepCurrentProgress = {
+                        showCompletePromptDialog = false
+                        viewModel.updateStatus(ReadingStatus.COMPLETED)
+                    },
+                    onDismiss = { showCompletePromptDialog = false },
+                )
+            }
+
+            if (showProgressDialog) {
+                EditProgressDialog(
+                    workTitle = currentWork.title,
+                    initialProgressPercent = currentWork.progressPercent,
+                    chapterCount = uiState.chapters.size,
+                    onSave = { fraction, syncChapters, markCompletedAtFull ->
+                        showProgressDialog = false
+                        viewModel.updateManualProgress(
+                            progressFraction = fraction,
+                            syncChapters = syncChapters,
+                            markCompletedAtFull = markCompletedAtFull,
+                        )
+                    },
+                    onDismiss = { showProgressDialog = false },
+                )
+            }
+
+            if (showCollectionsDialog) {
+                ManageWorkCollectionsDialog(
+                    workTitle = currentWork.title,
+                    flattenedCollections = uiState.flattenedCollections,
+                    memberCollectionIds = uiState.memberCollectionIds,
+                    onToggleMembership = viewModel::toggleCollectionMembership,
+                    onCreateNewCollection = {
+                        showCollectionsDialog = false
+                        showCreateCollectionDialog = true
+                    },
+                    onDismiss = { showCollectionsDialog = false },
+                )
+            }
+
+            if (showCreateCollectionDialog) {
+                CreateOrEditCollectionDialog(
+                    editingCollection = null,
+                    initialParentId = null,
+                    parentOptions = uiState.flattenedCollections,
+                    onSave = { name, description, parentId ->
+                        showCreateCollectionDialog = false
+                        viewModel.createCollectionAndAddWork(name, description, parentId)
+                    },
+                    onDismiss = { showCreateCollectionDialog = false },
                 )
             }
 
@@ -193,6 +277,8 @@ private fun WorkDetailsBody(
     onToggleSynopsis: () -> Unit,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
+    onOpenProgressDialog: () -> Unit,
+    onOpenCollectionsDialog: () -> Unit,
     onOpenSecurityDialog: () -> Unit,
     onToggleNextReads: () -> Unit,
     onImportFile: () -> Unit,
@@ -239,6 +325,7 @@ private fun WorkDetailsBody(
                 primarySource = uiState.primarySource,
                 onOpenStatusPicker = onOpenStatusPicker,
                 onOpenRatingDialog = onOpenRatingDialog,
+                onOpenProgressDialog = onOpenProgressDialog,
             )
         }
 
@@ -258,6 +345,13 @@ private fun WorkDetailsBody(
                 onOpenRating = onOpenRatingDialog,
                 onImportFile = onImportFile,
                 onInspectSecurity = onOpenSecurityDialog,
+            )
+        }
+
+        item(key = "collections_section") {
+            WorkCollectionsSection(
+                collectionPaths = uiState.collectionPaths,
+                onManageCollections = onOpenCollectionsDialog,
             )
         }
 

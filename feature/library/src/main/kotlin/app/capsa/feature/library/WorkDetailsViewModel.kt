@@ -7,7 +7,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.Chapter
+import app.capsa.core.model.CollectionEntry
+import app.capsa.core.model.CollectionKind
 import app.capsa.core.model.FileFormat
+import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
@@ -37,13 +40,33 @@ class WorkDetailsViewModel(
         observeAndBackfillStaleEpubChapters()
     }
 
+    private val collectionsSnapshotFlow = combine(
+        repository.observeCollections(),
+        repository.observeAllCollectionEntries(),
+    ) { allCollections, allEntries ->
+        val shelves = shelfCollectionsOnly(allCollections)
+        val byId = shelves.associateBy { it.id }
+        val memberIds = allEntries
+            .filter { it.workId == workId && it.collectionId in byId }
+            .mapTo(linkedSetOf()) { it.collectionId }
+        val paths = memberIds.map { formatCollectionPath(it, byId) }.sorted()
+        WorkCollectionsSnapshot(
+            flattenedCollections = flattenCollectionHierarchy(shelves),
+            memberCollectionIds = memberIds,
+            collectionPaths = paths,
+        )
+    }
+
     val uiState: StateFlow<WorkDetailsUiState> = combine(
-        repository.observeWork(workId),
-        repository.observeSourcesForWork(workId),
-        repository.observeChaptersForWork(workId),
+        combine(
+            repository.observeWork(workId),
+            repository.observeSourcesForWork(workId),
+            repository.observeChaptersForWork(workId),
+        ) { work, sources, chapters -> Triple(work, sources, chapters) },
         linkSecurityReportFlow,
         chapterParentMapFlow,
-    ) { work, sources, chapters, linkReport, chapterParentMap ->
+        collectionsSnapshotFlow,
+    ) { (work, sources, chapters), linkReport, chapterParentMap, collectionsSnap ->
         WorkDetailsUiState(
             work = work,
             sources = sources,
@@ -54,6 +77,9 @@ class WorkDetailsViewModel(
             resumeChapterIndex = computeResumeChapterIndex(chapters),
             readChaptersCount = chapters.count { it.isRead },
             linkSecurityReport = linkReport,
+            flattenedCollections = collectionsSnap.flattenedCollections,
+            memberCollectionIds = collectionsSnap.memberCollectionIds,
+            collectionPaths = collectionsSnap.collectionPaths,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -77,6 +103,64 @@ class WorkDetailsViewModel(
         val current = uiState.value.work ?: return
         viewModelScope.launch {
             repository.updateWorkStatus(current.id, status)
+        }
+    }
+
+    fun updateManualProgress(
+        progressFraction: Float,
+        syncChapters: Boolean,
+        markCompletedAtFull: Boolean,
+    ) {
+        val current = uiState.value.work ?: return
+        val statusOverride = when {
+            markCompletedAtFull && progressFraction >= 0.999f -> ReadingStatus.COMPLETED
+            progressFraction < 0.999f && current.status == ReadingStatus.COMPLETED -> ReadingStatus.READING
+            else -> null
+        }
+        viewModelScope.launch {
+            repository.setManualWorkProgress(
+                workId = current.id,
+                progressFraction = progressFraction,
+                statusOverride = statusOverride,
+                syncChapters = syncChapters,
+            )
+        }
+    }
+
+    fun toggleCollectionMembership(collectionId: String, include: Boolean) {
+        viewModelScope.launch {
+            if (include) {
+                repository.upsertCollectionEntry(
+                    CollectionEntry(
+                        collectionId = collectionId,
+                        workId = workId,
+                        rankPosition = 0,
+                    ),
+                )
+            } else {
+                repository.deleteCollectionEntry(collectionId = collectionId, workId = workId)
+            }
+        }
+    }
+
+    fun createCollectionAndAddWork(name: String, description: String?, parentId: String?) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val collection = ReadingCollection(
+            name = cleanName,
+            description = description,
+            kind = CollectionKind.SHELF,
+            parentCollectionId = parentId,
+        )
+        viewModelScope.launch {
+            repository.upsertCollection(collection)
+            repository.upsertCollectionEntry(
+                CollectionEntry(
+                    collectionId = collection.id,
+                    workId = workId,
+                    rankPosition = 0,
+                ),
+            )
         }
     }
 
@@ -179,6 +263,12 @@ class WorkDetailsViewModel(
     }
 }
 
+private data class WorkCollectionsSnapshot(
+    val flattenedCollections: List<FlattenedCollectionOption>,
+    val memberCollectionIds: Set<String>,
+    val collectionPaths: List<String>,
+)
+
 data class WorkDetailsUiState(
     val work: Work? = null,
     val sources: List<WorkSource> = emptyList(),
@@ -189,6 +279,9 @@ data class WorkDetailsUiState(
     val resumeChapterIndex: Int = 0,
     val readChaptersCount: Int = 0,
     val linkSecurityReport: SecurityReport? = null,
+    val flattenedCollections: List<FlattenedCollectionOption> = emptyList(),
+    val memberCollectionIds: Set<String> = emptySet(),
+    val collectionPaths: List<String> = emptyList(),
 )
 
 private fun chaptersNeedEpubBackfill(chapters: List<Chapter>): Boolean =

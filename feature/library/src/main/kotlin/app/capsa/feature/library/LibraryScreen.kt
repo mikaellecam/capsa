@@ -46,14 +46,20 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.CapsaFilterChipRow
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
+import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.Work
+import app.capsa.feature.library.components.CollectionBrowserHeader
+import app.capsa.feature.library.components.CollectionFolderCard
 import app.capsa.feature.library.components.ContinueReadingHeroCard
+import app.capsa.feature.library.components.LibraryCollectionsStrip
 import app.capsa.feature.library.components.LibraryCoverGridCard
 import app.capsa.feature.library.components.LibraryEmptyStateCard
 import app.capsa.feature.library.components.LibraryStickyHeader
+import app.capsa.feature.library.dialogs.AddWorksToCollectionDialog
+import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
 
-private val LibraryFilterOptions = listOf("All", "Books", "Manga", "Webtoons", "Tracked")
+private val LibraryFilterOptions = listOf("All", "Collections", "Books", "Manga", "Webtoons", "Tracked")
 
 private val SupportedImportMimeTypes = arrayOf(
     "application/epub+zip",
@@ -80,6 +86,10 @@ fun LibraryScreen(
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var importMenuExpanded by remember { mutableStateOf(false) }
+    var showCreateCollectionDialog by remember { mutableStateOf(false) }
+    var editingCollection by remember { mutableStateOf<ReadingCollection?>(null) }
+    var createParentId by remember { mutableStateOf<String?>(null) }
+    var showAddWorksDialog by remember { mutableStateOf(false) }
 
     val singleFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -115,6 +125,12 @@ fun LibraryScreen(
                 importMenuExpanded = false
                 folderLauncher.launch(null)
             },
+            onCreateCollection = {
+                importMenuExpanded = false
+                editingCollection = null
+                createParentId = uiState.activeCollectionId
+                showCreateCollectionDialog = true
+            },
             onOpenSecurityGate = {
                 importMenuExpanded = false
                 onOpenSecurityGate()
@@ -126,6 +142,22 @@ fun LibraryScreen(
                 uiState = uiState,
                 onSelectFilter = viewModel::selectFilter,
                 onResetFilter = viewModel::resetFilters,
+                onOpenCollection = viewModel::openCollection,
+                onCreateCollection = { parentId ->
+                    editingCollection = null
+                    createParentId = parentId
+                    showCreateCollectionDialog = true
+                },
+                onEditActiveCollection = {
+                    val active = uiState.activeCollection ?: return@LibraryContentGrid
+                    editingCollection = active
+                    createParentId = active.parentCollectionId
+                    showCreateCollectionDialog = true
+                },
+                onDeleteActiveCollection = {
+                    uiState.activeCollection?.let(viewModel::deleteCollection)
+                },
+                onAddWorksToActiveCollection = { showAddWorksDialog = true },
                 onOpenWork = onOpenWork,
                 onOpenReader = onOpenReader,
                 onImportFile = { singleFileLauncher.launch(SupportedImportMimeTypes) },
@@ -151,6 +183,42 @@ fun LibraryScreen(
             )
         }
     }
+
+    if (showCreateCollectionDialog) {
+        val parentOptions = remember(uiState.allShelfCollections, editingCollection?.id) {
+            flattenCollectionHierarchy(
+                collections = uiState.allShelfCollections,
+                excludeSubtreeOfId = editingCollection?.id,
+            )
+        }
+        CreateOrEditCollectionDialog(
+            editingCollection = editingCollection,
+            initialParentId = createParentId,
+            parentOptions = parentOptions,
+            onSave = { name, description, parentId ->
+                viewModel.saveCollection(editingCollection, name, description, parentId)
+                showCreateCollectionDialog = false
+                editingCollection = null
+            },
+            onDismiss = {
+                showCreateCollectionDialog = false
+                editingCollection = null
+            },
+        )
+    }
+
+    val activeCol = uiState.activeCollection
+    if (showAddWorksDialog && activeCol != null) {
+        AddWorksToCollectionDialog(
+            collectionName = activeCol.name,
+            allLibraryWorks = uiState.allLibraryWorks,
+            memberWorkIds = uiState.activeCollectionWorkIds,
+            onToggleWork = { workId, include ->
+                viewModel.toggleWorkInCollection(activeCol.id, workId, include)
+            },
+            onDismiss = { showAddWorksDialog = false },
+        )
+    }
 }
 
 @Composable
@@ -158,12 +226,18 @@ private fun LibraryContentGrid(
     uiState: LibraryUiState,
     onSelectFilter: (String) -> Unit,
     onResetFilter: () -> Unit,
+    onOpenCollection: (String?) -> Unit,
+    onCreateCollection: (String?) -> Unit,
+    onEditActiveCollection: () -> Unit,
+    onDeleteActiveCollection: () -> Unit,
+    onAddWorksToActiveCollection: () -> Unit,
     onOpenWork: (String) -> Unit,
     onOpenReader: (Work) -> Unit,
     onImportFile: () -> Unit,
     onImportFolder: () -> Unit,
 ) {
     val continueWork = uiState.continueWork
+    val isCollectionsMode = uiState.selectedFilter == "Collections"
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
         modifier = Modifier.fillMaxSize(),
@@ -176,7 +250,7 @@ private fun LibraryContentGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (continueWork != null && uiState.searchQuery.isBlank()) {
+        if (continueWork != null && uiState.searchQuery.isBlank() && !isCollectionsMode) {
             item(
                 key = "continue_reading_hero",
                 span = { GridItemSpan(maxLineSpan) },
@@ -202,30 +276,130 @@ private fun LibraryContentGrid(
             )
         }
 
-        if (uiState.filteredWorks.isEmpty()) {
+        if (isCollectionsMode) {
             item(
-                key = "empty_state",
+                key = "collection_browser_header",
                 span = { GridItemSpan(maxLineSpan) },
             ) {
-                LibraryEmptyStateCard(
-                    hasSearchQuery = uiState.searchQuery.isNotBlank(),
-                    selectedFilter = uiState.selectedFilter,
-                    onResetFilter = onResetFilter,
-                    onImportFile = onImportFile,
-                    onImportFolder = onImportFolder,
+                CollectionBrowserHeader(
+                    breadcrumbs = uiState.collectionBreadcrumbs,
+                    activeCollection = uiState.activeCollection,
+                    onNavigateToCollection = onOpenCollection,
+                    onCreateSubCollection = { onCreateCollection(uiState.activeCollectionId) },
+                    onManageBooksInCollection = onAddWorksToActiveCollection,
+                    onEditCollection = onEditActiveCollection,
+                    onDeleteCollection = onDeleteActiveCollection,
                 )
+            }
+
+            if (uiState.activeChildCollections.isNotEmpty()) {
+                items(
+                    items = uiState.activeChildCollections,
+                    key = { "col_${it.collection.id}" },
+                ) { summary ->
+                    CollectionFolderCard(
+                        summary = summary,
+                        onClick = { onOpenCollection(summary.collection.id) },
+                    )
+                }
+            }
+
+            if (uiState.activeCollectionWorks.isNotEmpty()) {
+                items(
+                    items = uiState.activeCollectionWorks,
+                    key = { "col_work_${it.id}" },
+                ) { work ->
+                    LibraryCoverGridCard(
+                        work = work,
+                        onClick = { onOpenWork(work.id) },
+                    )
+                }
+            }
+
+            if (uiState.activeChildCollections.isEmpty() && uiState.activeCollectionWorks.isEmpty()) {
+                item(
+                    key = "collections_empty_hint",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    EmptyCollectionGridHint(
+                        inSubCollection = uiState.activeCollection != null,
+                    )
+                }
             }
         } else {
-            items(
-                items = uiState.filteredWorks,
-                key = { it.id },
-            ) { work ->
-                LibraryCoverGridCard(
-                    work = work,
-                    onClick = { onOpenWork(work.id) },
-                )
+            if (uiState.selectedFilter == "All" &&
+                uiState.searchQuery.isBlank() &&
+                uiState.rootCollections.isNotEmpty()
+            ) {
+                item(
+                    key = "home_collections_strip",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    LibraryCollectionsStrip(
+                        rootCollections = uiState.rootCollections,
+                        onOpenCollection = { id -> onOpenCollection(id) },
+                        onCreateCollection = { onCreateCollection(null) },
+                    )
+                }
+            }
+
+            if (uiState.filteredWorks.isEmpty()) {
+                item(
+                    key = "empty_state",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    LibraryEmptyStateCard(
+                        hasSearchQuery = uiState.searchQuery.isNotBlank(),
+                        selectedFilter = uiState.selectedFilter,
+                        onResetFilter = onResetFilter,
+                        onImportFile = onImportFile,
+                        onImportFolder = onImportFolder,
+                    )
+                }
+            } else {
+                items(
+                    items = uiState.filteredWorks,
+                    key = { it.id },
+                ) { work ->
+                    LibraryCoverGridCard(
+                        work = work,
+                        onClick = { onOpenWork(work.id) },
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyCollectionGridHint(
+    inSubCollection: Boolean,
+) {
+    val colors = LocalCapsaColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = if (inSubCollection) "This collection is empty" else "No collections yet",
+            color = colors.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+        )
+        Text(
+            text = if (inSubCollection) {
+                "Tap Add Books or Sub-collection above to organize works inside this group."
+            } else {
+                "Tap New Collection above to group sagas or genres (e.g. Sci-Fi › Red Rising)."
+            },
+            color = colors.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
