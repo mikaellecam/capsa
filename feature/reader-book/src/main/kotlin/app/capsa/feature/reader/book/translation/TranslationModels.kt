@@ -1,0 +1,73 @@
+package app.capsa.feature.reader.book.translation
+
+import app.capsa.feature.reader.book.ReaderTextSelection
+import java.util.Locale
+
+internal data class TranslationLanguage(
+    val code: String,
+    val label: String,
+)
+
+internal enum class TranslationSource(val badgeLabel: String) {
+    CACHE("Cached"),
+    LINGVA("Lingva"),
+    SIMPLY_TRANSLATE("SimplyTranslate"),
+    MY_MEMORY("MyMemory"),
+    OFFLINE_DICTIONARY("Offline dict"),
+}
+
+internal data class TranslationResult(
+    val translatedText: String,
+    val detectedSourceLanguage: String?,
+    val targetLanguage: String,
+    val source: TranslationSource,
+)
+
+internal data class ActiveTranslationPopover(
+    val selection: ReaderTextSelection,
+    val targetLanguage: String,
+    val isLoading: Boolean = true,
+    val result: TranslationResult? = null,
+    val errorMessage: String? = null,
+)
+
+internal object TranslationCatalog {
+    val supportedLanguages: List<TranslationLanguage> = listOf(
+        TranslationLanguage("en", "English"),
+        TranslationLanguage("fr", "French"),
+        TranslationLanguage("es", "Spanish"),
+        TranslationLanguage("de", "German"),
+        TranslationLanguage("it", "Italian"),
+        TranslationLanguage("pt", "Portuguese"),
+        TranslationLanguage("ja", "Japanese"),
+        TranslationLanguage("ko", "Korean"),
+        TranslationLanguage("zh", "Chinese"),
+        TranslationLanguage("nl", "Dutch"),
+        TranslationLanguage("pl", "Polish"),
+        TranslationLanguage("ru", "Russian"),
+        TranslationLanguage("ar", "Arabic"),
+        TranslationLanguage("sv", "Swedish"),
+        TranslationLanguage("tr", "Turkish"),
+        TranslationLanguage("uk", "Ukrainian"),
+        TranslationLanguage("vi", "Vietnamese"),
+        TranslationLanguage("id", "Indonesian"),
+        TranslationLanguage("hi", "Hindi"),
+        TranslationLanguage("el", "Greek"),
+    )
+
+    fun resolveTargetLanguage(configuredCode: String): String {
+        val clean = configuredCode.trim().lowercase(Locale.ROOT)
+        if (clean.isNotEmpty() && supportedLanguages.any { it.code == clean }) {
+            return clean
+        }
+        val deviceCode = Locale.getDefault().language.lowercase(Locale.ROOT)
+        return supportedLanguages.firstOrNull { it.code == deviceCode }?.code ?: "en"
+    }
+
+    fun labelForCode(code: String?): String {
+        val clean = code?.trim()?.lowercase(Locale.ROOT)?.substringBefore('-').orEmpty()
+        if (clean.isEmpty() || clean == "auto") return "Auto"
+        return supportedLanguages.firstOrNull { it.code == clean }?.label
+            ?: clean.uppercase(Locale.ROOT)
+    }
+}

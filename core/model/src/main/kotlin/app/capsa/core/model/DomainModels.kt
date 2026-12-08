@@ -258,6 +258,7 @@ data class BookReaderPreferences(
     val lineHeight: Float = 1.65f,
     val horizontalMarginDp: Int = 22,
     val theme: BookReaderTheme = BookReaderTheme.DARK,
+    val translationTargetLanguage: String = "",
 )
 
 @Serializable

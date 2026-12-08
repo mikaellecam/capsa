@@ -60,6 +60,7 @@ import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.ReaderNotePopover
 import app.capsa.feature.reader.book.components.ReaderSelectionMenu
 import app.capsa.feature.reader.book.components.ReaderTopBar
+import app.capsa.feature.reader.book.components.ReaderTranslationPopover
 import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
@@ -139,6 +140,7 @@ fun BookReaderScreen(
             !isEpubZoomed &&
             uiState.activeSelection == null &&
             uiState.activeInlineNote == null &&
+            uiState.activeTranslation == null &&
             uiState.hasReadableContent
         if (showMinimalFooter) {
             ReaderMinimalPageFooter(
@@ -287,7 +289,7 @@ private fun ReaderAnnotationOverlays(
     var editingInlineNote by remember { mutableStateOf<Annotation?>(null) }
 
     val activeSelection = uiState.activeSelection
-    if (activeSelection != null) {
+    if (activeSelection != null && uiState.activeTranslation == null) {
         ReaderSelectionMenu(
             selection = activeSelection,
             activeHighlightCssClass = activeSelection.activeHighlightCssClass,
@@ -322,13 +324,7 @@ private fun ReaderAnnotationOverlays(
                 viewModel.lookupWord(activeSelection.cleanLookupWord)
             },
             onTranslate = {
-                val launched = ExternalDictionaryLauncher.launchTranslation(
-                    context = context,
-                    rawText = activeSelection.text,
-                )
-                if (!launched) viewModel.showFeedback("No translator app installed")
-                epubController.clearSelection()
-                viewModel.onSelectionChanged(null)
+                viewModel.translation.translate(activeSelection)
             },
             onCopy = {
                 copyToClipboard(context, activeSelection.text)
@@ -360,6 +356,55 @@ private fun ReaderAnnotationOverlays(
                 viewModel.annotations.deleteInlineNote(annotation.id)
             },
             onDismiss = viewModel::dismissInlineNote,
+        )
+    }
+
+    val activeTranslation = uiState.activeTranslation
+    if (activeTranslation != null) {
+        ReaderTranslationPopover(
+            popover = activeTranslation,
+            containerSize = readerContainerSize,
+            palette = palette,
+            onSelectTargetLanguage = viewModel.translation::changeTargetLanguage,
+            onRetry = viewModel.translation::retry,
+            onSaveAsNote = { translatedText ->
+                val existing = viewModel.annotations.findExistingAnnotationForSelection(
+                    activeTranslation.selection,
+                )
+                val colorHex = existing?.colorHex ?: "#818CF8"
+                val newId = viewModel.annotations.addSelectionNote(
+                    selection = activeTranslation.selection,
+                    quote = activeTranslation.selection.text,
+                    note = translatedText,
+                    colorHex = colorHex,
+                )
+                epubController.highlightSelection(
+                    cssClass = highlightColorHexToCssClass(colorHex),
+                    annotationId = newId,
+                    hasNote = true,
+                )
+                viewModel.translation.dismiss()
+                viewModel.onSelectionChanged(null)
+            },
+            onCopy = { translatedText ->
+                copyToClipboard(context, translatedText)
+                viewModel.showFeedback("Translation copied")
+            },
+            onOpenExternal = {
+                val launched = ExternalDictionaryLauncher.launchTranslation(
+                    context = context,
+                    rawText = activeTranslation.selection.text,
+                )
+                if (!launched) viewModel.showFeedback("No translator app installed")
+                viewModel.translation.dismiss()
+                epubController.clearSelection()
+                viewModel.onSelectionChanged(null)
+            },
+            onDismiss = {
+                viewModel.translation.dismiss()
+                epubController.clearSelection()
+                viewModel.onSelectionChanged(null)
+            },
         )
     }
 

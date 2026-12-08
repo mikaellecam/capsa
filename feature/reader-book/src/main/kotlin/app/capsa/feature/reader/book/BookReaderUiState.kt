@@ -11,6 +11,7 @@ import app.capsa.core.model.FileFormat
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
+import app.capsa.feature.reader.book.translation.ActiveTranslationPopover
 import java.util.Locale
 
 internal data class BookReaderUiState(
@@ -30,6 +31,7 @@ internal data class BookReaderUiState(
     val activeSheet: ReaderSheetMode = ReaderSheetMode.NONE,
     val activeSelection: ReaderTextSelection? = null,
     val activeInlineNote: ActiveInlineNote? = null,
+    val activeTranslation: ActiveTranslationPopover? = null,
     val tocInitialSearchQuery: String = "",
     val dictionaryQuery: String = "",
     val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),

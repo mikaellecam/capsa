@@ -133,6 +133,8 @@ class ThemePreferencesStore(
             theme = prefs[KEY_BOOK_THEME]
                 ?.let { runCatching { BookReaderTheme.valueOf(it) }.getOrNull() }
                 ?: defaults.theme,
+            translationTargetLanguage = prefs[KEY_BOOK_TRANSLATION_LANG]
+                ?: defaults.translationTargetLanguage,
         )
     }
 
@@ -145,6 +147,7 @@ class ThemePreferencesStore(
         prefs[KEY_BOOK_LINE_HEIGHT] = value.lineHeight.coerceIn(1.1f, 2.4f)
         prefs[KEY_BOOK_MARGIN_DP] = value.horizontalMarginDp.coerceIn(8, 64)
         prefs[KEY_BOOK_THEME] = value.theme.name
+        prefs[KEY_BOOK_TRANSLATION_LANG] = value.translationTargetLanguage
     }
 
     private fun readImageReaderPreferences(prefs: Preferences): ImageReaderPreferences {
@@ -189,6 +192,7 @@ class ThemePreferencesStore(
         val KEY_BOOK_LINE_HEIGHT = floatPreferencesKey("book_line_height")
         val KEY_BOOK_MARGIN_DP = intPreferencesKey("book_horizontal_margin_dp")
         val KEY_BOOK_THEME = stringPreferencesKey("book_theme")
+        val KEY_BOOK_TRANSLATION_LANG = stringPreferencesKey("book_translation_target_lang")
 
         val KEY_IMAGE_DIRECTION = stringPreferencesKey("image_direction")
         val KEY_IMAGE_LAYOUT_MODE = stringPreferencesKey("image_layout_mode")

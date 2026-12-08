@@ -13,6 +13,7 @@ import app.capsa.core.model.Chapter
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.Work
 import app.capsa.feature.reader.book.dictionary.BookReaderDictionaryController
+import app.capsa.feature.reader.book.translation.BookReaderTranslationController
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +75,23 @@ internal class BookReaderViewModel(
         onFeedback = ::showFeedback,
     )
 
+    val translation = BookReaderTranslationController(
+        appContext = appContext,
+        scope = viewModelScope,
+        preferencesProvider = { latestPrefs },
+        updatePreferences = ::updatePreferences,
+        offlineDictionaryLookup = dictionary::lookup,
+        onStateChanged = { popover ->
+            _uiState.update { state ->
+                state.copy(
+                    activeTranslation = popover,
+                    activeInlineNote = if (popover != null) null else state.activeInlineNote,
+                    hudVisible = if (popover != null) false else state.hudVisible,
+                )
+            }
+        },
+    )
+
     private var initialProgressCaptured = false
     private var initialProgressFraction = 0f
     private var latestWork: Work? = null
@@ -94,10 +112,12 @@ internal class BookReaderViewModel(
     }
 
     fun toggleHud() {
+        translation.dismiss()
         _uiState.update { it.copy(hudVisible = !it.hudVisible, activeInlineNote = null) }
     }
 
     fun setActiveSheet(mode: ReaderSheetMode, initialTocSearch: String = "") {
+        translation.dismiss()
         _uiState.update {
             it.copy(
                 activeSheet = mode,
@@ -108,6 +128,9 @@ internal class BookReaderViewModel(
     }
 
     fun onSelectionChanged(selection: ReaderTextSelection?) {
+        if (selection == null) {
+            translation.dismiss()
+        }
         _uiState.update { state ->
             state.copy(
                 activeSelection = selection,
@@ -126,6 +149,7 @@ internal class BookReaderViewModel(
         val match = latestAnnotations.firstOrNull {
             it.id == annotationId && !it.noteText.isNullOrBlank()
         } ?: return
+        translation.dismiss()
         _uiState.update {
             it.copy(
                 activeInlineNote = ActiveInlineNote(
@@ -145,6 +169,7 @@ internal class BookReaderViewModel(
     }
 
     fun lookupWord(word: String) {
+        translation.dismiss()
         _uiState.update {
             it.copy(
                 dictionaryQuery = word,
@@ -163,12 +188,15 @@ internal class BookReaderViewModel(
         } else {
             (safePage.toFloat() / (safeTotal - 1).toFloat()).coerceIn(0f, 1f)
         }
+        val pageChanged = safePage != _uiState.value.currentVirtualPage
+        if (pageChanged) {
+            translation.dismiss()
+        }
         _uiState.update { state ->
-            val pageMoved = safePage != state.currentVirtualPage
             state.copy(
                 currentVirtualPage = safePage,
                 totalVirtualPages = safeTotal,
-                activeInlineNote = if (pageMoved) null else state.activeInlineNote,
+                activeInlineNote = if (pageChanged) null else state.activeInlineNote,
                 overallProgressFraction = computeOverallProgress(
                     safeIndex = state.currentIndex,
                     totalUnits = state.totalUnits,
@@ -414,6 +442,7 @@ internal class BookReaderViewModel(
         val unitLabel = resolveUnitLabel(state.activeContent, safeIndex, state.totalUnits)
         val progress = computeOverallProgress(safeIndex, state.totalUnits, 0f, state.activeContent)
 
+        translation.dismiss()
         _uiState.update {
             it.copy(
                 currentIndex = safeIndex,
