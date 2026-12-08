@@ -1,5 +1,6 @@
 package app.capsa.feature.library
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.expandVertically
@@ -9,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shield
@@ -29,14 +33,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,10 +62,17 @@ import app.capsa.core.model.Work
 import app.capsa.feature.library.components.CollectionBrowserHeader
 import app.capsa.feature.library.components.CollectionFolderCard
 import app.capsa.feature.library.components.ContinueReadingHeroCard
-import app.capsa.feature.library.components.LibraryCollectionsStrip
+import app.capsa.feature.library.components.DragSlotSide
+import app.capsa.feature.library.components.DraggableShelfCardSlot
 import app.capsa.feature.library.components.LibraryCoverGridCard
+import app.capsa.feature.library.components.LibraryDragDropState
+import app.capsa.feature.library.components.LibraryDragFloatingPreview
+import app.capsa.feature.library.components.LibraryDragTopDock
+import app.capsa.feature.library.components.LibraryDropTarget
 import app.capsa.feature.library.components.LibraryEmptyStateCard
 import app.capsa.feature.library.components.LibraryStickyHeader
+import app.capsa.feature.library.components.libraryDragAndDropGesture
+import app.capsa.feature.library.components.rememberLibraryDragDropState
 import app.capsa.feature.library.dialogs.AddWorksToCollectionDialog
 import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
 
@@ -69,6 +86,12 @@ private val SupportedImportMimeTypes = arrayOf(
     "application/vnd.comicbook+zip",
     "application/octet-stream",
     "*/*",
+)
+
+private data class PendingDragCollection(
+    val workIds: List<String> = emptyList(),
+    val childCollectionIds: List<String> = emptyList(),
+    val subtitle: String,
 )
 
 @Composable
@@ -89,7 +112,12 @@ fun LibraryScreen(
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
     var editingCollection by remember { mutableStateOf<ReadingCollection?>(null) }
     var createParentId by remember { mutableStateOf<String?>(null) }
+    var pendingDragCollection by remember { mutableStateOf<PendingDragCollection?>(null) }
     var showAddWorksDialog by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = uiState.activeCollectionId != null) {
+        viewModel.navigateUpCollection()
+    }
 
     val singleFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -128,6 +156,7 @@ fun LibraryScreen(
             onCreateCollection = {
                 importMenuExpanded = false
                 editingCollection = null
+                pendingDragCollection = null
                 createParentId = uiState.activeCollectionId
                 showCreateCollectionDialog = true
             },
@@ -145,12 +174,14 @@ fun LibraryScreen(
                 onOpenCollection = viewModel::openCollection,
                 onCreateCollection = { parentId ->
                     editingCollection = null
+                    pendingDragCollection = null
                     createParentId = parentId
                     showCreateCollectionDialog = true
                 },
                 onEditActiveCollection = {
                     val active = uiState.activeCollection ?: return@LibraryContentGrid
                     editingCollection = active
+                    pendingDragCollection = null
                     createParentId = active.parentCollectionId
                     showCreateCollectionDialog = true
                 },
@@ -158,6 +189,20 @@ fun LibraryScreen(
                     uiState.activeCollection?.let(viewModel::deleteCollection)
                 },
                 onAddWorksToActiveCollection = { showAddWorksDialog = true },
+                onCommitDrop = { dragged, target ->
+                    handleLibraryDrop(
+                        dragged = dragged,
+                        target = target,
+                        activeCollectionId = uiState.activeCollectionId,
+                        viewModel = viewModel,
+                        onRequestNewCollection = { pending, parentId ->
+                            editingCollection = null
+                            pendingDragCollection = pending
+                            createParentId = parentId
+                            showCreateCollectionDialog = true
+                        },
+                    )
+                },
                 onOpenWork = onOpenWork,
                 onOpenReader = onOpenReader,
                 onImportFile = { singleFileLauncher.launch(SupportedImportMimeTypes) },
@@ -185,24 +230,40 @@ fun LibraryScreen(
     }
 
     if (showCreateCollectionDialog) {
-        val parentOptions = remember(uiState.allShelfCollections, editingCollection?.id) {
+        val excludeId = editingCollection?.id
+            ?: pendingDragCollection?.childCollectionIds?.firstOrNull()
+        val parentOptions = remember(uiState.allShelfCollections, excludeId) {
             flattenCollectionHierarchy(
                 collections = uiState.allShelfCollections,
-                excludeSubtreeOfId = editingCollection?.id,
+                excludeSubtreeOfId = excludeId,
             )
         }
+        val pending = pendingDragCollection
         CreateOrEditCollectionDialog(
             editingCollection = editingCollection,
             initialParentId = createParentId,
             parentOptions = parentOptions,
+            subtitle = pending?.subtitle,
             onSave = { name, description, parentId ->
-                viewModel.saveCollection(editingCollection, name, description, parentId)
+                if (pending != null) {
+                    viewModel.createCollectionFromDrag(
+                        name = name,
+                        description = description,
+                        parentId = parentId,
+                        workIds = pending.workIds,
+                        childCollectionIds = pending.childCollectionIds,
+                    )
+                } else {
+                    viewModel.saveCollection(editingCollection, name, description, parentId)
+                }
                 showCreateCollectionDialog = false
                 editingCollection = null
+                pendingDragCollection = null
             },
             onDismiss = {
                 showCreateCollectionDialog = false
                 editingCollection = null
+                pendingDragCollection = null
             },
         )
     }
@@ -221,6 +282,61 @@ fun LibraryScreen(
     }
 }
 
+private fun handleLibraryDrop(
+    dragged: LibraryShelfItem,
+    target: LibraryDropTarget?,
+    activeCollectionId: String?,
+    viewModel: LibraryViewModel,
+    onRequestNewCollection: (PendingDragCollection, String?) -> Unit,
+) {
+    when (target) {
+        is LibraryDropTarget.IntoCollection -> when (dragged) {
+            is LibraryShelfItem.WorkTile -> viewModel.dropWorkIntoCollection(
+                workId = dragged.work.id,
+                targetCollectionId = target.summary.collection.id,
+            )
+            is LibraryShelfItem.CollectionTile -> viewModel.nestCollectionInto(
+                sourceCollectionId = dragged.summary.collection.id,
+                targetCollectionId = target.summary.collection.id,
+            )
+        }
+        is LibraryDropTarget.GroupBooks -> {
+            if (dragged is LibraryShelfItem.WorkTile && dragged.work.id != target.targetWork.id) {
+                onRequestNewCollection(
+                    PendingDragCollection(
+                        workIds = listOf(target.targetWork.id, dragged.work.id),
+                        subtitle = "Grouping \"${target.targetWork.title}\" & \"${dragged.work.title}\"",
+                    ),
+                    activeCollectionId,
+                )
+            }
+        }
+        is LibraryDropTarget.ReorderAt -> viewModel.reorderShelf(
+            draggedKey = dragged.gridKey,
+            targetKey = target.targetKey,
+            insertAfter = target.side == DragSlotSide.AFTER,
+        )
+        LibraryDropTarget.NewCollectionDock -> when (dragged) {
+            is LibraryShelfItem.WorkTile -> onRequestNewCollection(
+                PendingDragCollection(
+                    workIds = listOf(dragged.work.id),
+                    subtitle = "Will include \"${dragged.work.title}\"",
+                ),
+                activeCollectionId,
+            )
+            is LibraryShelfItem.CollectionTile -> onRequestNewCollection(
+                PendingDragCollection(
+                    childCollectionIds = listOf(dragged.summary.collection.id),
+                    subtitle = "Will nest \"${dragged.summary.collection.name}\" inside",
+                ),
+                activeCollectionId,
+            )
+        }
+        is LibraryDropTarget.MoveOutDock -> viewModel.moveItemOutOfActiveCollection(dragged)
+        null -> Unit
+    }
+}
+
 @Composable
 private fun LibraryContentGrid(
     uiState: LibraryUiState,
@@ -231,141 +347,264 @@ private fun LibraryContentGrid(
     onEditActiveCollection: () -> Unit,
     onDeleteActiveCollection: () -> Unit,
     onAddWorksToActiveCollection: () -> Unit,
+    onCommitDrop: (LibraryShelfItem, LibraryDropTarget?) -> Unit,
     onOpenWork: (String) -> Unit,
     onOpenReader: (Work) -> Unit,
     onImportFile: () -> Unit,
     onImportFolder: () -> Unit,
 ) {
-    val continueWork = uiState.continueWork
-    val isCollectionsMode = uiState.selectedFilter == "Collections"
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 12.dp,
-            bottom = 112.dp,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+    val gridState = rememberLazyGridState()
+    val dragState = rememberLibraryDragDropState()
+    val haptics = LocalHapticFeedback.current
+    val moveOutLabel = if (uiState.activeCollection != null) {
+        uiState.activeParentCollectionName ?: "Library"
+    } else {
+        null
+    }
+
+    LibraryDragAutoScrollEffect(dragState = dragState, gridState = gridState)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { coords ->
+                dragState.containerTopLeft = coords.positionInRoot()
+                dragState.containerSize = coords.size
+            }
+            .libraryDragAndDropGesture(
+                enabled = uiState.isDragOrganizeEnabled,
+                dragState = dragState,
+                allCollections = uiState.allShelfCollections,
+                moveOutLabel = moveOutLabel,
+                haptics = haptics,
+                onCommitDrop = onCommitDrop,
+            ),
     ) {
-        if (continueWork != null && uiState.searchQuery.isBlank() && !isCollectionsMode) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 112.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val continueWork = uiState.continueWork
+            if (continueWork != null && uiState.searchQuery.isBlank() && !uiState.isInCollectionView) {
+                item(
+                    key = "continue_reading_hero",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    ContinueReadingHeroCard(
+                        work = continueWork,
+                        formatLabel = uiState.continueFormatLabel,
+                        onResume = { onOpenReader(continueWork) },
+                        onOpenDetails = { onOpenWork(continueWork.id) },
+                    )
+                }
+            }
+
             item(
-                key = "continue_reading_hero",
+                key = "filter_chips",
                 span = { GridItemSpan(maxLineSpan) },
             ) {
-                ContinueReadingHeroCard(
-                    work = continueWork,
-                    formatLabel = uiState.continueFormatLabel,
-                    onResume = { onOpenReader(continueWork) },
-                    onOpenDetails = { onOpenWork(continueWork.id) },
+                CapsaFilterChipRow(
+                    options = LibraryFilterOptions,
+                    selected = uiState.selectedFilter,
+                    onSelect = onSelectFilter,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (uiState.isInCollectionView) {
+                libraryCollectionSection(
+                    uiState = uiState,
+                    dragState = dragState,
+                    onOpenCollection = onOpenCollection,
+                    onCreateCollection = onCreateCollection,
+                    onEditActiveCollection = onEditActiveCollection,
+                    onDeleteActiveCollection = onDeleteActiveCollection,
+                    onAddWorksToActiveCollection = onAddWorksToActiveCollection,
+                    onOpenWork = onOpenWork,
+                )
+            } else {
+                libraryShelfOrFilteredSection(
+                    uiState = uiState,
+                    dragState = dragState,
+                    onResetFilter = onResetFilter,
+                    onOpenCollection = { onOpenCollection(it) },
+                    onOpenWork = onOpenWork,
+                    onImportFile = onImportFile,
+                    onImportFolder = onImportFolder,
                 )
             }
         }
 
+        LibraryDragTopDock(
+            dragState = dragState,
+            moveOutLabel = moveOutLabel,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(),
+        )
+
+        LibraryDragFloatingPreview(dragState = dragState)
+    }
+}
+
+@Composable
+private fun LibraryDragAutoScrollEffect(
+    dragState: LibraryDragDropState,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+) {
+    val density = LocalDensity.current
+    LaunchedEffect(dragState.isDragging) {
+        if (!dragState.isDragging) return@LaunchedEffect
+        val topScrollBand = with(density) { 128.dp.toPx() }
+        val dockHeight = with(density) { 64.dp.toPx() }
+        val bottomScrollBand = with(density) { 96.dp.toPx() }
+        val scrollStep = with(density) { 11.dp.toPx() }
+        while (dragState.isDragging) {
+            withFrameNanos { _ -> }
+            val pointerY = dragState.pointerInContainer.y
+            val containerH = dragState.containerSize.height.toFloat()
+            if (containerH > 0f) {
+                if (pointerY in dockHeight..topScrollBand) {
+                    gridState.scrollBy(-scrollStep)
+                } else if (pointerY > containerH - bottomScrollBand) {
+                    gridState.scrollBy(scrollStep)
+                }
+            }
+        }
+    }
+}
+
+private fun LazyGridScope.libraryCollectionSection(
+    uiState: LibraryUiState,
+    dragState: LibraryDragDropState,
+    onOpenCollection: (String?) -> Unit,
+    onCreateCollection: (String?) -> Unit,
+    onEditActiveCollection: () -> Unit,
+    onDeleteActiveCollection: () -> Unit,
+    onAddWorksToActiveCollection: () -> Unit,
+    onOpenWork: (String) -> Unit,
+) {
+    item(
+        key = "collection_browser_header",
+        span = { GridItemSpan(maxLineSpan) },
+    ) {
+        CollectionBrowserHeader(
+            breadcrumbs = uiState.collectionBreadcrumbs,
+            activeCollection = uiState.activeCollection,
+            rootLabel = if (uiState.selectedFilter == "Collections") "Collections" else "Library",
+            onNavigateToCollection = onOpenCollection,
+            onCreateSubCollection = { onCreateCollection(uiState.activeCollectionId) },
+            onManageBooksInCollection = onAddWorksToActiveCollection,
+            onEditCollection = onEditActiveCollection,
+            onDeleteCollection = onDeleteActiveCollection,
+        )
+    }
+    val visibleItems = if (uiState.activeCollectionId != null) {
+        uiState.activeCollectionItems
+    } else {
+        uiState.rootCollections.map { LibraryShelfItem.CollectionTile(it) }
+    }
+    if (visibleItems.isEmpty()) {
         item(
-            key = "filter_chips",
+            key = "collections_empty_hint",
             span = { GridItemSpan(maxLineSpan) },
         ) {
-            CapsaFilterChipRow(
-                options = LibraryFilterOptions,
-                selected = uiState.selectedFilter,
-                onSelect = onSelectFilter,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            EmptyCollectionGridHint(inSubCollection = uiState.activeCollection != null)
         }
+    } else {
+        draggableShelfItems(
+            items = visibleItems,
+            dragState = dragState,
+            onOpenCollection = { onOpenCollection(it) },
+            onOpenWork = onOpenWork,
+        )
+    }
+}
 
-        if (isCollectionsMode) {
-            item(
-                key = "collection_browser_header",
-                span = { GridItemSpan(maxLineSpan) },
-            ) {
-                CollectionBrowserHeader(
-                    breadcrumbs = uiState.collectionBreadcrumbs,
-                    activeCollection = uiState.activeCollection,
-                    onNavigateToCollection = onOpenCollection,
-                    onCreateSubCollection = { onCreateCollection(uiState.activeCollectionId) },
-                    onManageBooksInCollection = onAddWorksToActiveCollection,
-                    onEditCollection = onEditActiveCollection,
-                    onDeleteCollection = onDeleteActiveCollection,
+private fun LazyGridScope.libraryShelfOrFilteredSection(
+    uiState: LibraryUiState,
+    dragState: LibraryDragDropState,
+    onResetFilter: () -> Unit,
+    onOpenCollection: (String) -> Unit,
+    onOpenWork: (String) -> Unit,
+    onImportFile: () -> Unit,
+    onImportFolder: () -> Unit,
+) {
+    val isHomeShelf = uiState.selectedFilter == "All" && uiState.searchQuery.isBlank()
+    if (isHomeShelf) {
+        if (uiState.homeShelfItems.isEmpty()) {
+            item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
+                LibraryEmptyStateCard(
+                    hasSearchQuery = false,
+                    selectedFilter = uiState.selectedFilter,
+                    onResetFilter = onResetFilter,
+                    onImportFile = onImportFile,
+                    onImportFolder = onImportFolder,
                 )
             }
-
-            if (uiState.activeChildCollections.isNotEmpty()) {
-                items(
-                    items = uiState.activeChildCollections,
-                    key = { "col_${it.collection.id}" },
-                ) { summary ->
-                    CollectionFolderCard(
-                        summary = summary,
-                        onClick = { onOpenCollection(summary.collection.id) },
-                    )
-                }
-            }
-
-            if (uiState.activeCollectionWorks.isNotEmpty()) {
-                items(
-                    items = uiState.activeCollectionWorks,
-                    key = { "col_work_${it.id}" },
-                ) { work ->
-                    LibraryCoverGridCard(
-                        work = work,
-                        onClick = { onOpenWork(work.id) },
-                    )
-                }
-            }
-
-            if (uiState.activeChildCollections.isEmpty() && uiState.activeCollectionWorks.isEmpty()) {
-                item(
-                    key = "collections_empty_hint",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
-                    EmptyCollectionGridHint(
-                        inSubCollection = uiState.activeCollection != null,
-                    )
-                }
-            }
         } else {
-            if (uiState.selectedFilter == "All" &&
-                uiState.searchQuery.isBlank() &&
-                uiState.rootCollections.isNotEmpty()
-            ) {
-                item(
-                    key = "home_collections_strip",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
-                    LibraryCollectionsStrip(
-                        rootCollections = uiState.rootCollections,
-                        onOpenCollection = { id -> onOpenCollection(id) },
-                        onCreateCollection = { onCreateCollection(null) },
-                    )
-                }
-            }
+            draggableShelfItems(
+                items = uiState.homeShelfItems,
+                dragState = dragState,
+                onOpenCollection = onOpenCollection,
+                onOpenWork = onOpenWork,
+            )
+        }
+        return
+    }
+    if (uiState.filteredWorks.isEmpty()) {
+        item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
+            LibraryEmptyStateCard(
+                hasSearchQuery = uiState.searchQuery.isNotBlank(),
+                selectedFilter = uiState.selectedFilter,
+                onResetFilter = onResetFilter,
+                onImportFile = onImportFile,
+                onImportFolder = onImportFolder,
+            )
+        }
+    } else {
+        items(items = uiState.filteredWorks, key = { it.id }) { work ->
+            LibraryCoverGridCard(work = work, onClick = { onOpenWork(work.id) })
+        }
+    }
+}
 
-            if (uiState.filteredWorks.isEmpty()) {
-                item(
-                    key = "empty_state",
-                    span = { GridItemSpan(maxLineSpan) },
-                ) {
-                    LibraryEmptyStateCard(
-                        hasSearchQuery = uiState.searchQuery.isNotBlank(),
-                        selectedFilter = uiState.selectedFilter,
-                        onResetFilter = onResetFilter,
-                        onImportFile = onImportFile,
-                        onImportFolder = onImportFolder,
-                    )
-                }
-            } else {
-                items(
-                    items = uiState.filteredWorks,
-                    key = { it.id },
-                ) { work ->
-                    LibraryCoverGridCard(
-                        work = work,
-                        onClick = { onOpenWork(work.id) },
-                    )
-                }
+private fun LazyGridScope.draggableShelfItems(
+    items: List<LibraryShelfItem>,
+    dragState: LibraryDragDropState,
+    onOpenCollection: (String) -> Unit,
+    onOpenWork: (String) -> Unit,
+) {
+    items(
+        items = items,
+        key = { it.gridKey },
+    ) { shelfItem ->
+        DraggableShelfCardSlot(
+            item = shelfItem,
+            dragState = dragState,
+        ) {
+            when (shelfItem) {
+                is LibraryShelfItem.CollectionTile -> CollectionFolderCard(
+                    summary = shelfItem.summary,
+                    onClick = {
+                        if (!dragState.isDragging) onOpenCollection(shelfItem.summary.collection.id)
+                    },
+                )
+                is LibraryShelfItem.WorkTile -> LibraryCoverGridCard(
+                    work = shelfItem.work,
+                    onClick = {
+                        if (!dragState.isDragging) onOpenWork(shelfItem.work.id)
+                    },
+                )
             }
         }
     }
@@ -393,9 +632,9 @@ private fun EmptyCollectionGridHint(
         )
         Text(
             text = if (inSubCollection) {
-                "Tap Add Books or Sub-collection above to organize works inside this group."
+                "Tap Add Books above, or hold and drag books into this collection from Library."
             } else {
-                "Tap New Collection above to group sagas or genres (e.g. Sci-Fi › Red Rising)."
+                "Hold and drag one book onto another on Library Home, or tap New Collection above."
             },
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,

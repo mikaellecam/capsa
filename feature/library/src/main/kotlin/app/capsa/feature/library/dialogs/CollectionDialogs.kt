@@ -50,6 +50,7 @@ internal fun CreateOrEditCollectionDialog(
     parentOptions: List<FlattenedCollectionOption>,
     onSave: (name: String, description: String?, parentId: String?) -> Unit,
     onDismiss: () -> Unit,
+    subtitle: String? = null,
 ) {
     val colors = LocalCapsaColors.current
     var name by remember(editingCollection?.id) { mutableStateOf(editingCollection?.name.orEmpty()) }
@@ -72,11 +73,22 @@ internal fun CreateOrEditCollectionDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = {
-            Text(
-                text = if (editingCollection == null) "New Collection" else "Edit Collection",
-                color = colors.onSurface,
-                style = MaterialTheme.typography.titleLarge,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (editingCollection == null) "New Collection" else "Edit Collection",
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        color = colors.accent,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         },
         text = {
             Column(

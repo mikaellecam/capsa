@@ -9,12 +9,9 @@ import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.CollectionEntry
 import app.capsa.core.model.CollectionKind
-import app.capsa.core.model.MediaType
 import app.capsa.core.model.ReadingCollection
-import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
-import app.capsa.core.model.Work
 import app.capsa.feature.library.components.aggregateFolderReports
 import app.capsa.source.local.LocalFileImporter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,11 +94,13 @@ class LibraryViewModel(
 
     fun openCollection(collectionId: String?) {
         controls.update { current ->
-            current.copy(
-                selectedFilter = "Collections",
-                activeCollectionId = collectionId,
-            )
+            current.copy(activeCollectionId = collectionId)
         }
+    }
+
+    fun navigateUpCollection() {
+        val parentId = uiState.value.activeCollection?.parentCollectionId
+        controls.update { it.copy(activeCollectionId = parentId) }
     }
 
     fun saveCollection(
@@ -124,6 +123,91 @@ class LibraryViewModel(
         )
         viewModelScope.launch {
             repository.upsertCollection(updated)
+        }
+    }
+
+    fun createCollectionFromDrag(
+        name: String,
+        description: String?,
+        parentId: String?,
+        workIds: List<String>,
+        childCollectionIds: List<String>,
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val sourceCollectionId = uiState.value.activeCollectionId
+        viewModelScope.launch {
+            repository.createCollectionWithItems(
+                name = cleanName,
+                description = description,
+                parentCollectionId = parentId,
+                workIds = workIds,
+                childCollectionIds = childCollectionIds,
+                removeFromCollectionId = sourceCollectionId,
+            )
+        }
+    }
+
+    fun reorderShelf(draggedKey: String, targetKey: String, insertAfter: Boolean) {
+        val state = uiState.value
+        val activeColId = state.activeCollectionId
+        val currentItems = when {
+            activeColId != null -> state.activeCollectionItems
+            state.selectedFilter == "Collections" -> state.rootCollections.map { LibraryShelfItem.CollectionTile(it) }
+            else -> state.homeShelfItems
+        }
+        val reordered = reorderShelfItems(
+            items = currentItems,
+            draggedKey = draggedKey,
+            targetKey = targetKey,
+            insertAfter = insertAfter,
+        ) ?: return
+        val orderPayload = reordered.map { it.toShelfOrderItem() }
+        viewModelScope.launch {
+            if (activeColId != null) {
+                repository.reorderCollectionContents(activeColId, orderPayload)
+            } else {
+                repository.reorderHomeShelf(orderPayload)
+            }
+        }
+    }
+
+    fun dropWorkIntoCollection(workId: String, targetCollectionId: String) {
+        val fromCollectionId = uiState.value.activeCollectionId
+        viewModelScope.launch {
+            repository.moveWorkToCollection(
+                workId = workId,
+                targetCollectionId = targetCollectionId,
+                removeFromCollectionId = fromCollectionId,
+            )
+        }
+    }
+
+    fun nestCollectionInto(sourceCollectionId: String, targetCollectionId: String) {
+        val shelves = uiState.value.allShelfCollections
+        if (!canNestCollection(sourceCollectionId, targetCollectionId, shelves)) return
+        viewModelScope.launch {
+            repository.reparentCollection(
+                collectionId = sourceCollectionId,
+                newParentId = targetCollectionId,
+            )
+        }
+    }
+
+    fun moveItemOutOfActiveCollection(item: LibraryShelfItem) {
+        val active = uiState.value.activeCollection ?: return
+        viewModelScope.launch {
+            when (item) {
+                is LibraryShelfItem.WorkTile -> repository.moveWorkOutOfCollection(
+                    workId = item.work.id,
+                    fromCollectionId = active.id,
+                    parentCollectionId = active.parentCollectionId,
+                )
+                is LibraryShelfItem.CollectionTile -> repository.reparentCollection(
+                    collectionId = item.summary.collection.id,
+                    newParentId = active.parentCollectionId,
+                )
+            }
         }
     }
 
@@ -271,128 +355,3 @@ class LibraryViewModel(
             }
     }
 }
-
-data class LibraryUiState(
-    val selectedFilter: String = "All",
-    val searchExpanded: Boolean = false,
-    val searchQuery: String = "",
-    val wishlistCount: Int = 0,
-    val continueWork: Work? = null,
-    val continueFormatLabel: String = "READ",
-    val allLibraryWorks: List<Work> = emptyList(),
-    val filteredWorks: List<Work> = emptyList(),
-    val allShelfCollections: List<ReadingCollection> = emptyList(),
-    val rootCollections: List<CollectionNodeSummary> = emptyList(),
-    val activeCollectionId: String? = null,
-    val activeCollection: ReadingCollection? = null,
-    val collectionBreadcrumbs: List<ReadingCollection> = emptyList(),
-    val activeChildCollections: List<CollectionNodeSummary> = emptyList(),
-    val activeCollectionWorks: List<Work> = emptyList(),
-    val activeCollectionWorkIds: Set<String> = emptySet(),
-    val activeSecurityReport: SecurityReport? = null,
-    val lastImportedWorkId: String? = null,
-)
-
-private data class LibraryControlState(
-    val selectedFilter: String = "All",
-    val searchExpanded: Boolean = false,
-    val searchQuery: String = "",
-    val activeCollectionId: String? = null,
-    val activeSecurityReport: SecurityReport? = null,
-    val lastImportedWorkId: String? = null,
-)
-
-private fun buildLibraryUiState(
-    libraryWorks: List<Work>,
-    allWorks: List<Work>,
-    wishlistCount: Int,
-    continueFormatLabel: String,
-    shelves: List<ReadingCollection>,
-    entries: List<CollectionEntry>,
-    control: LibraryControlState,
-): LibraryUiState {
-    val worksById = allWorks.associateBy { it.id }
-    val shelvesById = shelves.associateBy { it.id }
-    val validActiveId = control.activeCollectionId?.takeIf { it in shelvesById }
-    val activeCollection = validActiveId?.let { shelvesById[it] }
-    val rootCollections = buildChildCollectionSummaries(shelves, entries, worksById, parentId = null)
-    val childCollections = buildChildCollectionSummaries(shelves, entries, worksById, parentId = validActiveId)
-    val directWorkIds = if (validActiveId != null) {
-        entries.filter { it.collectionId == validActiveId }.mapTo(linkedSetOf()) { it.workId }
-    } else {
-        emptySet()
-    }
-    val query = control.searchQuery.trim()
-    val directWorks = directWorkIds
-        .mapNotNull { worksById[it] }
-        .filter { query.isEmpty() || it.matchesQuery(query) }
-    val visibleChildCollections = if (query.isEmpty()) {
-        childCollections
-    } else {
-        childCollections.filter { it.collection.name.contains(query, ignoreCase = true) }
-    }
-
-    return LibraryUiState(
-        selectedFilter = control.selectedFilter,
-        searchExpanded = control.searchExpanded,
-        searchQuery = control.searchQuery,
-        wishlistCount = wishlistCount,
-        continueWork = selectContinueWork(libraryWorks),
-        continueFormatLabel = continueFormatLabel,
-        allLibraryWorks = libraryWorks,
-        filteredWorks = filterLibraryWorks(
-            libraryWorks = libraryWorks,
-            allWorks = allWorks,
-            selectedFilter = control.selectedFilter,
-            searchQuery = control.searchQuery,
-        ),
-        allShelfCollections = shelves,
-        rootCollections = rootCollections,
-        activeCollectionId = validActiveId,
-        activeCollection = activeCollection,
-        collectionBreadcrumbs = buildCollectionBreadcrumbs(shelves, validActiveId),
-        activeChildCollections = visibleChildCollections,
-        activeCollectionWorks = directWorks,
-        activeCollectionWorkIds = directWorkIds,
-        activeSecurityReport = control.activeSecurityReport,
-        lastImportedWorkId = control.lastImportedWorkId,
-    )
-}
-
-private fun isImportedReport(report: SecurityReport): Boolean =
-    report.status == SecurityStatus.VERIFIED || report.status == SecurityStatus.SANITIZED
-
-private fun selectContinueWork(libraryWorks: List<Work>): Work? =
-    libraryWorks.firstOrNull { it.status == ReadingStatus.READING && it.progressPercent > 0f }
-        ?: libraryWorks.firstOrNull { it.status == ReadingStatus.READING }
-        ?: libraryWorks.firstOrNull()
-
-private fun filterLibraryWorks(
-    libraryWorks: List<Work>,
-    allWorks: List<Work>,
-    selectedFilter: String,
-    searchQuery: String,
-): List<Work> {
-    val baseList = when (selectedFilter) {
-        "Books" -> libraryWorks.filter {
-            it.mediaType == MediaType.BOOK || it.mediaType == MediaType.AUDIOBOOK
-        }
-        "Manga" -> libraryWorks.filter { it.mediaType == MediaType.MANGA }
-        "Webtoons" -> libraryWorks.filter { it.mediaType == MediaType.WEBTOON }
-        "Tracked" -> allWorks.filter { isTrackedWork(it) }
-        else -> libraryWorks
-    }
-    val query = searchQuery.trim()
-    return if (query.isEmpty()) baseList else baseList.filter { it.matchesQuery(query) }
-}
-
-private fun isTrackedWork(work: Work): Boolean {
-    val hasExternalLabel = !work.externalSourceLabel.isNullOrBlank() &&
-        work.externalSourceLabel != "Local Storage"
-    return work.externalIds.isNotEmpty() || hasExternalLabel
-}
-
-private fun Work.matchesQuery(query: String): Boolean =
-    title.contains(query, ignoreCase = true) ||
-        authors.any { it.contains(query, ignoreCase = true) } ||
-        tags.any { it.contains(query, ignoreCase = true) }

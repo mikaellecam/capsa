@@ -79,6 +79,7 @@ data class Work(
     val personalRating: Float? = null, // 0.0 - 10.0
     val personalNotes: String? = null,
     val wishlistOrder: Int? = null,
+    val libraryOrder: Int? = null,
     val progressPercent: Float = 0f,
     val currentChapterLabel: String? = null,
     val externalSourceLabel: String? = null, // e.g., "Open Library", "AniList", "Hardcover"
@@ -144,6 +145,7 @@ data class ReadingCollection(
     val description: String? = null,
     val kind: CollectionKind,
     val parentCollectionId: String? = null,
+    val sortOrder: Int? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
 )

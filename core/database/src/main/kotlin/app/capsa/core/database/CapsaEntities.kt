@@ -28,6 +28,7 @@ data class WorkEntity(
     val personalRating: Float?,
     val personalNotes: String?,
     val wishlistOrder: Int?,
+    val libraryOrder: Int? = null,
     val progressPercent: Float,
     val currentChapterLabel: String?,
     val externalSourceLabel: String?,
@@ -118,6 +119,7 @@ data class CollectionEntity(
     val description: String?,
     val kind: String,
     val parentCollectionId: String? = null,
+    val sortOrder: Int? = null,
     val updatedAt: Long,
     val deletedAt: Long?,
 )

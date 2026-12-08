@@ -15,14 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -75,7 +73,7 @@ internal fun CollectionFolderCard(
             previewWorks = summary.previewWorks,
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                .aspectRatio(0.78f)
                 .clip(RoundedCornerShape(10.dp))
                 .background(colors.surfaceHigh),
         )
@@ -184,65 +182,10 @@ private fun MosaicTile(
 }
 
 @Composable
-internal fun LibraryCollectionsStrip(
-    rootCollections: List<CollectionNodeSummary>,
-    onOpenCollection: (String) -> Unit,
-    onCreateCollection: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalCapsaColors.current
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "COLLECTIONS",
-                color = colors.muted,
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(onClick = onCreateCollection)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "New",
-                    color = colors.accent,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-            }
-        }
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(rootCollections, key = { it.collection.id }) { summary ->
-                CollectionFolderCard(
-                    summary = summary,
-                    onClick = { onOpenCollection(summary.collection.id) },
-                    modifier = Modifier.width(122.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun CollectionBrowserHeader(
     breadcrumbs: List<ReadingCollection>,
     activeCollection: ReadingCollection?,
+    rootLabel: String,
     onNavigateToCollection: (String?) -> Unit,
     onCreateSubCollection: () -> Unit,
     onManageBooksInCollection: () -> Unit,
@@ -285,7 +228,7 @@ internal fun CollectionBrowserHeader(
             ) {
                 item(key = "root_crumb") {
                     Text(
-                        text = "Collections",
+                        text = rootLabel,
                         color = if (breadcrumbs.isEmpty()) colors.onSurface else colors.accent,
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (breadcrumbs.isEmpty()) FontWeight.SemiBold else FontWeight.Medium,

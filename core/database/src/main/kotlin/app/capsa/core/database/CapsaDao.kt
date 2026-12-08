@@ -74,6 +74,9 @@ interface WorkDao {
     )
     suspend fun updateStatus(workId: String, status: String, updatedAt: Long)
 
+    @Query("UPDATE works SET libraryOrder = :libraryOrder, updatedAt = :updatedAt WHERE id = :workId")
+    suspend fun updateLibraryOrder(workId: String, libraryOrder: Int, updatedAt: Long)
+
     @Query("UPDATE works SET deletedAt = :deletedAt, updatedAt = :deletedAt WHERE id = :workId")
     suspend fun softDeleteWork(workId: String, deletedAt: Long)
 }
@@ -207,11 +210,8 @@ interface CollectionDao {
     @Query("UPDATE collections SET deletedAt = :deletedAt, updatedAt = :deletedAt WHERE id = :collectionId")
     suspend fun softDeleteCollection(collectionId: String, deletedAt: Long)
 
-    @Query("SELECT * FROM collection_entries ORDER BY collectionId ASC, rankPosition ASC")
-    fun observeAllCollectionEntries(): Flow<List<CollectionEntryEntity>>
-
-    @Query("SELECT * FROM collection_entries WHERE collectionId = :collectionId ORDER BY rankPosition ASC")
-    fun observeCollectionEntries(collectionId: String): Flow<List<CollectionEntryEntity>>
+    @Query("SELECT * FROM collections WHERE id = :collectionId AND deletedAt IS NULL LIMIT 1")
+    suspend fun getCollectionById(collectionId: String): CollectionEntity?
 
     @Query(
         """
@@ -222,8 +222,37 @@ interface CollectionDao {
     )
     suspend fun reparentChildren(oldParentId: String, newParentId: String?, updatedAt: Long)
 
-    @Query("SELECT * FROM collections WHERE id = :collectionId AND deletedAt IS NULL LIMIT 1")
-    suspend fun getCollectionById(collectionId: String): CollectionEntity?
+    @Query(
+        """
+        UPDATE collections
+        SET sortOrder = :sortOrder, updatedAt = :updatedAt
+        WHERE id = :collectionId AND deletedAt IS NULL
+        """,
+    )
+    suspend fun updateCollectionSortOrder(collectionId: String, sortOrder: Int, updatedAt: Long)
+
+    @Query(
+        """
+        UPDATE collections
+        SET parentCollectionId = :parentCollectionId, sortOrder = :sortOrder, updatedAt = :updatedAt
+        WHERE id = :collectionId AND deletedAt IS NULL
+        """,
+    )
+    suspend fun updateCollectionParent(
+        collectionId: String,
+        parentCollectionId: String?,
+        sortOrder: Int?,
+        updatedAt: Long,
+    )
+}
+
+@Dao
+interface CollectionEntryDao {
+    @Query("SELECT * FROM collection_entries ORDER BY collectionId ASC, rankPosition ASC")
+    fun observeAllCollectionEntries(): Flow<List<CollectionEntryEntity>>
+
+    @Query("SELECT * FROM collection_entries WHERE collectionId = :collectionId ORDER BY rankPosition ASC")
+    fun observeCollectionEntries(collectionId: String): Flow<List<CollectionEntryEntity>>
 
     @Query("SELECT * FROM collection_entries ORDER BY collectionId ASC, rankPosition ASC")
     suspend fun getAllCollectionEntriesOnce(): List<CollectionEntryEntity>
@@ -233,6 +262,20 @@ interface CollectionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCollectionEntries(entries: List<CollectionEntryEntity>)
+
+    @Query(
+        """
+        UPDATE collection_entries
+        SET rankPosition = :rankPosition, updatedAt = :updatedAt
+        WHERE collectionId = :collectionId AND workId = :workId
+        """,
+    )
+    suspend fun updateCollectionEntryRank(
+        collectionId: String,
+        workId: String,
+        rankPosition: Int,
+        updatedAt: Long,
+    )
 
     @Query("DELETE FROM collection_entries WHERE collectionId = :collectionId AND workId = :workId")
     suspend fun deleteCollectionEntry(collectionId: String, workId: String)

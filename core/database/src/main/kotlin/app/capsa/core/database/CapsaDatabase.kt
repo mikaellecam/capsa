@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CollectionEntryEntity::class,
         ReadingSessionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class CapsaDatabase : RoomDatabase() {
@@ -27,6 +27,7 @@ abstract class CapsaDatabase : RoomDatabase() {
     abstract fun chapterDao(): ChapterDao
     abstract fun annotationDao(): AnnotationDao
     abstract fun collectionDao(): CollectionDao
+    abstract fun collectionEntryDao(): CollectionEntryDao
     abstract fun readingSessionDao(): ReadingSessionDao
 
     companion object {
@@ -42,13 +43,20 @@ abstract class CapsaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE works ADD COLUMN libraryOrder INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE collections ADD COLUMN sortOrder INTEGER DEFAULT NULL")
+            }
+        }
+
         fun create(context: Context): CapsaDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 CapsaDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }
