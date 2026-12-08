@@ -1,0 +1,6 @@
+Initial v0.1.0 release of Capsa:
+- Paginated EPUB & PDF book reader with offline image rendering, collapsible TOC parts, draggable word/sentence selection menu (Highlight, Note, Define, Translate, Copy, Search), and offline StarDict dictionary support.
+- Native Manga (CBZ) and Webtoon readers.
+- Unified Library home grid with nested Collections, hold-to-drag reordering and grouping, and manual reading progress editing.
+- On-demand downloadable open-source fonts (with live preview before download) and custom .ttf/.otf/.woff2 font import for both Book Reader and App UI.
+- Pre-Import Security Gate, Theme Studio, Reading Activity Stats, and portable JSON backup/restore.

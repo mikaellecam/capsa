@@ -1,0 +1,1 @@
+100% FOSS local-first reader for EPUB books, PDFs, manga, and webtoons

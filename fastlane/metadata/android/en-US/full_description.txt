@@ -1,0 +1,9 @@
+Capsa is a fast, native, 100% FOSS local-first reading app for Android that unifies Books (EPUB/PDF), Manga (CBZ), and Webtoons in one calm, monochrome-first interface.
+
+Key features:
+- EPUB & PDF Book Reader: Paginated multi-column reading with collapsible Table of Contents parts, live typography controls, Light/Sepia/Dark/AMOLED themes, draggable word & sentence selection (Highlight, Note, Define, Translate, Copy, Search), and offline StarDict dictionary + per-book glossary.
+- Manga & Webtoon Readers: Native RTL/LTR paged manga reader and vertical long-strip webtoon reader.
+- On-Demand Downloadable & Custom Fonts: Keep the APK tiny while previewing and downloading open-source fonts (Literata, EB Garamond, Inter, Atkinson Hyperlegible, Comic Neue, and 1,600+ more) or importing your own .ttf/.otf/.woff2 files for both the Book Reader and App UI.
+- Nested Collections & Hold-to-Drag Organization: Organize your library home screen and nested saga/genre folders by holding and dragging books and collections.
+- Pre-Import Security Gate: Every imported file is verified offline for magic bytes, archive safety, and active script/tracker sanitization before indexing.
+- 100% Clean Core & Local-First: Zero proprietary SDKs, zero analytics, zero bundled scrapers. Works completely offline with portable JSON backup export/import.
