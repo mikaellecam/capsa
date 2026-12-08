@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,8 +54,7 @@ internal fun CollectionFolderCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
-    val shape = RoundedCornerShape(14.dp)
-    val subtitle = buildCollectionSubtitle(
+    val countLabel = buildCollectionCompactCount(
         directChildCount = summary.directChildCount,
         recursiveWorkCount = summary.recursiveWorkCount,
     )
@@ -62,39 +62,79 @@ internal fun CollectionFolderCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.border, shape)
-            .clickable(onClick = onClick)
-            .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        CollectionCoverMosaic(
-            previewWorks = summary.previewWorks,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(0.78f)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surfaceHigh),
+        CollectionCoverArtwork(
+            summary = summary,
+            modifier = Modifier.fillMaxWidth(),
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
                 text = summary.collection.name,
                 color = colors.onSurface,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
             Text(
-                text = subtitle,
+                text = countLabel,
                 color = colors.muted,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun CollectionCoverArtwork(
+    summary: CollectionNodeSummary,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    val coverShape = RoundedCornerShape(12.dp)
+
+    Box(
+        modifier = modifier
+            .aspectRatio(2f / 3f, matchHeightConstraintsFirst = false)
+            .clip(coverShape)
+            .background(colors.surfaceHigh)
+            .border(0.75.dp, colors.border.copy(alpha = 0.85f), coverShape),
+    ) {
+        CollectionCoverMosaic(
+            previewWorks = summary.previewWorks,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(5.dp),
+        )
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color.Black.copy(alpha = 0.58f))
+                .padding(horizontal = 5.dp, vertical = 3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Folder,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(11.dp),
             )
         }
     }
@@ -130,14 +170,14 @@ private fun CollectionCoverMosaic(
         return
     }
     Column(
-        modifier = modifier.padding(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             MosaicTile(work = previewWorks.getOrNull(0), modifier = Modifier.weight(1f))
             MosaicTile(work = previewWorks.getOrNull(1), modifier = Modifier.weight(1f))
@@ -146,7 +186,7 @@ private fun CollectionCoverMosaic(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             MosaicTile(work = previewWorks.getOrNull(2), modifier = Modifier.weight(1f))
             MosaicTile(work = previewWorks.getOrNull(3), modifier = Modifier.weight(1f))
@@ -164,7 +204,7 @@ private fun MosaicTile(
         Box(
             modifier = modifier
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(colors.surfaceLow),
         )
     } else {
@@ -176,7 +216,7 @@ private fun MosaicTile(
             formatBadge = null,
             modifier = modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(4.dp)),
+                .clip(RoundedCornerShape(6.dp)),
         )
     }
 }
@@ -432,16 +472,11 @@ internal fun WorkCollectionsSection(
     }
 }
 
-private fun buildCollectionSubtitle(
+private fun buildCollectionCompactCount(
     directChildCount: Int,
     recursiveWorkCount: Int,
-): String {
-    val parts = mutableListOf<String>()
-    if (directChildCount > 0) {
-        parts += if (directChildCount == 1) "1 group" else "$directChildCount groups"
-    }
-    if (recursiveWorkCount > 0 || parts.isEmpty()) {
-        parts += if (recursiveWorkCount == 1) "1 book" else "$recursiveWorkCount books"
-    }
-    return parts.joinToString(" · ")
+): String = when {
+    recursiveWorkCount > 0 -> "$recursiveWorkCount"
+    directChildCount > 0 -> "${directChildCount}g"
+    else -> "0"
 }

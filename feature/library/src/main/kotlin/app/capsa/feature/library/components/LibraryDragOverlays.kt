@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -92,24 +93,29 @@ internal fun DraggableShelfCardSlot(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .alpha(if (isBeingDragged) 0f else 1f)
-                .then(
-                    if (isDropContainerTarget) {
-                        Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(2.dp, colors.accent, RoundedCornerShape(14.dp))
-                            .background(colors.accent.copy(alpha = 0.14f))
-                    } else {
-                        Modifier
-                    },
-                ),
+                .alpha(if (isBeingDragged) 0f else 1f),
         ) {
             content()
         }
 
+        if (isDropContainerTarget && !isBeingDragged) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f, matchHeightConstraintsFirst = false)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(2.dp, colors.accent, RoundedCornerShape(12.dp))
+                    .background(colors.accent.copy(alpha = 0.16f)),
+            )
+        }
+
         if (isBeingDragged) {
             ShelfDropPlaceholder(
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f, matchHeightConstraintsFirst = false),
             )
         }
     }
@@ -120,7 +126,7 @@ private fun ShelfDropPlaceholder(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     val dashStrokeColor = colors.accent.copy(alpha = 0.55f)
     val fillColor = colors.accent.copy(alpha = 0.08f)
 
@@ -134,7 +140,7 @@ private fun ShelfDropPlaceholder(
                 val gapLength = 5.dp.toPx()
                 drawRoundRect(
                     color = dashStrokeColor,
-                    cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                    cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
                     style = Stroke(
                         width = strokeWidth,
                         pathEffect = PathEffect.dashPathEffect(
@@ -298,10 +304,10 @@ internal fun LibraryDragFloatingPreview(
         Box(
             modifier = Modifier
                 .width(previewWidthDp)
-                .shadow(elevation = 16.dp, shape = RoundedCornerShape(14.dp))
-                .clip(RoundedCornerShape(14.dp))
+                .shadow(elevation = 16.dp, shape = RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .background(colors.surfaceHigh)
-                .border(1.5.dp, colors.accent, RoundedCornerShape(14.dp)),
+                .border(1.5.dp, colors.accent, RoundedCornerShape(12.dp)),
         ) {
             when (dragged) {
                 is LibraryShelfItem.WorkTile -> CapsaCoverArtwork(
@@ -312,9 +318,8 @@ internal fun LibraryDragFloatingPreview(
                     formatBadge = null,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                is LibraryShelfItem.CollectionTile -> CollectionFolderCard(
+                is LibraryShelfItem.CollectionTile -> CollectionCoverArtwork(
                     summary = dragged.summary,
-                    onClick = {},
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

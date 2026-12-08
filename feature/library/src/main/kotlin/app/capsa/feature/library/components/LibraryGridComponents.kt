@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +37,6 @@ import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 import app.capsa.feature.library.formatRatingCompact
 import app.capsa.feature.library.shortBadge
-import kotlin.math.roundToInt
 
 @Composable
 internal fun LibraryCoverGridCard(
@@ -48,9 +46,6 @@ internal fun LibraryCoverGridCard(
 ) {
     val colors = LocalCapsaColors.current
     val progress = work.progressPercent.coerceIn(0f, 1f)
-    val progressLabel = remember(work.progressPercent, work.currentChapterLabel, work.status) {
-        computeWorkProgressLabel(work, progress)
-    }
 
     Column(
         modifier = modifier
@@ -81,7 +76,11 @@ internal fun LibraryCoverGridCard(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
                 text = work.title,
                 color = colors.onSurface,
@@ -89,32 +88,13 @@ internal fun LibraryCoverGridCard(
                     fontSize = 12.5.sp,
                     lineHeight = 16.sp,
                 ),
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f
-                Text(
-                    text = progressLabel,
-                    color = if (isCompleted) colors.verified else colors.muted,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = if (isCompleted) FontWeight.SemiBold else FontWeight.Normal,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-
-                work.personalRating?.let { rating ->
-                    CompactRatingBadge(rating = rating)
-                }
+            work.personalRating?.let { rating ->
+                CompactRatingBadge(rating = rating)
             }
         }
     }
@@ -300,17 +280,6 @@ private fun EmptyStateActions(
                 )
             }
         }
-    }
-}
-
-private fun computeWorkProgressLabel(work: Work, progress: Float): String {
-    val chapterLabel = work.currentChapterLabel
-    return when {
-        work.status == ReadingStatus.COMPLETED || progress >= 0.999f -> "100% · Done"
-        work.status == ReadingStatus.PLAN_TO_READ -> "Queued"
-        progress > 0f -> "${(progress * 100f).roundToInt()}%"
-        !chapterLabel.isNullOrBlank() -> chapterLabel.substringBefore(" · ")
-        else -> "New"
     }
 }
 
