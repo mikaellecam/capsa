@@ -73,6 +73,7 @@ internal enum class ReaderSheetMode {
     NONE,
     TOC_AND_SEARCH,
     TYPOGRAPHY,
+    NIGHT_MODE,
     DICTIONARY,
 }
 

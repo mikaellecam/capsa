@@ -12,6 +12,7 @@ internal class PaginatedEpubController {
     private var latestPreferences: BookReaderPreferences? = null
     private var latestInstalledFont: InstalledFont? = null
     private var latestFontFaceCss: String = ""
+    private var latestNightModeWarmth: Float = -1f
     private var latestHudOverview: Boolean = false
     private var styleChangedWhileLoading: Boolean = false
     private var isDocumentLoading: Boolean = false
@@ -117,31 +118,37 @@ internal class PaginatedEpubController {
         preferences: BookReaderPreferences,
         installedFont: InstalledFont? = null,
         fontFaceCss: String = "",
+        nightModeWarmth: Float = 0f,
     ) {
         val unchanged = latestPreferences == preferences &&
             latestInstalledFont?.id == installedFont?.id &&
-            latestFontFaceCss == fontFaceCss
+            latestFontFaceCss == fontFaceCss &&
+            latestNightModeWarmth == nightModeWarmth
         latestPreferences = preferences
         latestInstalledFont = installedFont
         latestFontFaceCss = fontFaceCss
+        latestNightModeWarmth = nightModeWarmth
         if (unchanged) return
         if (isDocumentLoading) {
             styleChangedWhileLoading = true
         }
-        val js = buildLiveStyleUpdateJs(preferences, installedFont, fontFaceCss)
+        val js = buildLiveStyleUpdateJs(preferences, installedFont, fontFaceCss, nightModeWarmth)
         webView?.evaluateJavascript(js, null)
     }
 
     fun reapplyLatestStyleIfPresent(view: WebView) {
-        if (styleChangedWhileLoading) {
+        val prefs = latestPreferences
+        if (prefs != null && (styleChangedWhileLoading || latestNightModeWarmth > 0f)) {
             styleChangedWhileLoading = false
-            val prefs = latestPreferences
-            if (prefs != null) {
-                view.evaluateJavascript(
-                    buildLiveStyleUpdateJs(prefs, latestInstalledFont, latestFontFaceCss),
-                    null,
-                )
-            }
+            view.evaluateJavascript(
+                buildLiveStyleUpdateJs(
+                    preferences = prefs,
+                    installedFont = latestInstalledFont,
+                    customFontFaceCss = latestFontFaceCss,
+                    nightModeWarmth = latestNightModeWarmth.coerceAtLeast(0f),
+                ),
+                null,
+            )
         }
         if (latestHudOverview) {
             view.evaluateJavascript(

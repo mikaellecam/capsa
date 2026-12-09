@@ -60,6 +60,7 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.BookPageTurnAnimation
 import app.capsa.core.model.BookProgressBarMode
+import app.capsa.feature.reader.book.components.NightModeSettingsCard
 import app.capsa.feature.reader.book.components.ReaderStatusBarFormatter
 import app.capsa.feature.reader.book.translation.TranslationCatalog
 
@@ -243,6 +244,25 @@ fun EbookReadingSettingsScreen(
                         onClick = onOpenStatusBarSettings,
                     )
                 }
+            }
+
+            item(key = "night_mode_header") {
+                Text(
+                    text = "NIGHT MODE & EYE PROTECTION",
+                    color = colors.muted,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+            }
+
+            item(key = "night_mode_card") {
+                NightModeSettingsCard(
+                    config = uiState.preferences.nightMode,
+                    onToggleEnabled = viewModel::setNightModeEnabled,
+                    onWarmthChange = viewModel::setNightModeWarmth,
+                    onToggleSchedule = viewModel::setNightModeScheduleEnabled,
+                    onScheduleTimesChange = viewModel::setNightModeScheduleTimes,
+                )
             }
         }
     }

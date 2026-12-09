@@ -4,6 +4,8 @@ import app.capsa.core.designsystem.fonts.CapsaFontIds
 import app.capsa.core.designsystem.fonts.FontCategory
 import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderTheme
+import app.capsa.feature.reader.book.components.applyWarmthToHex
+import app.capsa.feature.reader.book.components.buildNightModeImageFilterCss
 
 internal data class ReaderHtmlPalette(
     val backgroundHex: String,
@@ -39,54 +41,70 @@ internal fun resolveReaderCssFontFamily(
     }
 }
 
-internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when (theme) {
-    BookReaderTheme.LIGHT -> ReaderHtmlPalette(
-        backgroundHex = "#FAFAFB",
-        overviewBgHex = "#E4E4EA",
-        textHex = "#18181B",
-        headingHex = "#09090B",
-        mutedHex = "#6B6B76",
-        borderHex = "#D4D4D8",
-        codeBgHex = "#EEEEF2",
-        dictUnderlineHex = "#71717A",
-        highlightBgCss = "rgba(212, 175, 106, 0.26)",
-        highlightBorderCss = "rgba(180, 130, 40, 0.55)",
-    )
-    BookReaderTheme.SEPIA -> ReaderHtmlPalette(
-        backgroundHex = "#F4ECD8",
-        overviewBgHex = "#DFD3B9",
-        textHex = "#3B2F23",
-        headingHex = "#241B12",
-        mutedHex = "#7A6855",
-        borderHex = "#D7C8AC",
-        codeBgHex = "#E9DEC4",
-        dictUnderlineHex = "#8B6F4E",
-        highlightBgCss = "rgba(196, 145, 58, 0.24)",
-        highlightBorderCss = "rgba(154, 104, 28, 0.52)",
-    )
-    BookReaderTheme.DARK -> ReaderHtmlPalette(
-        backgroundHex = "#09090B",
-        overviewBgHex = "#1B1C22",
-        textHex = "#E5E2E1",
-        headingHex = "#FAFAFA",
-        mutedHex = "#8A8A94",
-        borderHex = "#3F3F46",
-        codeBgHex = "#1C1C20",
-        dictUnderlineHex = "#71717A",
-        highlightBgCss = "rgba(250, 204, 21, 0.14)",
-        highlightBorderCss = "rgba(250, 204, 21, 0.45)",
-    )
-    BookReaderTheme.AMOLED -> ReaderHtmlPalette(
-        backgroundHex = "#000000",
-        overviewBgHex = "#16171B",
-        textHex = "#E5E2E1",
-        headingHex = "#FFFFFF",
-        mutedHex = "#8A8A94",
-        borderHex = "#2E2E34",
-        codeBgHex = "#141416",
-        dictUnderlineHex = "#71717A",
-        highlightBgCss = "rgba(250, 204, 21, 0.16)",
-        highlightBorderCss = "rgba(250, 204, 21, 0.50)",
+internal fun readerHtmlPalette(
+    theme: BookReaderTheme,
+    nightModeWarmth: Float = 0f,
+): ReaderHtmlPalette {
+    val base = when (theme) {
+        BookReaderTheme.LIGHT -> ReaderHtmlPalette(
+            backgroundHex = "#FAFAFB",
+            overviewBgHex = "#E4E4EA",
+            textHex = "#18181B",
+            headingHex = "#09090B",
+            mutedHex = "#6B6B76",
+            borderHex = "#D4D4D8",
+            codeBgHex = "#EEEEF2",
+            dictUnderlineHex = "#71717A",
+            highlightBgCss = "rgba(212, 175, 106, 0.26)",
+            highlightBorderCss = "rgba(180, 130, 40, 0.55)",
+        )
+        BookReaderTheme.SEPIA -> ReaderHtmlPalette(
+            backgroundHex = "#F4ECD8",
+            overviewBgHex = "#DFD3B9",
+            textHex = "#3B2F23",
+            headingHex = "#241B12",
+            mutedHex = "#7A6855",
+            borderHex = "#D7C8AC",
+            codeBgHex = "#E9DEC4",
+            dictUnderlineHex = "#8B6F4E",
+            highlightBgCss = "rgba(196, 145, 58, 0.24)",
+            highlightBorderCss = "rgba(154, 104, 28, 0.52)",
+        )
+        BookReaderTheme.DARK -> ReaderHtmlPalette(
+            backgroundHex = "#09090B",
+            overviewBgHex = "#1B1C22",
+            textHex = "#E5E2E1",
+            headingHex = "#FAFAFA",
+            mutedHex = "#8A8A94",
+            borderHex = "#3F3F46",
+            codeBgHex = "#1C1C20",
+            dictUnderlineHex = "#71717A",
+            highlightBgCss = "rgba(250, 204, 21, 0.14)",
+            highlightBorderCss = "rgba(250, 204, 21, 0.45)",
+        )
+        BookReaderTheme.AMOLED -> ReaderHtmlPalette(
+            backgroundHex = "#000000",
+            overviewBgHex = "#16171B",
+            textHex = "#E5E2E1",
+            headingHex = "#FFFFFF",
+            mutedHex = "#8A8A94",
+            borderHex = "#2E2E34",
+            codeBgHex = "#141416",
+            dictUnderlineHex = "#71717A",
+            highlightBgCss = "rgba(250, 204, 21, 0.16)",
+            highlightBorderCss = "rgba(250, 204, 21, 0.50)",
+        )
+    }
+    if (nightModeWarmth <= 0.001f) return base
+    return base.copy(
+        backgroundHex = applyWarmthToHex(base.backgroundHex, nightModeWarmth),
+        overviewBgHex = applyWarmthToHex(base.overviewBgHex, nightModeWarmth),
+        textHex = applyWarmthToHex(base.textHex, nightModeWarmth),
+        headingHex = applyWarmthToHex(base.headingHex, nightModeWarmth),
+        mutedHex = applyWarmthToHex(base.mutedHex, nightModeWarmth),
+        borderHex = applyWarmthToHex(base.borderHex, nightModeWarmth),
+        codeBgHex = applyWarmthToHex(base.codeBgHex, nightModeWarmth),
+        dictUnderlineHex = applyWarmthToHex(base.dictUnderlineHex, nightModeWarmth),
     )
 }
 
@@ -96,8 +114,18 @@ internal fun buildReaderCss(
     safeFontSize: Float,
     safeLineHeight: Float,
     safeMargin: Int,
+    nightModeWarmth: Float = 0f,
 ): String = buildString {
-    appendLine(buildReaderLayoutCss(palette, cssFontFamily, safeFontSize, safeLineHeight, safeMargin))
+    appendLine(
+        buildReaderLayoutCss(
+            palette = palette,
+            cssFontFamily = cssFontFamily,
+            safeFontSize = safeFontSize,
+            safeLineHeight = safeLineHeight,
+            safeMargin = safeMargin,
+            nightImgFilterCss = buildNightModeImageFilterCss(nightModeWarmth),
+        ),
+    )
     appendLine(buildReaderOverviewCss())
     appendLine(buildReaderTypographyCss())
     append(buildReaderHighlightCss())
@@ -109,6 +137,7 @@ private fun buildReaderLayoutCss(
     safeFontSize: Float,
     safeLineHeight: Float,
     safeMargin: Int,
+    nightImgFilterCss: String,
 ): String = """
     :root {
       --bg: ${palette.backgroundHex};
@@ -121,6 +150,7 @@ private fun buildReaderLayoutCss(
       --dict-underline: ${palette.dictUnderlineHex};
       --highlight-bg: ${palette.highlightBgCss};
       --highlight-border: ${palette.highlightBorderCss};
+      --night-img-filter: $nightImgFilterCss;
       --font-family: $cssFontFamily;
       --font-size: ${safeFontSize}px;
       --line-height: $safeLineHeight;
@@ -313,6 +343,7 @@ private fun buildReaderTypographyCss(): String = """
       page-break-inside: avoid;
       user-select: none;
       -webkit-user-select: none;
+      filter: var(--night-img-filter);
     }
     #capsa-pages.image-chapter > div,
     #capsa-pages.image-chapter > p,

@@ -21,6 +21,7 @@ import app.capsa.core.model.BookReaderTheme
 import app.capsa.core.model.ImageReaderPreferences
 import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
+import app.capsa.core.model.ReaderNightModeConfig
 import app.capsa.core.model.ReaderStatusBarConfig
 import app.capsa.core.model.ReaderStatusBarItem
 import app.capsa.core.model.ThemePreferences
@@ -147,8 +148,25 @@ class ThemePreferencesStore(
                 ?.let { runCatching { BookProgressBarMode.valueOf(it) }.getOrNull() }
                 ?: defaults.progressBarMode,
             statusBar = readStatusBarConfig(prefs, defaults.statusBar),
+            nightMode = readNightModeConfig(prefs, defaults.nightMode),
         )
     }
+
+    private fun readNightModeConfig(
+        prefs: Preferences,
+        defaults: ReaderNightModeConfig,
+    ): ReaderNightModeConfig = ReaderNightModeConfig(
+        enabled = prefs[KEY_BOOK_NIGHT_MODE_ENABLED] ?: defaults.enabled,
+        warmth = (prefs[KEY_BOOK_NIGHT_MODE_WARMTH] ?: defaults.warmth).coerceIn(
+            ReaderNightModeConfig.MIN_WARMTH,
+            ReaderNightModeConfig.MAX_WARMTH,
+        ),
+        scheduleEnabled = prefs[KEY_BOOK_NIGHT_MODE_SCHEDULE_ENABLED] ?: defaults.scheduleEnabled,
+        startMinutes = (prefs[KEY_BOOK_NIGHT_MODE_START_MINUTES] ?: defaults.startMinutes)
+            .coerceIn(0, ReaderNightModeConfig.MINUTES_PER_DAY - 1),
+        endMinutes = (prefs[KEY_BOOK_NIGHT_MODE_END_MINUTES] ?: defaults.endMinutes)
+            .coerceIn(0, ReaderNightModeConfig.MINUTES_PER_DAY - 1),
+    )
 
     private fun readStatusBarConfig(
         prefs: Preferences,
@@ -190,6 +208,16 @@ class ThemePreferencesStore(
         prefs[KEY_BOOK_STATUS_BAR_LEFT] = value.statusBar.leftItems.joinToString(",") { it.name }
         prefs[KEY_BOOK_STATUS_BAR_CENTER] = value.statusBar.centerItems.joinToString(",") { it.name }
         prefs[KEY_BOOK_STATUS_BAR_RIGHT] = value.statusBar.rightItems.joinToString(",") { it.name }
+        prefs[KEY_BOOK_NIGHT_MODE_ENABLED] = value.nightMode.enabled
+        prefs[KEY_BOOK_NIGHT_MODE_WARMTH] = value.nightMode.warmth.coerceIn(
+            ReaderNightModeConfig.MIN_WARMTH,
+            ReaderNightModeConfig.MAX_WARMTH,
+        )
+        prefs[KEY_BOOK_NIGHT_MODE_SCHEDULE_ENABLED] = value.nightMode.scheduleEnabled
+        prefs[KEY_BOOK_NIGHT_MODE_START_MINUTES] = value.nightMode.startMinutes
+            .coerceIn(0, ReaderNightModeConfig.MINUTES_PER_DAY - 1)
+        prefs[KEY_BOOK_NIGHT_MODE_END_MINUTES] = value.nightMode.endMinutes
+            .coerceIn(0, ReaderNightModeConfig.MINUTES_PER_DAY - 1)
     }
 
     private fun readImageReaderPreferences(prefs: Preferences): ImageReaderPreferences {
@@ -242,6 +270,11 @@ class ThemePreferencesStore(
         val KEY_BOOK_STATUS_BAR_LEFT = stringPreferencesKey("book_status_bar_left")
         val KEY_BOOK_STATUS_BAR_CENTER = stringPreferencesKey("book_status_bar_center")
         val KEY_BOOK_STATUS_BAR_RIGHT = stringPreferencesKey("book_status_bar_right")
+        val KEY_BOOK_NIGHT_MODE_ENABLED = booleanPreferencesKey("book_night_mode_enabled")
+        val KEY_BOOK_NIGHT_MODE_WARMTH = floatPreferencesKey("book_night_mode_warmth")
+        val KEY_BOOK_NIGHT_MODE_SCHEDULE_ENABLED = booleanPreferencesKey("book_night_mode_schedule_enabled")
+        val KEY_BOOK_NIGHT_MODE_START_MINUTES = intPreferencesKey("book_night_mode_start_minutes")
+        val KEY_BOOK_NIGHT_MODE_END_MINUTES = intPreferencesKey("book_night_mode_end_minutes")
 
         val KEY_IMAGE_DIRECTION = stringPreferencesKey("image_direction")
         val KEY_IMAGE_LAYOUT_MODE = stringPreferencesKey("image_layout_mode")

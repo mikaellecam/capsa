@@ -63,6 +63,7 @@ import app.capsa.feature.reader.book.components.PaginatedEpubWebView
 import app.capsa.feature.reader.book.components.ReaderBottomHud
 import app.capsa.feature.reader.book.components.ReaderBottomStatusBar
 import app.capsa.feature.reader.book.components.ReaderChromePalette
+import app.capsa.feature.reader.book.components.ReaderNightModeState
 import app.capsa.feature.reader.book.components.ReaderNotePopover
 import app.capsa.feature.reader.book.components.ReaderSelectionMenu
 import app.capsa.feature.reader.book.components.ReaderTopBar
@@ -70,7 +71,9 @@ import app.capsa.feature.reader.book.components.ReaderTranslationPopover
 import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
+import app.capsa.feature.reader.book.components.rememberReaderNightModeState
 import app.capsa.feature.reader.book.dictionary.ExternalDictionaryLauncher
+import app.capsa.feature.reader.book.sheets.NightModeWarmthSheet
 import app.capsa.feature.reader.book.sheets.OfflineDictionarySheet
 import app.capsa.feature.reader.book.sheets.TocAndSearchSheet
 import app.capsa.feature.reader.book.sheets.TypographySettingsSheet
@@ -105,11 +108,20 @@ fun BookReaderScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var appearancePreviewPrefs by remember { mutableStateOf<BookReaderPreferences?>(null) }
+    val nightMode = rememberReaderNightModeState(
+        config = uiState.readerPrefs.nightMode,
+        isNightSheetOpen = uiState.activeSheet == ReaderSheetMode.NIGHT_MODE,
+        onUpdateNightMode = { transform ->
+            viewModel.updatePreferences { prefs ->
+                prefs.copy(nightMode = transform(prefs.nightMode))
+            }
+        },
+    )
     val isPreviewingAppearance = appearancePreviewPrefs != null &&
         uiState.activeSheet == ReaderSheetMode.TYPOGRAPHY
     val effectiveReaderPrefs = appearancePreviewPrefs ?: uiState.readerPrefs
-    val effectiveHudOverview = uiState.hudVisible && !isPreviewingAppearance
-    val palette = rememberReaderChromePalette(effectiveReaderPrefs.theme)
+    val effectiveHudOverview = uiState.hudVisible && !isPreviewingAppearance && !nightMode.isPreviewingWarmth
+    val palette = rememberReaderChromePalette(effectiveReaderPrefs.theme, nightMode.animatedWarmth)
     val epubController = remember(workId) { PaginatedEpubController() }
     val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
@@ -133,6 +145,7 @@ fun BookReaderScreen(
         workId = workId,
         uiState = uiState,
         effectiveReaderPrefs = effectiveReaderPrefs,
+        effectiveNightWarmth = nightMode.animatedWarmth,
         effectiveHudOverview = effectiveHudOverview,
         installedFonts = installedFonts,
         fontManager = fontManager,
@@ -149,6 +162,7 @@ fun BookReaderScreen(
         ReaderCanvasContent(
             uiState = uiState,
             effectiveHudOverview = effectiveHudOverview,
+            nightModeWarmth = nightMode.animatedWarmth,
             palette = palette,
             epubController = epubController,
             viewModel = viewModel,
@@ -252,6 +266,7 @@ fun BookReaderScreen(
                 tocEntries = uiState.tocEntries,
                 overallProgressFraction = uiState.overallProgressFraction,
                 palette = palette,
+                isNightModeActive = nightMode.isActive,
                 onSeekChapterPage = { target ->
                     if (uiState.isPdf) {
                         viewModel.selectUnit(target)
@@ -273,6 +288,8 @@ fun BookReaderScreen(
                         prefs.copy(fontSizeSp = (prefs.fontSizeSp + 1.5f).coerceIn(12f, 32f))
                     }
                 },
+                onToggleNightMode = nightMode.toggle,
+                onOpenNightModeWarmth = { viewModel.setActiveSheet(ReaderSheetMode.NIGHT_MODE) },
                 onOpenAppearance = { viewModel.setActiveSheet(ReaderSheetMode.TYPOGRAPHY) },
             )
         }
@@ -303,6 +320,7 @@ fun BookReaderScreen(
     ReaderModalSheets(
         uiState = uiState,
         effectiveReaderPrefs = effectiveReaderPrefs,
+        nightMode = nightMode,
         palette = palette,
         context = context,
         viewModel = viewModel,
@@ -312,6 +330,7 @@ fun BookReaderScreen(
             viewModel.updatePreferences { committed }
         },
         onCancelPreviewPreferences = { appearancePreviewPrefs = null },
+        onOpenEbookReadingSettings = onOpenEbookReadingSettings,
         onOpenDictionaries = onOpenDictionaries,
     )
 }
@@ -321,13 +340,14 @@ private fun BookReaderSideEffects(
     workId: String,
     uiState: BookReaderUiState,
     effectiveReaderPrefs: BookReaderPreferences,
+    effectiveNightWarmth: Float,
     effectiveHudOverview: Boolean,
     installedFonts: List<InstalledFont>,
     fontManager: CapsaFontManager,
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
 ) {
-    LaunchedEffect(effectiveReaderPrefs, installedFonts) {
+    LaunchedEffect(effectiveReaderPrefs, effectiveNightWarmth, installedFonts) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
             val installedFont = fontManager.findInstalledFont(effectiveReaderPrefs.fontFamily)
             val fontFaceCss = fontManager.buildReaderFontFaceCss(effectiveReaderPrefs.fontFamily)
@@ -335,6 +355,7 @@ private fun BookReaderSideEffects(
                 preferences = effectiveReaderPrefs,
                 installedFont = installedFont,
                 fontFaceCss = fontFaceCss,
+                nightModeWarmth = effectiveNightWarmth,
             )
         }
     }
@@ -595,6 +616,7 @@ private fun ReaderAnnotationOverlays(
 private fun ReaderCanvasContent(
     uiState: BookReaderUiState,
     effectiveHudOverview: Boolean,
+    nightModeWarmth: Float,
     palette: ReaderChromePalette,
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
@@ -634,6 +656,7 @@ private fun ReaderCanvasContent(
                 renderer = content.renderer,
                 pageIndex = uiState.currentIndex,
                 canvasBg = palette.canvasBg,
+                nightModeWarmth = nightModeWarmth,
                 onToggleHud = viewModel::toggleHud,
                 onPrevPage = {
                     if (uiState.currentIndex > 0) viewModel.selectUnit(uiState.currentIndex - 1)
@@ -735,12 +758,14 @@ private fun StatusFeedbackPill(
 private fun ReaderModalSheets(
     uiState: BookReaderUiState,
     effectiveReaderPrefs: BookReaderPreferences,
+    nightMode: ReaderNightModeState,
     palette: ReaderChromePalette,
     context: Context,
     viewModel: BookReaderViewModel,
     onPreviewPreferences: (BookReaderPreferences) -> Unit,
     onCommitPreviewPreferences: (BookReaderPreferences) -> Unit,
     onCancelPreviewPreferences: () -> Unit,
+    onOpenEbookReadingSettings: () -> Unit,
     onOpenDictionaries: () -> Unit,
 ) {
     when (uiState.activeSheet) {
@@ -757,6 +782,22 @@ private fun ReaderModalSheets(
                 onCancelPreviewPreferences = onCancelPreviewPreferences,
                 onDismiss = {
                     onCancelPreviewPreferences()
+                    viewModel.setActiveSheet(ReaderSheetMode.NONE)
+                },
+            )
+        }
+        ReaderSheetMode.NIGHT_MODE -> {
+            NightModeWarmthSheet(
+                config = uiState.readerPrefs.nightMode,
+                isNightModeActive = nightMode.isActive,
+                palette = palette,
+                onToggleNightMode = nightMode.toggle,
+                onPreviewWarmth = nightMode.previewWarmth,
+                onCommitWarmth = nightMode.commitWarmth,
+                onCancelPreview = nightMode.cancelPreview,
+                onOpenSettings = onOpenEbookReadingSettings,
+                onDismiss = {
+                    nightMode.cancelPreview()
                     viewModel.setActiveSheet(ReaderSheetMode.NONE)
                 },
             )

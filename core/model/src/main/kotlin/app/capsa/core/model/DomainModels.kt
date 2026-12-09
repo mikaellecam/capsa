@@ -316,6 +316,43 @@ data class ReaderStatusBarConfig(
 }
 
 @Serializable
+data class ReaderNightModeConfig(
+    val enabled: Boolean = false,
+    val warmth: Float = 0.45f,
+    val scheduleEnabled: Boolean = false,
+    val startMinutes: Int = DEFAULT_START_MINUTES,
+    val endMinutes: Int = DEFAULT_END_MINUTES,
+) {
+    fun isWithinSchedule(nowMinutesOfDay: Int): Boolean {
+        val now = nowMinutesOfDay.coerceIn(0, MINUTES_PER_DAY - 1)
+        val start = startMinutes.coerceIn(0, MINUTES_PER_DAY - 1)
+        val end = endMinutes.coerceIn(0, MINUTES_PER_DAY - 1)
+        return when {
+            start == end -> true
+            start < end -> now in start until end
+            else -> now >= start || now < end
+        }
+    }
+
+    fun isActiveAt(
+        nowMinutesOfDay: Int,
+        scheduleOverrideActive: Boolean? = null,
+    ): Boolean = if (scheduleEnabled) {
+        scheduleOverrideActive ?: isWithinSchedule(nowMinutesOfDay)
+    } else {
+        enabled
+    }
+
+    companion object {
+        const val MINUTES_PER_DAY = 24 * 60
+        const val DEFAULT_START_MINUTES = 22 * 60
+        const val DEFAULT_END_MINUTES = 7 * 60
+        const val MIN_WARMTH = 0.10f
+        const val MAX_WARMTH = 1.0f
+    }
+}
+
+@Serializable
 data class BookReaderPreferences(
     val fontFamily: String = "Literata",
     val fontSizeSp: Float = 18f,
@@ -327,6 +364,7 @@ data class BookReaderPreferences(
     val pageTurnAnimation: BookPageTurnAnimation = BookPageTurnAnimation.SLIDE,
     val progressBarMode: BookProgressBarMode = BookProgressBarMode.BOOK,
     val statusBar: ReaderStatusBarConfig = ReaderStatusBarConfig(),
+    val nightMode: ReaderNightModeConfig = ReaderNightModeConfig(),
 )
 
 @Serializable
