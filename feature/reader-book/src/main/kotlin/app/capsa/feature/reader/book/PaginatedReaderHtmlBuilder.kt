@@ -20,6 +20,8 @@ fun buildStyledReaderHtml(
     startAtEnd: Boolean = false,
     installedFont: InstalledFont? = null,
     customFontFaceCss: String = "",
+    prevChapter: NeighborChapterPreview? = null,
+    nextChapter: NeighborChapterPreview? = null,
 ): String {
     val palette = readerHtmlPalette(preferences.theme)
     val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily, installedFont)
@@ -30,14 +32,22 @@ fun buildStyledReaderHtml(
 
     val decoratedBody = applyChapterHighlights(chapterBodyHtml, highlights)
     val isImageChapter = isImageOnlyChapter(decoratedBody)
-    val hasKicker = decoratedBody.contains("""class="chapter-kicker"""")
-    val headerHtml = if (!isImageChapter && !hasKicker && chapterTitle.isNotBlank()) {
-        val escapedTitle = EpubXmlParsers.escapeHtml(chapterTitle.uppercase(Locale.ROOT))
-        """<div class="chapter-kicker">$escapedTitle</div>"""
-    } else {
-        ""
-    }
+    val headerHtml = buildChapterHeaderHtml(chapterTitle, decoratedBody, isImageChapter)
     val mainClassAttr = if (isImageChapter) """ class="image-chapter"""" else ""
+    val prevPeekHtml = prevChapter?.let {
+        buildNeighborPeekHtml(
+            viewportId = "capsa-prev-chapter-peek",
+            endSentinelId = "capsa-prev-peek-end",
+            preview = it,
+        )
+    }.orEmpty()
+    val nextPeekHtml = nextChapter?.let {
+        buildNeighborPeekHtml(
+            viewportId = "capsa-next-chapter-peek",
+            endSentinelId = null,
+            preview = it,
+        )
+    }.orEmpty()
     val styleBlock = buildReaderCss(
         palette = palette,
         cssFontFamily = cssFontFamily,
@@ -69,9 +79,9 @@ fun buildStyledReaderHtml(
         <body>
           <div id="capsa-viewport">
             <div id="capsa-cards-track">
-              <div id="capsa-card-prev" class="capsa-page-card"></div>
+              <div id="capsa-card-prev" class="capsa-page-card">$prevPeekHtml</div>
               <div id="capsa-card-curr" class="capsa-page-card"></div>
-              <div id="capsa-card-next" class="capsa-page-card"></div>
+              <div id="capsa-card-next" class="capsa-page-card">$nextPeekHtml</div>
             </div>
             <main id="capsa-pages"$mainClassAttr>
               $headerHtml
@@ -83,6 +93,40 @@ fun buildStyledReaderHtml(
           $scriptBlock
         </body>
         </html>
+    """.trimIndent()
+}
+
+private fun buildChapterHeaderHtml(
+    chapterTitle: String,
+    bodyHtml: String,
+    isImageChapter: Boolean,
+): String {
+    val hasKicker = bodyHtml.contains("""class="chapter-kicker"""")
+    return if (!isImageChapter && !hasKicker && chapterTitle.isNotBlank()) {
+        val escapedTitle = EpubXmlParsers.escapeHtml(chapterTitle.uppercase(Locale.ROOT))
+        """<div class="chapter-kicker">$escapedTitle</div>"""
+    } else {
+        ""
+    }
+}
+
+private fun buildNeighborPeekHtml(
+    viewportId: String,
+    endSentinelId: String?,
+    preview: NeighborChapterPreview,
+): String {
+    val isImage = isImageOnlyChapter(preview.bodyHtml)
+    val header = buildChapterHeaderHtml(preview.title, preview.bodyHtml, isImage)
+    val imageClass = if (isImage) " image-chapter" else ""
+    val endTag = endSentinelId?.let { """<span id="$it" class="capsa-peek-end"></span>""" }.orEmpty()
+    return """
+        <div id="$viewportId" class="capsa-peek-viewport">
+          <div class="capsa-peek-columns$imageClass">
+            $header
+            ${preview.bodyHtml}
+            $endTag
+          </div>
+        </div>
     """.trimIndent()
 }
 
@@ -191,6 +235,7 @@ private fun buildPaginatorScript(
     appendLine("""<script nonce="$scriptNonce">""")
     appendLine("  (function() {")
     appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd, pageTurnAnimationName))
+    appendLine(buildCardsAndTransformJs())
     appendLine(buildPageTurnJs())
     appendLine(buildViewportModeJs())
     appendLine(buildSelectionJs())
@@ -213,6 +258,11 @@ private fun buildPaginatorCoreJs(
     const cardPrevEl = document.getElementById('capsa-card-prev');
     const cardCurrEl = document.getElementById('capsa-card-curr');
     const cardNextEl = document.getElementById('capsa-card-next');
+    const prevPeekEl = document.getElementById('capsa-prev-chapter-peek');
+    const nextPeekEl = document.getElementById('capsa-next-chapter-peek');
+    const prevPeekEndEl = document.getElementById('capsa-prev-peek-end');
+    const hasPrevChapter = !!prevPeekEl;
+    const hasNextChapter = !!nextPeekEl;
     const turnShadowEl = document.getElementById('capsa-turn-shadow');
     const endEl = document.getElementById('capsa-end');
     let currentPage = 0;
@@ -229,10 +279,6 @@ private fun buildPaginatorCoreJs(
       return Math.max(1, Math.floor(window.innerWidth || document.documentElement.clientWidth || 1));
     }
 
-    function pageStride() {
-      return vw() + PAGE_GAP;
-    }
-
     function syncViewportDims() {
       const w = vw();
       const h = Math.max(1, Math.floor(window.innerHeight || document.documentElement.clientHeight || 1));
@@ -242,21 +288,48 @@ private fun buildPaginatorCoreJs(
       return w;
     }
 
+    function measureColumnCount(containerEl, sentinelEl, w) {
+      const stride = w + PAGE_GAP;
+      void containerEl.offsetWidth;
+      const boxRect = containerEl.getBoundingClientRect();
+      const endRect = sentinelEl.getBoundingClientRect();
+      const scale = Math.max(0.1, boxRect.width / w);
+      const relX = (endRect.left - boxRect.left) / scale;
+      const bySentinel = Math.floor(Math.max(0, relX - 1) / stride) + 1;
+      const byScroll = Math.floor(Math.max(0, containerEl.scrollWidth - (marginPx * 2) - 1) / stride) + 1;
+      return Math.max(1, bySentinel, byScroll);
+    }
+
     function computeTotalPages() {
       const w = syncViewportDims();
-      const stride = w + PAGE_GAP;
-      void pagesEl.offsetWidth;
-      const pagesRect = pagesEl.getBoundingClientRect();
-      const endRect = endEl.getBoundingClientRect();
-      const relX = endRect.left - pagesRect.left;
-      const bySentinel = Math.floor(Math.max(0, relX - 1) / stride) + 1;
-      const byScroll = Math.floor(Math.max(0, pagesEl.scrollWidth - (marginPx * 2) - 1) / stride) + 1;
-      return Math.max(1, bySentinel, byScroll);
+      return measureColumnCount(pagesEl, endEl, w);
     }
 
     function notify() {
       if (window.CapsaBridge && window.CapsaBridge.onPaginationChanged) {
         window.CapsaBridge.onPaginationChanged(currentPage, totalPages);
+      }
+    }
+""".trimIndent()
+
+private fun buildCardsAndTransformJs(): String = """
+    function syncNeighborPeeks(w) {
+      const stride = w + PAGE_GAP;
+      if (prevPeekEl) {
+        if (currentPage === 0) {
+          prevPeekEl.style.display = 'block';
+          const prevCols = prevPeekEl.firstElementChild;
+          if (prevCols && prevPeekEndEl) {
+            prevCols.style.transform = 'none';
+            const prevTotal = measureColumnCount(prevCols, prevPeekEndEl, w);
+            prevCols.style.transform = 'translate3d(' + Math.round(-(prevTotal - 1) * stride) + 'px, 0, 0)';
+          }
+        } else {
+          prevPeekEl.style.display = 'none';
+        }
+      }
+      if (nextPeekEl) {
+        nextPeekEl.style.display = (currentPage === totalPages - 1) ? 'block' : 'none';
       }
     }
 
@@ -273,9 +346,10 @@ private fun buildPaginatorCoreJs(
         el.style.left = (pageIdx * stride) + 'px';
         el.style.width = w + 'px';
       };
-      place(cardPrevEl, currentPage - 1, currentPage > 0);
+      place(cardPrevEl, currentPage - 1, currentPage > 0 || hasPrevChapter);
       place(cardCurrEl, currentPage, true);
-      place(cardNextEl, currentPage + 1, currentPage < totalPages - 1);
+      place(cardNextEl, currentPage + 1, currentPage < totalPages - 1 || hasNextChapter);
+      syncNeighborPeeks(w);
     }
 
     function setTurnShadow(strength, fromRight) {
@@ -372,8 +446,15 @@ private fun buildPageTurnJs(): String = """
 
     function drag(dx) {
       let effective = dx;
-      if ((currentPage === 0 && dx > 0) || (currentPage === totalPages - 1 && dx < 0)) {
+      const atBookStart = currentPage === 0 && !hasPrevChapter && dx > 0;
+      const atBookEnd = currentPage === totalPages - 1 && !hasNextChapter && dx < 0;
+      if (atBookStart || atBookEnd) {
         effective = dx * 0.38;
+      }
+      const crossingSection = (currentPage === 0 && hasPrevChapter && dx > 0) ||
+        (currentPage === totalPages - 1 && hasNextChapter && dx < 0);
+      if (cardsTrackEl && !hudOverviewActive) {
+        cardsTrackEl.style.opacity = crossingSection ? '1' : '';
       }
       const w = vw();
       if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive) {
@@ -441,6 +522,7 @@ private fun buildViewportModeJs(): String = """
       const w = vw();
       const threshold = Math.min(w * 0.16, 84);
       pagesEl.style.opacity = '1';
+      if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '';
       setTurnShadow(0, dx < 0);
       if (dx < -threshold || velocityX < -520) {
         nextPage();

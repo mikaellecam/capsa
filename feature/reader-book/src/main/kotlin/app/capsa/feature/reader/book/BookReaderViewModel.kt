@@ -99,6 +99,8 @@ internal class BookReaderViewModel(
     private var latestAnnotations: List<Annotation> = emptyList()
     private var latestPrefs: BookReaderPreferences = BookReaderPreferences()
     private var latestRawHtml: String? = null
+    private var latestPrevChapter: NeighborChapterPreview? = null
+    private var latestNextChapter: NeighborChapterPreview? = null
     private var latestHighlights: List<ChapterHighlightDecoration> = emptyList()
     private var skipNextHighlightHtmlRebuild = false
     private var openChapterAtEnd = false
@@ -363,6 +365,8 @@ internal class BookReaderViewModel(
             startAtEnd = false,
             installedFont = installedFont,
             customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
+            prevChapter = latestPrevChapter,
+            nextChapter = latestNextChapter,
         )
     }
 
@@ -488,8 +492,30 @@ internal class BookReaderViewModel(
 
         chapterLoadJob?.cancel()
         latestRawHtml = null
+        latestPrevChapter = null
+        latestNextChapter = null
         chapterLoadJob = viewModelScope.launch {
             val rawHtml = content.engine.loadChapterHtml(safeIndex)
+            val prevChapter = if (safeIndex > 0) {
+                runCatching {
+                    NeighborChapterPreview(
+                        title = resolveUnitLabel(content, safeIndex - 1, totalUnits),
+                        bodyHtml = content.engine.loadChapterHtml(safeIndex - 1),
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
+            val nextChapter = if (safeIndex < totalUnits - 1) {
+                runCatching {
+                    NeighborChapterPreview(
+                        title = resolveUnitLabel(content, safeIndex + 1, totalUnits),
+                        bodyHtml = content.engine.loadChapterHtml(safeIndex + 1),
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
             val highlights = computeChapterHighlights(latestAnnotations, safeIndex, latestDbChapters)
             val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
             val styled = buildStyledReaderHtml(
@@ -500,8 +526,12 @@ internal class BookReaderViewModel(
                 startAtEnd = openChapterAtEnd,
                 installedFont = installedFont,
                 customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
+                prevChapter = prevChapter,
+                nextChapter = nextChapter,
             )
             latestRawHtml = rawHtml
+            latestPrevChapter = prevChapter
+            latestNextChapter = nextChapter
             latestHighlights = highlights
             skipNextHighlightHtmlRebuild = false
             _uiState.update { it.copy(styledHtml = styled) }

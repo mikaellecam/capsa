@@ -49,4 +49,20 @@ class PaginatedReaderHtmlBuilderTest {
         assertTrue(html.contains("setHudOverview"))
         assertTrue(html.contains("let pageTurnAnim = 'CURL_3D';"))
     }
+
+    @Test
+    fun `renders neighbor chapter peek containers across section boundaries`() {
+        val html = buildStyledReaderHtml(
+            chapterTitle = "Chapter 2",
+            chapterBodyHtml = "<p>Opening line of chapter two.</p>",
+            preferences = BookReaderPreferences(),
+            prevChapter = NeighborChapterPreview("Chapter 1", "<p>Final line of chapter one.</p>"),
+            nextChapter = NeighborChapterPreview("Chapter 3", "<p>First line of chapter three.</p>"),
+        )
+
+        assertTrue(html.contains("""id="capsa-prev-chapter-peek""""))
+        assertTrue(html.contains("Final line of chapter one."))
+        assertTrue(html.contains("""id="capsa-next-chapter-peek""""))
+        assertTrue(html.contains("First line of chapter three."))
+    }
 }

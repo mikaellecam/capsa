@@ -98,6 +98,7 @@ internal fun buildReaderCss(
     safeMargin: Int,
 ): String = buildString {
     appendLine(buildReaderLayoutCss(palette, cssFontFamily, safeFontSize, safeLineHeight, safeMargin))
+    appendLine(buildReaderOverviewCss())
     appendLine(buildReaderTypographyCss())
     append(buildReaderHighlightCss())
 }
@@ -166,6 +167,31 @@ private fun buildReaderLayoutCss(
       transform-origin: center center;
       will-change: transform;
     }
+    #capsa-pages {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--page-w);
+      height: var(--page-h);
+      box-sizing: border-box;
+      padding: var(--pad-top) var(--margin-x) var(--pad-bottom) var(--margin-x);
+      column-width: calc(var(--page-w) - (var(--margin-x) * 2));
+      -webkit-column-width: calc(var(--page-w) - (var(--margin-x) * 2));
+      column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
+      -webkit-column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
+      column-fill: auto;
+      -webkit-column-fill: auto;
+      will-change: transform, opacity;
+      z-index: 1;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    #capsa-pages * {
+      max-width: 100% !important;
+    }
+""".trimIndent()
+
+private fun buildReaderOverviewCss(): String = """
     html.hud-overview, body.hud-overview {
       background-color: var(--overview-bg);
     }
@@ -192,17 +218,19 @@ private fun buildReaderLayoutCss(
       background-color: var(--bg);
       border-radius: 14px;
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(128, 128, 140, 0.12);
+      overflow: hidden;
       display: none;
     }
-    #capsa-turn-shadow {
-      position: fixed;
+    .capsa-peek-viewport {
+      position: absolute;
       inset: 0;
+      overflow: hidden;
+      display: none;
       pointer-events: none;
-      opacity: 0;
-      z-index: 3;
-      transition: opacity 180ms ease;
+      user-select: none;
+      -webkit-user-select: none;
     }
-    #capsa-pages {
+    .capsa-peek-columns {
       position: absolute;
       top: 0;
       left: 0;
@@ -216,13 +244,25 @@ private fun buildReaderLayoutCss(
       -webkit-column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
       column-fill: auto;
       -webkit-column-fill: auto;
-      will-change: transform, opacity;
-      z-index: 1;
       word-wrap: break-word;
       overflow-wrap: break-word;
     }
-    #capsa-pages * {
+    .capsa-peek-columns * {
       max-width: 100% !important;
+    }
+    .capsa-peek-end {
+      display: inline-block;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    #capsa-turn-shadow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 3;
+      transition: opacity 180ms ease;
     }
 """.trimIndent()
 
@@ -282,7 +322,11 @@ private fun buildReaderTypographyCss(): String = """
     #capsa-pages.image-chapter > div,
     #capsa-pages.image-chapter > p,
     #capsa-pages.image-chapter > figure,
-    #capsa-pages.image-chapter > svg {
+    #capsa-pages.image-chapter > svg,
+    .capsa-peek-columns.image-chapter > div,
+    .capsa-peek-columns.image-chapter > p,
+    .capsa-peek-columns.image-chapter > figure,
+    .capsa-peek-columns.image-chapter > svg {
       height: calc(var(--page-h) - var(--pad-top) - var(--pad-bottom) - 16px);
       width: 100%;
       margin: 0;
@@ -296,7 +340,9 @@ private fun buildReaderTypographyCss(): String = """
       -webkit-user-select: none;
     }
     #capsa-pages.image-chapter img,
-    #capsa-pages.image-chapter svg {
+    #capsa-pages.image-chapter svg,
+    .capsa-peek-columns.image-chapter img,
+    .capsa-peek-columns.image-chapter svg {
       max-width: 100% !important;
       max-height: calc(var(--page-h) - var(--pad-top) - var(--pad-bottom) - 16px) !important;
       width: auto !important;

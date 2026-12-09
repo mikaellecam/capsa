@@ -112,6 +112,11 @@ data class ChapterHighlightDecoration(
     val hasNote: Boolean = false,
 )
 
+data class NeighborChapterPreview(
+    val title: String,
+    val bodyHtml: String,
+)
+
 internal fun highlightColorHexToCssClass(colorHex: String?): String =
     when (colorHex?.uppercase(Locale.ROOT)) {
         "#7FA68E" -> "annotation-sage"
