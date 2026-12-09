@@ -154,6 +154,7 @@ internal fun ReaderTopBar(
                 ) {
                     InlineSearchInputField(
                         query = searchQuery,
+                        placeholder = "Search in book…",
                         palette = palette,
                         onQueryChange = onSearchQueryChange,
                         onClose = onCloseSearch,
@@ -305,11 +306,13 @@ private fun TopBarNormalContent(
 }
 
 @Composable
-private fun InlineSearchInputField(
+internal fun InlineSearchInputField(
     query: String,
+    placeholder: String,
     palette: ReaderChromePalette,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -317,7 +320,7 @@ private fun InlineSearchInputField(
         runCatching { focusRequester.requestFocus() }
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(end = 10.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -336,7 +339,7 @@ private fun InlineSearchInputField(
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = "Search in book…",
+                    text = placeholder,
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,

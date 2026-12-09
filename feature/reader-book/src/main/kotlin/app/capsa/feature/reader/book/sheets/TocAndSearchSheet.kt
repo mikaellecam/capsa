@@ -1,7 +1,13 @@
 package app.capsa.feature.reader.book.sheets
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.capsa.core.model.Annotation
 import app.capsa.core.model.AnnotationType
 import app.capsa.core.model.BookChapterEntry
+import app.capsa.feature.reader.book.components.InlineSearchInputField
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 
 private enum class SummarySheetTab {
@@ -71,7 +79,37 @@ internal fun TocAndSearchSheet(
     modifier: Modifier = Modifier,
 ) {
     var activeTab by remember { mutableStateOf(SummarySheetTab.CONTENTS) }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val blockTouchSource = remember { MutableInteractionSource() }
+    val normalizedQuery = searchQuery.trim()
+
+    val filteredChapters = remember(chapters, normalizedQuery) {
+        if (normalizedQuery.isEmpty()) {
+            chapters
+        } else {
+            chapters.filter { it.title.contains(normalizedQuery, ignoreCase = true) }
+        }
+    }
+    val filteredAnnotations = remember(annotations, normalizedQuery) {
+        if (normalizedQuery.isEmpty()) {
+            annotations
+        } else {
+            annotations.filter { ann ->
+                ann.noteText?.contains(normalizedQuery, ignoreCase = true) == true ||
+                    ann.quoteText?.contains(normalizedQuery, ignoreCase = true) == true
+            }
+        }
+    }
+
+    val closeSearch = {
+        isSearchExpanded = false
+        searchQuery = ""
+    }
+
+    BackHandler(enabled = isSearchExpanded) {
+        closeSearch()
+    }
 
     Column(
         modifier = modifier
@@ -90,8 +128,13 @@ internal fun TocAndSearchSheet(
             bookTitle = bookTitle,
             chapterCount = chapters.size,
             annotationCount = annotations.size,
+            isSearchExpanded = isSearchExpanded,
+            searchQuery = searchQuery,
             palette = palette,
             onBack = onDismiss,
+            onOpenSearch = { isSearchExpanded = true },
+            onCloseSearch = closeSearch,
+            onSearchQueryChange = { searchQuery = it },
         )
 
         Column(
@@ -102,7 +145,9 @@ internal fun TocAndSearchSheet(
         ) {
             SummarySheetTabBar(
                 activeTab = activeTab,
-                annotationCount = annotations.size,
+                isFiltering = normalizedQuery.isNotEmpty(),
+                chapterMatchCount = filteredChapters.size,
+                annotationCount = filteredAnnotations.size,
                 palette = palette,
                 onSelectTab = { activeTab = it },
             )
@@ -120,7 +165,8 @@ internal fun TocAndSearchSheet(
                     when (tab) {
                         SummarySheetTab.CONTENTS -> {
                             ChapterListContent(
-                                chapters = chapters,
+                                chapters = filteredChapters,
+                                searchQuery = normalizedQuery,
                                 chapterPageCounts = chapterPageCounts,
                                 currentIndex = currentIndex,
                                 palette = palette,
@@ -129,12 +175,13 @@ internal fun TocAndSearchSheet(
                         }
                         SummarySheetTab.NOTES -> {
                             AnnotationsTabContent(
-                                annotations = annotations,
+                                annotations = filteredAnnotations,
                                 currentChapterLabel = currentChapterLabel,
                                 palette = palette,
                                 onJumpToAnnotation = onJumpToAnnotation,
                                 onAddAnnotation = onAddAnnotation,
                                 onDeleteAnnotation = onDeleteAnnotation,
+                                searchQuery = normalizedQuery,
                             )
                         }
                     }
@@ -149,8 +196,13 @@ private fun SummaryPageTopBar(
     bookTitle: String,
     chapterCount: Int,
     annotationCount: Int,
+    isSearchExpanded: Boolean,
+    searchQuery: String,
     palette: ReaderChromePalette,
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
 ) {
     val notesSuffix = when (annotationCount) {
         0 -> ""
@@ -164,33 +216,79 @@ private fun SummaryPageTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+        IconButton(
+            onClick = if (isSearchExpanded) onCloseSearch else onBack,
+            modifier = Modifier.size(48.dp),
+        ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back to book",
+                contentDescription = if (isSearchExpanded) "Close search" else "Back to book",
                 tint = palette.onSurface,
             )
         }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd,
         ) {
-            Text(
-                text = bookTitle,
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "$chapterCount chapters$notesSuffix",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !isSearchExpanded,
+                enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 110)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = bookTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "$chapterCount chapters$notesSuffix",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = onOpenSearch, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search chapters and notes",
+                            tint = palette.onSurface,
+                        )
+                    }
+                }
+            }
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isSearchExpanded,
+                enter = expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                exit = shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
+            ) {
+                InlineSearchInputField(
+                    query = searchQuery,
+                    placeholder = "Search chapters & notes…",
+                    palette = palette,
+                    onQueryChange = onSearchQueryChange,
+                    onClose = onCloseSearch,
+                )
+            }
         }
     }
 }
@@ -198,13 +296,20 @@ private fun SummaryPageTopBar(
 @Composable
 private fun SummarySheetTabBar(
     activeTab: SummarySheetTab,
+    isFiltering: Boolean,
+    chapterMatchCount: Int,
     annotationCount: Int,
     palette: ReaderChromePalette,
     onSelectTab: (SummarySheetTab) -> Unit,
 ) {
-    val notesLabel = if (annotationCount > 0) "Notes ($annotationCount)" else "Notes"
+    val contentsLabel = if (isFiltering) "Contents ($chapterMatchCount)" else "Contents"
+    val notesLabel = when {
+        isFiltering -> "Notes ($annotationCount)"
+        annotationCount > 0 -> "Notes ($annotationCount)"
+        else -> "Notes"
+    }
     val tabs = listOf(
-        Triple(SummarySheetTab.CONTENTS, "Contents", Icons.AutoMirrored.Rounded.FormatListBulleted),
+        Triple(SummarySheetTab.CONTENTS, contentsLabel, Icons.AutoMirrored.Rounded.FormatListBulleted),
         Triple(SummarySheetTab.NOTES, notesLabel, Icons.Rounded.Bookmarks),
     )
     Row(
@@ -268,11 +373,47 @@ private fun SummaryTabPill(
 @Composable
 private fun ChapterListContent(
     chapters: List<BookChapterEntry>,
+    searchQuery: String,
     chapterPageCounts: Map<Int, Int>,
     currentIndex: Int,
     palette: ReaderChromePalette,
     onSelectChapter: (Int) -> Unit,
 ) {
+    if (searchQuery.isNotEmpty()) {
+        if (chapters.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "No chapters matching \"$searchQuery\".",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            return
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
+        ) {
+            items(chapters, key = { "${it.index}:${it.href}" }) { entry ->
+                TocChapterRow(
+                    entry = entry,
+                    pageCount = chapterPageCounts[entry.index],
+                    isCurrent = entry.index == currentIndex,
+                    isChild = false,
+                    palette = palette,
+                    onClick = { onSelectChapter(entry.index) },
+                )
+            }
+        }
+        return
+    }
+
     val childrenByParent = remember(chapters) {
         chapters.filter { it.parentIndex != null }.groupBy { it.parentIndex!! }
     }

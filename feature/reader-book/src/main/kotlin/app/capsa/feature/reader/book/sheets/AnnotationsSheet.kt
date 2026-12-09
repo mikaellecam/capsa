@@ -65,6 +65,7 @@ internal fun AnnotationsTabContent(
     onJumpToAnnotation: (Annotation) -> Unit,
     onAddAnnotation: (AnnotationType, String, String, String) -> Unit,
     onDeleteAnnotation: (String) -> Unit,
+    searchQuery: String = "",
 ) {
     var showComposer by remember { mutableStateOf(false) }
 
@@ -99,7 +100,11 @@ internal fun AnnotationsTabContent(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "No highlights, notes, or bookmarks yet for this title.",
+                    text = if (searchQuery.isNotEmpty()) {
+                        "No notes matching \"$searchQuery\"."
+                    } else {
+                        "No highlights, notes, or bookmarks yet for this title."
+                    },
                     color = palette.muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )
