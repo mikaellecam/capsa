@@ -143,9 +143,12 @@ internal object EpubArchiveLoader {
         return spineItems.mapIndexed { index, item ->
             val normalizedHref = item.href.substringBefore('#').lowercase(Locale.ROOT)
             val meta = tocLabels[normalizedHref]
-            val heading = EpubXmlParsers.extractHeadingFromHtml(
-                readZipText(zip, entries, item.href, MAX_HEADING_SCAN_BYTES),
-            )
+            // Only decompress chapter XHTML for heading fallback when the TOC has no label.
+            val title = meta?.label
+                ?: EpubXmlParsers.extractHeadingFromHtml(
+                    readZipText(zip, entries, item.href, MAX_HEADING_SCAN_BYTES),
+                )
+                ?: "Chapter ${index + 1}"
             val parentIdx = meta?.parentHref
                 ?.substringBefore('#')
                 ?.lowercase(Locale.ROOT)
@@ -153,7 +156,7 @@ internal object EpubArchiveLoader {
                 ?.takeIf { it != index }
             BookChapterEntry(
                 index = index,
-                title = meta?.label ?: heading ?: "Chapter ${index + 1}",
+                title = title,
                 href = item.href,
                 parentIndex = parentIdx,
             )

@@ -14,7 +14,10 @@ import app.capsa.core.model.MediaType
 import app.capsa.core.model.Work
 import app.capsa.feature.reader.book.dictionary.BookReaderDictionaryController
 import app.capsa.feature.reader.book.translation.BookReaderTranslationController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
@@ -129,7 +133,7 @@ internal class BookReaderViewModel(
             it.copy(
                 activeSheet = mode,
                 activeInlineNote = null,
-                tocInitialSearchQuery = if (mode == ReaderSheetMode.TOC_AND_SEARCH) initialTocSearch else "",
+                tocInitialSearchQuery = if (mode == ReaderSheetMode.SEARCH) initialTocSearch else "",
             )
         }
     }
@@ -465,8 +469,10 @@ internal class BookReaderViewModel(
             )
         }
         closeActiveBookContent(previousContent)
+        onUnitActivated(resolved, safeIndex, totalUnits, unitLabel)
         if (resolved is ActiveBookContent.Epub && resolved.engine is LocalEpubReaderEngine) {
-            viewModelScope.launch {
+            viewModelScope.launch(Dispatchers.IO) {
+                delay(CHAPTER_METADATA_SYNC_DELAY_MS)
                 BookReaderPersistence.syncEpubChaptersMetadata(
                     repository = repository,
                     engine = resolved.engine,
@@ -474,7 +480,6 @@ internal class BookReaderViewModel(
                 )
             }
         }
-        onUnitActivated(resolved, safeIndex, totalUnits, unitLabel)
     }
 
     private fun openUnit(
@@ -556,53 +561,66 @@ internal class BookReaderViewModel(
         latestPrevChapter = null
         latestNextChapter = null
         chapterLoadJob = viewModelScope.launch {
-            val rawHtml = content.engine.loadChapterHtml(safeIndex)
-            val prevChapter = if (safeIndex > 0) {
-                runCatching {
-                    NeighborChapterPreview(
-                        title = resolveUnitLabel(content, safeIndex - 1, totalUnits),
-                        bodyHtml = content.engine.loadChapterHtml(safeIndex - 1),
-                        highlights = computeChapterHighlights(
-                            latestAnnotations,
-                            safeIndex - 1,
-                            latestDbChapters,
-                        ),
-                    )
-                }.getOrNull()
-            } else {
-                null
-            }
-            val nextChapter = if (safeIndex < totalUnits - 1) {
-                runCatching {
-                    NeighborChapterPreview(
-                        title = resolveUnitLabel(content, safeIndex + 1, totalUnits),
-                        bodyHtml = content.engine.loadChapterHtml(safeIndex + 1),
-                        highlights = computeChapterHighlights(
-                            latestAnnotations,
-                            safeIndex + 1,
-                            latestDbChapters,
-                        ),
-                    )
-                }.getOrNull()
-            } else {
-                null
+            val (rawHtml, prevChapter, nextChapter) = coroutineScope {
+                val mainDeferred = async(Dispatchers.IO) {
+                    content.engine.loadChapterHtml(safeIndex)
+                }
+                val prevDeferred = if (safeIndex > 0) {
+                    async(Dispatchers.IO) {
+                        runCatching {
+                            NeighborChapterPreview(
+                                title = resolveUnitLabel(content, safeIndex - 1, totalUnits),
+                                bodyHtml = content.engine.loadChapterHtml(safeIndex - 1),
+                                highlights = computeChapterHighlights(
+                                    latestAnnotations,
+                                    safeIndex - 1,
+                                    latestDbChapters,
+                                ),
+                            )
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                val nextDeferred = if (safeIndex < totalUnits - 1) {
+                    async(Dispatchers.IO) {
+                        runCatching {
+                            NeighborChapterPreview(
+                                title = resolveUnitLabel(content, safeIndex + 1, totalUnits),
+                                bodyHtml = content.engine.loadChapterHtml(safeIndex + 1),
+                                highlights = computeChapterHighlights(
+                                    latestAnnotations,
+                                    safeIndex + 1,
+                                    latestDbChapters,
+                                ),
+                            )
+                        }.getOrNull()
+                    }
+                } else {
+                    null
+                }
+                Triple(mainDeferred.await(), prevDeferred?.await(), nextDeferred?.await())
             }
             val highlights = computeChapterHighlights(latestAnnotations, safeIndex, latestDbChapters)
             val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
-            val styled = buildStyledReaderHtml(
-                chapterTitle = unitLabel,
-                chapterBodyHtml = rawHtml,
-                preferences = latestPrefs,
-                highlights = highlights,
-                startAtEnd = openChapterAtEnd,
-                initialPageFraction = openChapterInitialFraction,
-                initialPageOffset = openChapterInitialPageOffset,
-                installedFont = installedFont,
-                customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
-                prevChapter = prevChapter,
-                nextChapter = nextChapter,
-                initialHudOverview = _uiState.value.hudVisible,
-            )
+            val fontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily)
+            val initialOverview = _uiState.value.hudVisible
+            val styled = withContext(Dispatchers.Default) {
+                buildStyledReaderHtml(
+                    chapterTitle = unitLabel,
+                    chapterBodyHtml = rawHtml,
+                    preferences = latestPrefs,
+                    highlights = highlights,
+                    startAtEnd = openChapterAtEnd,
+                    initialPageFraction = openChapterInitialFraction,
+                    initialPageOffset = openChapterInitialPageOffset,
+                    installedFont = installedFont,
+                    customFontFaceCss = fontFaceCss,
+                    prevChapter = prevChapter,
+                    nextChapter = nextChapter,
+                    initialHudOverview = initialOverview,
+                )
+            }
             latestRawHtml = rawHtml
             latestPrevChapter = prevChapter
             latestNextChapter = nextChapter
@@ -614,6 +632,7 @@ internal class BookReaderViewModel(
 
     companion object {
         private const val FEEDBACK_DURATION_MS = 2200L
+        private const val CHAPTER_METADATA_SYNC_DELAY_MS = 400L
 
         fun provideFactory(
             appContext: Context,

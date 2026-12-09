@@ -67,6 +67,7 @@ import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
 import app.capsa.feature.reader.book.dictionary.ExternalDictionaryLauncher
+import app.capsa.feature.reader.book.sheets.InBookSearchSheet
 import app.capsa.feature.reader.book.sheets.OfflineDictionarySheet
 import app.capsa.feature.reader.book.sheets.TocAndSearchSheet
 import app.capsa.feature.reader.book.sheets.TypographySettingsSheet
@@ -175,11 +176,13 @@ fun BookReaderScreen(
             ReaderTopBar(
                 bookTitle = uiState.bookTitle,
                 isBookmarked = uiState.isBookmarked,
+                canSearch = uiState.canSearchInBook,
                 palette = palette,
                 onBack = {
                     viewModel.persistSessionAndProgress()
                     onBack()
                 },
+                onOpenSearch = { viewModel.setActiveSheet(ReaderSheetMode.SEARCH) },
                 onOpenToc = { viewModel.setActiveSheet(ReaderSheetMode.TOC_AND_SEARCH) },
                 onToggleBookmark = viewModel.annotations::toggleBookmark,
                 onOpenSettings = onOpenEbookReadingSettings,
@@ -391,7 +394,7 @@ private fun ReaderAnnotationOverlays(
                 epubController.clearSelection()
                 viewModel.onSelectionChanged(null)
                 viewModel.setActiveSheet(
-                    mode = ReaderSheetMode.TOC_AND_SEARCH,
+                    mode = ReaderSheetMode.SEARCH,
                     initialTocSearch = searchPhrase,
                 )
             },
@@ -699,14 +702,21 @@ private fun ReaderModalSheets(
                 currentIndex = uiState.currentIndex,
                 currentChapterLabel = uiState.unitLabel,
                 annotations = uiState.annotations,
-                initialSearchQuery = uiState.tocInitialSearchQuery,
                 palette = palette,
-                canSearch = uiState.canSearchInBook,
-                onSearch = viewModel::searchInBook,
                 onSelectChapter = viewModel::selectUnit,
                 onJumpToAnnotation = viewModel::jumpToAnnotation,
                 onAddAnnotation = viewModel.annotations::addAnnotation,
                 onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
+                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
+            )
+        }
+        ReaderSheetMode.SEARCH -> {
+            InBookSearchSheet(
+                bookTitle = uiState.bookTitle,
+                initialQuery = uiState.tocInitialSearchQuery,
+                palette = palette,
+                onSearch = viewModel::searchInBook,
+                onSelectChapter = viewModel::selectUnit,
                 onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
             )
         }

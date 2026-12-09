@@ -19,9 +19,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,13 +56,17 @@ private val BookmarkAmberColor = Color(0xFFD4AF6A)
 internal fun ReaderTopBar(
     bookTitle: String,
     isBookmarked: Boolean,
+    canSearch: Boolean,
     palette: ReaderChromePalette,
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenToc: () -> Unit,
     onToggleBookmark: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var overflowExpanded by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -111,32 +119,85 @@ internal fun ReaderTopBar(
                 }
             }
 
+            if (canSearch) {
+                IconButton(onClick = onOpenSearch, modifier = Modifier.size(48.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "Search in book",
+                        tint = palette.onSurface,
+                    )
+                }
+            }
+
             IconButton(onClick = onOpenToc, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                    contentDescription = "Contents, notes & search",
+                    contentDescription = "Contents and notes",
                     tint = palette.onSurface,
                 )
             }
 
-            IconButton(onClick = onToggleBookmark, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = if (isBookmarked) {
-                        Icons.Rounded.Bookmark
-                    } else {
-                        Icons.Outlined.BookmarkBorder
-                    },
-                    contentDescription = if (isBookmarked) "Remove bookmark" else "Add bookmark",
-                    tint = if (isBookmarked) BookmarkAmberColor else palette.onSurface,
-                )
-            }
-
-            IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.Rounded.Settings,
-                    contentDescription = "Ebook reading settings",
-                    tint = palette.onSurface,
-                )
+            Box {
+                IconButton(
+                    onClick = { overflowExpanded = true },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "More options",
+                        tint = palette.onSurface,
+                    )
+                }
+                DropdownMenu(
+                    expanded = overflowExpanded,
+                    onDismissRequest = { overflowExpanded = false },
+                    containerColor = palette.hudSurface,
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
+                                color = palette.onSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isBookmarked) {
+                                    Icons.Rounded.Bookmark
+                                } else {
+                                    Icons.Outlined.BookmarkBorder
+                                },
+                                contentDescription = null,
+                                tint = if (isBookmarked) BookmarkAmberColor else palette.onSurface,
+                            )
+                        },
+                        onClick = {
+                            overflowExpanded = false
+                            onToggleBookmark()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "Ebook reading settings",
+                                color = palette.onSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = null,
+                                tint = palette.onSurface,
+                            )
+                        },
+                        onClick = {
+                            overflowExpanded = false
+                            onOpenSettings()
+                        },
+                    )
+                }
             }
         }
     }

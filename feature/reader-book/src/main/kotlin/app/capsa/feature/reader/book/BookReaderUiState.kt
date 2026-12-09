@@ -68,6 +68,7 @@ internal sealed interface ActiveBookContent {
 internal enum class ReaderSheetMode {
     NONE,
     TOC_AND_SEARCH,
+    SEARCH,
     TYPOGRAPHY,
     DICTIONARY,
 }

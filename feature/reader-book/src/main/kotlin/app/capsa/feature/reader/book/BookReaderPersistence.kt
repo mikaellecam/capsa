@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal object BookReaderPersistence {
 
@@ -110,8 +111,8 @@ internal object BookReaderPersistence {
         repository: CapsaRepository,
         engine: LocalEpubReaderEngine,
         dbChapters: List<Chapter>,
-    ) {
-        if (dbChapters.isEmpty() || engine.chapters.isEmpty()) return
+    ) = withContext(Dispatchers.IO) {
+        if (dbChapters.isEmpty() || engine.chapters.isEmpty()) return@withContext
         val now = System.currentTimeMillis()
         val updated = dbChapters.mapIndexedNotNull { idx, chapter ->
             val parsed = engine.chapters.getOrNull(idx) ?: return@mapIndexedNotNull null
