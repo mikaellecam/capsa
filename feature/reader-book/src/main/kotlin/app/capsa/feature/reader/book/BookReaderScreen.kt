@@ -201,7 +201,6 @@ fun BookReaderScreen(
                 },
                 onOpenToc = { viewModel.setActiveSheet(ReaderSheetMode.TOC_AND_SEARCH) },
                 onToggleBookmark = viewModel.annotations::toggleBookmark,
-                onOpenDictionary = { viewModel.setActiveSheet(ReaderSheetMode.DICTIONARY) },
             )
         }
 
@@ -232,29 +231,12 @@ fun BookReaderScreen(
                 currentVirtualPage = uiState.currentVirtualPage,
                 totalVirtualPages = uiState.totalVirtualPages,
                 overallProgressFraction = uiState.overallProgressFraction,
-                preferences = uiState.readerPrefs,
                 palette = palette,
                 onSeekPage = { target ->
                     if (uiState.isPdf) {
                         viewModel.selectUnit(target)
                     } else {
                         epubController.goToPage(target, animated = false)
-                    }
-                },
-                onPrevPage = {
-                    if (uiState.isPdf) {
-                        if (uiState.currentIndex > 0) viewModel.selectUnit(uiState.currentIndex - 1)
-                    } else {
-                        epubController.prevPage()
-                    }
-                },
-                onNextPage = {
-                    if (uiState.isPdf) {
-                        if (uiState.currentIndex < uiState.totalUnits - 1) {
-                            viewModel.selectUnit(uiState.currentIndex + 1)
-                        }
-                    } else {
-                        epubController.nextPage()
                     }
                 },
                 onDecreaseFont = {
@@ -267,10 +249,7 @@ fun BookReaderScreen(
                         prefs.copy(fontSizeSp = (prefs.fontSizeSp + 1.5f).coerceIn(12f, 32f))
                     }
                 },
-                onSelectTheme = { theme ->
-                    viewModel.updatePreferences { prefs -> prefs.copy(theme = theme) }
-                },
-                onOpenTypography = { viewModel.setActiveSheet(ReaderSheetMode.TYPOGRAPHY) },
+                onOpenAppearance = { viewModel.setActiveSheet(ReaderSheetMode.TYPOGRAPHY) },
                 onOpenAnnotations = { viewModel.setActiveSheet(ReaderSheetMode.ANNOTATIONS) },
             )
         }

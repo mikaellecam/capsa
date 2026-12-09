@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Bookmarks
@@ -37,8 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.capsa.core.model.BookReaderPreferences
-import app.capsa.core.model.BookReaderTheme
 import kotlin.math.roundToInt
 
 private val BookmarkAmberColor = Color(0xFFD4AF6A)
@@ -52,7 +47,6 @@ internal fun ReaderTopBar(
     onBack: () -> Unit,
     onOpenToc: () -> Unit,
     onToggleBookmark: () -> Unit,
-    onOpenDictionary: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -126,14 +120,6 @@ internal fun ReaderTopBar(
                     tint = if (isBookmarked) BookmarkAmberColor else palette.onSurface,
                 )
             }
-
-            IconButton(onClick = onOpenDictionary, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                    contentDescription = "Instant Offline Dictionary",
-                    tint = palette.onSurface,
-                )
-            }
         }
         HorizontalDivider(thickness = 1.dp, color = palette.border)
     }
@@ -147,15 +133,11 @@ internal fun ReaderBottomHud(
     currentVirtualPage: Int,
     totalVirtualPages: Int,
     overallProgressFraction: Float,
-    preferences: BookReaderPreferences,
     palette: ReaderChromePalette,
     onSeekPage: (Int) -> Unit,
-    onPrevPage: () -> Unit,
-    onNextPage: () -> Unit,
     onDecreaseFont: () -> Unit,
     onIncreaseFont: () -> Unit,
-    onSelectTheme: (BookReaderTheme) -> Unit,
-    onOpenTypography: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onOpenAnnotations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -170,14 +152,6 @@ internal fun ReaderBottomHud(
         totalVirtualPages = totalVirtualPages,
         pct = pct,
     )
-    val canPrev = canNavigatePrevious(isPdf, currentChapterIndex, currentVirtualPage)
-    val canNext = canNavigateNext(
-        isPdf = isPdf,
-        currentChapterIndex = currentChapterIndex,
-        totalChapters = totalChapters,
-        currentVirtualPage = currentVirtualPage,
-        totalVirtualPages = totalVirtualPages,
-    )
 
     Column(
         modifier = modifier
@@ -188,41 +162,14 @@ internal fun ReaderBottomHud(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
+        Text(
+            text = progressLabel,
+            color = palette.muted,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = progressLabel,
-                color = palette.muted,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PageNavPill(
-                    label = "Prev",
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    iconBeforeLabel = true,
-                    enabled = canPrev,
-                    palette = palette,
-                    onClick = onPrevPage,
-                )
-                PageNavPill(
-                    label = "Next",
-                    icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    iconBeforeLabel = false,
-                    enabled = canNext,
-                    palette = palette,
-                    onClick = onNextPage,
-                )
-            }
-        }
+        )
 
         if (sliderTotal > 1) {
             Slider(
@@ -254,16 +201,11 @@ internal fun ReaderBottomHud(
                 onIncreaseFont = onIncreaseFont,
             )
             HudIconLabelButton(
-                label = "Spacing",
-                contentDescription = "Typography and spacing",
+                label = "Appearance",
+                contentDescription = "Appearance, typeface, theme and spacing",
                 icon = Icons.Rounded.Tune,
                 palette = palette,
-                onClick = onOpenTypography,
-            )
-            ThemeSwatchRow(
-                selectedTheme = preferences.theme,
-                palette = palette,
-                onSelectTheme = onSelectTheme,
+                onClick = onOpenAppearance,
             )
             HudIconLabelButton(
                 label = "Notes",
@@ -288,26 +230,4 @@ private fun buildProgressReadout(
     val pagePart = "Page ${currentVirtualPage + 1} of $totalVirtualPages"
     val chapterPart = "Ch. ${currentChapterIndex + 1}/$totalChapters"
     return "$pagePart · $chapterPart · $pct%"
-}
-
-private fun canNavigatePrevious(
-    isPdf: Boolean,
-    currentChapterIndex: Int,
-    currentVirtualPage: Int,
-): Boolean = if (isPdf) {
-    currentChapterIndex > 0
-} else {
-    currentVirtualPage > 0 || currentChapterIndex > 0
-}
-
-private fun canNavigateNext(
-    isPdf: Boolean,
-    currentChapterIndex: Int,
-    totalChapters: Int,
-    currentVirtualPage: Int,
-    totalVirtualPages: Int,
-): Boolean = if (isPdf) {
-    currentChapterIndex < totalChapters - 1
-} else {
-    currentVirtualPage < totalVirtualPages - 1 || currentChapterIndex < totalChapters - 1
 }

@@ -88,7 +88,7 @@ internal fun TypographySettingsSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = "Typography & Layout",
+                text = "Reading Appearance",
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.onSurface,
             )
