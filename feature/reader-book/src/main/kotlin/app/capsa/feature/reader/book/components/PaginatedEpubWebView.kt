@@ -26,6 +26,7 @@ internal fun PaginatedEpubWebView(
     html: String,
     canvasColor: Color,
     controller: PaginatedEpubController,
+    isHudVisible: Boolean,
     hasActiveSelection: Boolean,
     resourceProvider: (String) -> BookResource?,
     onToggleHud: () -> Unit,
@@ -39,6 +40,7 @@ internal fun PaginatedEpubWebView(
 ) {
     val resourceProviderRef = remember { AtomicReference(resourceProvider) }
     resourceProviderRef.set(resourceProvider)
+    val latestIsHudVisible by rememberUpdatedState(isHudVisible)
     val latestHasActiveSelection by rememberUpdatedState(hasActiveSelection)
     val latestOnToggleHud by rememberUpdatedState(onToggleHud)
     val latestOnPaginationChanged by rememberUpdatedState(onPaginationChanged)
@@ -58,6 +60,7 @@ internal fun PaginatedEpubWebView(
             val touchListener = EpubTouchGestureListener(
                 context = ctx,
                 touchSlop = touchSlop,
+                isHudVisible = { latestIsHudVisible },
                 hasActiveSelection = { latestHasActiveSelection },
                 isDocumentLoading = { controller.isLoadingDocument },
                 onQueuedPageTurn = { delta -> controller.enqueuePageTurn(delta) },

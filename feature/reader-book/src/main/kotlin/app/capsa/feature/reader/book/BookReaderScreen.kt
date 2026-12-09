@@ -560,6 +560,7 @@ private fun ReaderCanvasContent(
                     html = html,
                     canvasColor = if (uiState.hudVisible) palette.overviewBg else palette.canvasBg,
                     controller = epubController,
+                    isHudVisible = uiState.hudVisible,
                     hasActiveSelection = uiState.activeSelection != null,
                     resourceProvider = content.engine::readResource,
                     onToggleHud = viewModel::toggleHud,

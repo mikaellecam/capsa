@@ -1,6 +1,7 @@
 package app.capsa.feature.reader.book.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -55,6 +57,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -114,8 +117,8 @@ internal fun ReaderTopBar(
             ) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !isSearchExpanded,
-                    enter = fadeIn(animationSpec = tween(durationMillis = 180)),
-                    exit = fadeOut(animationSpec = tween(durationMillis = 120)),
+                    enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
+                    exit = fadeOut(animationSpec = tween(durationMillis = 110)),
                 ) {
                     TopBarNormalContent(
                         bookTitle = bookTitle,
@@ -142,18 +145,18 @@ internal fun ReaderTopBar(
                     visible = isSearchExpanded,
                     enter = expandHorizontally(
                         expandFrom = Alignment.End,
-                        animationSpec = tween(durationMillis = 220),
+                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
                     ) + fadeIn(animationSpec = tween(durationMillis = 180)),
                     exit = shrinkHorizontally(
                         shrinkTowards = Alignment.End,
-                        animationSpec = tween(durationMillis = 190),
-                    ) + fadeOut(animationSpec = tween(durationMillis = 130)),
+                        animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                    ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
                 ) {
                     InlineSearchInputField(
                         query = searchQuery,
                         palette = palette,
                         onQueryChange = onSearchQueryChange,
-                        onClear = { onSearchQueryChange("") },
+                        onClose = onCloseSearch,
                     )
                 }
             }
@@ -306,9 +309,10 @@ private fun InlineSearchInputField(
     query: String,
     palette: ReaderChromePalette,
     onQueryChange: (String) -> Unit,
-    onClear: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
         runCatching { focusRequester.requestFocus() }
     }
@@ -319,7 +323,7 @@ private fun InlineSearchInputField(
             .clip(RoundedCornerShape(12.dp))
             .background(palette.surfaceElevated)
             .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -349,14 +353,21 @@ private fun InlineSearchInputField(
                     .focusRequester(focusRequester),
             )
         }
-        if (query.isNotEmpty()) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable {
+                    keyboardController?.hide()
+                    onClose()
+                },
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "Clear search",
-                tint = palette.muted,
-                modifier = Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onClear),
+                contentDescription = "Close search",
+                tint = palette.onSurface.copy(alpha = 0.8f),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
