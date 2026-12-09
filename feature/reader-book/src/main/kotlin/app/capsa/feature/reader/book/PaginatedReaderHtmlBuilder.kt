@@ -2,8 +2,6 @@ package app.capsa.feature.reader.book
 
 import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderPreferences
-import app.capsa.feature.reader.book.components.buildNightModeImageFilterCss
-import app.capsa.feature.reader.book.components.currentMinutesOfDay
 import java.util.UUID
 
 /**
@@ -26,13 +24,8 @@ fun buildStyledReaderHtml(
     prevChapter: NeighborChapterPreview? = null,
     nextChapter: NeighborChapterPreview? = null,
     initialHudOverview: Boolean = false,
-    nightModeWarmth: Float = if (preferences.nightMode.isActiveAt(currentMinutesOfDay())) {
-        preferences.nightMode.warmth
-    } else {
-        0f
-    },
 ): String {
-    val palette = readerHtmlPalette(preferences.theme, nightModeWarmth)
+    val palette = readerHtmlPalette(preferences.theme)
     val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily, installedFont)
     val safeFontSize = preferences.fontSizeSp.coerceIn(12f, 32f)
     val safeLineHeight = preferences.lineHeight.coerceIn(1.1f, 2.4f)
@@ -64,7 +57,6 @@ fun buildStyledReaderHtml(
         safeFontSize = safeFontSize,
         safeLineHeight = safeLineHeight,
         safeMargin = safeMargin,
-        nightModeWarmth = nightModeWarmth,
     )
     val scriptBlock = buildPaginatorScript(
         scriptNonce = scriptNonce,
@@ -142,10 +134,8 @@ fun buildLiveStyleUpdateJs(
     preferences: BookReaderPreferences,
     installedFont: InstalledFont? = null,
     customFontFaceCss: String = "",
-    nightModeWarmth: Float = 0f,
 ): String {
-    val palette = readerHtmlPalette(preferences.theme, nightModeWarmth)
-    val nightImgFilterCss = buildNightModeImageFilterCss(nightModeWarmth)
+    val palette = readerHtmlPalette(preferences.theme)
     val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily, installedFont)
         .replace("'", "\\'")
     val escapedFontFace = customFontFaceCss
@@ -174,7 +164,6 @@ fun buildLiveStyleUpdateJs(
             dictUnderlineHex: '${palette.dictUnderlineHex}',
             highlightBgCss: '${palette.highlightBgCss}',
             highlightBorderCss: '${palette.highlightBorderCss}',
-            nightImgFilter: '$nightImgFilterCss',
             pageTurnAnim: '${preferences.pageTurnAnimation.name}'
           });
         }
@@ -1075,7 +1064,6 @@ private fun buildPaginatorStyleJs(): String = """
       if (cfg.dictUnderlineHex) root.setProperty('--dict-underline', cfg.dictUnderlineHex);
       if (cfg.highlightBgCss) root.setProperty('--highlight-bg', cfg.highlightBgCss);
       if (cfg.highlightBorderCss) root.setProperty('--highlight-border', cfg.highlightBorderCss);
-      if (cfg.nightImgFilter) root.setProperty('--night-img-filter', cfg.nightImgFilter);
       if (cfg.pageTurnAnim) pageTurnAnim = cfg.pageTurnAnim;
 
       const reflow = function() {

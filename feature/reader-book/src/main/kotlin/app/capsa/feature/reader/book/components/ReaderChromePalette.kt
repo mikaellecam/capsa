@@ -20,13 +20,10 @@ internal data class ReaderChromePalette(
 )
 
 @Composable
-internal fun rememberReaderChromePalette(
-    theme: BookReaderTheme,
-    nightModeWarmth: Float = 0f,
-): ReaderChromePalette {
+internal fun rememberReaderChromePalette(theme: BookReaderTheme): ReaderChromePalette {
     val capsaAccent = LocalCapsaColors.current.accent
-    return remember(theme, capsaAccent, nightModeWarmth) {
-        val base = when (theme) {
+    return remember(theme, capsaAccent) {
+        when (theme) {
             BookReaderTheme.LIGHT -> ReaderChromePalette(
                 canvasBg = Color(0xFFFAFAFB),
                 overviewBg = Color(0xFFE4E4EA),
@@ -70,21 +67,6 @@ internal fun rememberReaderChromePalette(
                 border = Color(0xFF282931),
                 accent = Color(0xFFFFFFFF),
                 onAccent = Color(0xFF000000),
-            )
-        }
-        if (nightModeWarmth <= 0.001f) {
-            base
-        } else {
-            ReaderChromePalette(
-                canvasBg = applyWarmthToColor(base.canvasBg, nightModeWarmth),
-                overviewBg = applyWarmthToColor(base.overviewBg, nightModeWarmth),
-                hudSurface = applyWarmthToColor(base.hudSurface, nightModeWarmth),
-                surfaceElevated = applyWarmthToColor(base.surfaceElevated, nightModeWarmth),
-                onSurface = applyWarmthToColor(base.onSurface, nightModeWarmth),
-                muted = applyWarmthToColor(base.muted, nightModeWarmth),
-                border = applyWarmthToColor(base.border, nightModeWarmth),
-                accent = applyWarmthToColor(base.accent, nightModeWarmth),
-                onAccent = applyWarmthToColor(base.onAccent, nightModeWarmth),
             )
         }
     }

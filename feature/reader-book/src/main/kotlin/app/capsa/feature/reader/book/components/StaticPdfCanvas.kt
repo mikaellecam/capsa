@@ -38,7 +38,6 @@ internal fun StaticPdfCanvas(
     renderer: StaticPdfRenderer,
     pageIndex: Int,
     canvasBg: Color,
-    nightModeWarmth: Float = 0f,
     onToggleHud: () -> Unit,
     onPrevPage: () -> Unit,
     onNextPage: () -> Unit,
@@ -112,13 +111,11 @@ internal fun StaticPdfCanvas(
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = renderedBitmap
-        val nightFilter = remember(nightModeWarmth) { buildNightModeColorFilter(nightModeWarmth) }
         if (bitmap != null) {
             Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = "PDF Page ${pageIndex + 1}",
                 contentScale = ContentScale.Fit,
-                colorFilter = nightFilter,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 8.dp, vertical = 72.dp)

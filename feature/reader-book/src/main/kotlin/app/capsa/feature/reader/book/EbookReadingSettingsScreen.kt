@@ -1,7 +1,5 @@
 package app.capsa.feature.reader.book
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -42,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,18 +60,8 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.BookPageTurnAnimation
 import app.capsa.core.model.BookProgressBarMode
-import app.capsa.feature.reader.book.components.NightModeSettingsCard
 import app.capsa.feature.reader.book.components.ReaderStatusBarFormatter
 import app.capsa.feature.reader.book.translation.TranslationCatalog
-import kotlinx.coroutines.delay
-
-const val EBOOK_SETTINGS_FOCUS_NIGHT_MODE = "night_mode"
-
-private const val NIGHT_MODE_SECTION_INDEX = 4
-private const val FOCUS_SCROLL_DELAY_MS = 260L
-private const val HIGHLIGHT_PULSE_UP_MS = 320
-private const val HIGHLIGHT_PULSE_DOWN_MS = 360
-private const val HIGHLIGHT_PULSE_COUNT = 2
 
 /**
  * Shared Ebook Reading settings screen accessible both from Global Settings and directly from
@@ -87,7 +73,6 @@ fun EbookReadingSettingsScreen(
     onBack: () -> Unit,
     onOpenOfflineDictionaries: () -> Unit,
     onOpenStatusBarSettings: () -> Unit = {},
-    focusSection: String? = null,
 ) {
     val context = LocalContext.current
     val colors = LocalCapsaColors.current
@@ -98,19 +83,6 @@ fun EbookReadingSettingsScreen(
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showLanguageDialog by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
-    val nightModePulse = remember { Animatable(0f) }
-
-    LaunchedEffect(focusSection) {
-        if (focusSection == EBOOK_SETTINGS_FOCUS_NIGHT_MODE) {
-            delay(FOCUS_SCROLL_DELAY_MS)
-            listState.animateScrollToItem(index = NIGHT_MODE_SECTION_INDEX)
-            repeat(HIGHLIGHT_PULSE_COUNT) {
-                nightModePulse.animateTo(1f, animationSpec = tween(durationMillis = HIGHLIGHT_PULSE_UP_MS))
-                nightModePulse.animateTo(0f, animationSpec = tween(durationMillis = HIGHLIGHT_PULSE_DOWN_MS))
-            }
-        }
-    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
@@ -170,7 +142,6 @@ fun EbookReadingSettingsScreen(
         }
 
         LazyColumn(
-            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -272,26 +243,6 @@ fun EbookReadingSettingsScreen(
                         onClick = onOpenStatusBarSettings,
                     )
                 }
-            }
-
-            item(key = "night_mode_header") {
-                Text(
-                    text = "NIGHT MODE & EYE PROTECTION",
-                    color = colors.muted,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                )
-            }
-
-            item(key = "night_mode_card") {
-                NightModeSettingsCard(
-                    config = uiState.preferences.nightMode,
-                    highlightPulse = nightModePulse.value,
-                    onToggleEnabled = viewModel::setNightModeEnabled,
-                    onWarmthChange = viewModel::setNightModeWarmth,
-                    onToggleSchedule = viewModel::setNightModeScheduleEnabled,
-                    onScheduleTimesChange = viewModel::setNightModeScheduleTimes,
-                )
             }
         }
     }

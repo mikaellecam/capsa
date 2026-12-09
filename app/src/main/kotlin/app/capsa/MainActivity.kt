@@ -24,7 +24,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,17 +39,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.CapsaLiquidGlassBottomBar
-import app.capsa.core.designsystem.CapsaNightModeScreenOverlay
 import app.capsa.core.designsystem.CapsaTab
 import app.capsa.core.designsystem.CapsaTheme
 import app.capsa.core.designsystem.LocalCapsaColors
-import app.capsa.core.designsystem.LocalNightModeController
 import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.designsystem.VolumeKeyInterceptorRegistry
-import app.capsa.core.designsystem.rememberNightModeOverlayController
 import app.capsa.core.model.BaseThemeMode
-import app.capsa.core.model.BookReaderPreferences
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.ThemePreferences
@@ -69,7 +64,6 @@ import app.capsa.feature.rankings.RankingsScreen
 import app.capsa.feature.rankings.SecurityGateScreen
 import app.capsa.feature.reader.book.BookReaderPreloader
 import app.capsa.feature.reader.book.BookReaderScreen
-import app.capsa.feature.reader.book.EBOOK_SETTINGS_FOCUS_NIGHT_MODE
 import app.capsa.feature.reader.book.EbookReadingSettingsScreen
 import app.capsa.feature.reader.book.OfflineDictionariesSettingsScreen
 import app.capsa.feature.reader.book.ReaderStatusBarSettingsScreen
@@ -77,7 +71,6 @@ import app.capsa.feature.reader.image.MangaReaderScreen
 import app.capsa.feature.reader.image.WebtoonReaderScreen
 import app.capsa.source.local.LocalFileImporter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
@@ -126,25 +119,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val bookReaderPrefs by repository.bookReaderPreferences
-                .collectAsStateWithLifecycle(initialValue = BookReaderPreferences())
-            val appScope = rememberCoroutineScope()
-            val nightModeController = rememberNightModeOverlayController(
-                config = bookReaderPrefs.nightMode,
-                onUpdateConfig = { transform ->
-                    appScope.launch {
-                        repository.preferencesStore.updateBookReader { current ->
-                            current.copy(nightMode = transform(current.nightMode))
-                        }
-                    }
-                },
-            )
-
             CapsaTheme(preferences = themePrefs) {
-                CompositionLocalProvider(
-                    LocalVolumeKeyInterceptor provides volumeKeyInterceptor,
-                    LocalNightModeController provides nightModeController,
-                ) {
+                CompositionLocalProvider(LocalVolumeKeyInterceptor provides volumeKeyInterceptor) {
                     if (!themePrefs.hasCompletedOnboarding) {
                         OnboardingThemeScreen(
                             repository = repository,
@@ -211,7 +187,7 @@ private object CapsaRoutes {
     const val SOURCES_PLUGINS = "sources_plugins"
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
-    const val EBOOK_READING_SETTINGS = "ebook_reading_settings?focus={focus}"
+    const val EBOOK_READING_SETTINGS = "ebook_reading_settings"
     const val READER_STATUS_BAR_SETTINGS = "reader_status_bar_settings"
     const val OFFLINE_DICTIONARIES = "offline_dictionaries"
     const val SECURITY_GATE = "security_gate"
@@ -221,8 +197,6 @@ private object CapsaRoutes {
     fun readerBook(workId: String, chapter: Int = -1) = "reader/book/$workId?chapter=$chapter"
     fun readerManga(workId: String, chapter: Int = -1) = "reader/manga/$workId?chapter=$chapter"
     fun readerWebtoon(workId: String, chapter: Int = -1) = "reader/webtoon/$workId?chapter=$chapter"
-    fun ebookReadingSettings(focus: String = ""): String =
-        if (focus.isBlank()) "ebook_reading_settings" else "ebook_reading_settings?focus=$focus"
     fun smartBrowser(url: String? = null): String {
         val encoded = if (url.isNullOrBlank()) "" else Uri.encode(url)
         return "smart_browser?url=$encoded"
@@ -238,7 +212,6 @@ private fun CapsaAppRoot(
     val navController = rememberNavController()
     val colors = LocalCapsaColors.current
     val appContext = LocalContext.current.applicationContext
-    val nightModeWarmth = LocalNightModeController.current?.animatedWarmth ?: 0f
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -310,7 +283,7 @@ private fun CapsaAppRoot(
                     onOpenStats = { navController.navigate(CapsaRoutes.ACTIVITY_STATS) },
                     onOpenThemeStudio = { navController.navigate(CapsaRoutes.THEME_STUDIO) },
                     onOpenEbookReadingSettings = {
-                        navController.navigate(CapsaRoutes.ebookReadingSettings())
+                        navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
                     },
                     onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
                     onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
@@ -347,12 +320,7 @@ private fun CapsaAppRoot(
                     repository = repository,
                     onBack = { navController.popBackStack() },
                     onOpenEbookReadingSettings = {
-                        navController.navigate(CapsaRoutes.ebookReadingSettings())
-                    },
-                    onOpenNightModeSettings = {
-                        navController.navigate(
-                            CapsaRoutes.ebookReadingSettings(EBOOK_SETTINGS_FOCUS_NIGHT_MODE),
-                        )
+                        navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
                     },
                     onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
                 )
@@ -448,12 +416,6 @@ private fun CapsaAppRoot(
 
             composable(
                 route = CapsaRoutes.EBOOK_READING_SETTINGS,
-                arguments = listOf(
-                    navArgument("focus") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
                 enterTransition = {
                     slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
                 },
@@ -468,8 +430,7 @@ private fun CapsaAppRoot(
                 popExitTransition = {
                     slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
                 },
-            ) { entry ->
-                val focus = entry.arguments?.getString("focus")?.takeIf { it.isNotBlank() }
+            ) {
                 EbookReadingSettingsScreen(
                     repository = repository,
                     onBack = { navController.popBackStack() },
@@ -479,7 +440,6 @@ private fun CapsaAppRoot(
                     onOpenStatusBarSettings = {
                         navController.navigate(CapsaRoutes.READER_STATUS_BAR_SETTINGS)
                     },
-                    focusSection = focus,
                 )
             }
 
@@ -556,8 +516,5 @@ private fun CapsaAppRoot(
                     .padding(top = 48.dp, start = 16.dp, end = 16.dp),
             )
         }
-
-        // In-app warm blue-light eye-protection overlay (touch-passthrough across entire window)
-        CapsaNightModeScreenOverlay(warmth = nightModeWarmth)
     }
 }

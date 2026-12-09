@@ -77,43 +77,6 @@ internal class EbookReadingSettingsViewModel(
         }
     }
 
-    fun setNightModeEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.preferencesStore.updateBookReader {
-                it.copy(nightMode = it.nightMode.copy(enabled = enabled))
-            }
-        }
-    }
-
-    fun setNightModeWarmth(warmth: Float) {
-        viewModelScope.launch {
-            repository.preferencesStore.updateBookReader {
-                it.copy(nightMode = it.nightMode.copy(warmth = warmth))
-            }
-        }
-    }
-
-    fun setNightModeScheduleEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.preferencesStore.updateBookReader {
-                it.copy(nightMode = it.nightMode.copy(scheduleEnabled = enabled))
-            }
-        }
-    }
-
-    fun setNightModeScheduleTimes(startMinutes: Int, endMinutes: Int) {
-        viewModelScope.launch {
-            repository.preferencesStore.updateBookReader {
-                it.copy(
-                    nightMode = it.nightMode.copy(
-                        startMinutes = startMinutes,
-                        endMinutes = endMinutes,
-                    ),
-                )
-            }
-        }
-    }
-
     override fun onCleared() {
         dictionaryManager.close()
         super.onCleared()

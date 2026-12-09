@@ -16,7 +16,6 @@ import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.feature.reader.book.components.PrewarmedWebViewHandle
 import app.capsa.feature.reader.book.components.createPrewarmedWebViewHandle
-import app.capsa.feature.reader.book.components.currentMinutesOfDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -317,12 +316,7 @@ object BookReaderPreloader {
     ) = withContext(Dispatchers.Main) {
         val wrapper = MutableContextWrapper(appContext)
         val metrics = appContext.resources.displayMetrics
-        val warmth = if (session.preferences.nightMode.isActiveAt(currentMinutesOfDay())) {
-            session.preferences.nightMode.warmth
-        } else {
-            0f
-        }
-        val palette = readerHtmlPalette(session.preferences.theme, warmth)
+        val palette = readerHtmlPalette(session.preferences.theme)
         val bgColorInt = android.graphics.Color.parseColor(palette.backgroundHex)
         val handle = createPrewarmedWebViewHandle(
             contextWrapper = wrapper,

@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -49,13 +47,10 @@ internal fun ReaderBottomHud(
     tocEntries: List<BookChapterEntry>,
     overallProgressFraction: Float,
     palette: ReaderChromePalette,
-    isNightModeActive: Boolean,
     onSeekChapterPage: (Int) -> Unit,
     onSeekBookPosition: (chapterIndex: Int, pageFraction: Float) -> Unit,
     onDecreaseFont: () -> Unit,
     onIncreaseFont: () -> Unit,
-    onToggleNightMode: () -> Unit,
-    onOpenNightModeWarmth: () -> Unit,
     onOpenAppearance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -218,27 +213,13 @@ internal fun ReaderBottomHud(
                 onDecreaseFont = onDecreaseFont,
                 onIncreaseFont = onIncreaseFont,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                HudIconLabelButton(
-                    label = "Night",
-                    contentDescription = "Toggle night mode. Long press to adjust warmth.",
-                    icon = if (isNightModeActive) Icons.Rounded.DarkMode else Icons.Outlined.DarkMode,
-                    active = isNightModeActive,
-                    palette = palette,
-                    onClick = onToggleNightMode,
-                    onLongClick = onOpenNightModeWarmth,
-                )
-                HudIconLabelButton(
-                    label = "Appearance",
-                    contentDescription = "Appearance, typeface, theme and spacing",
-                    icon = Icons.Rounded.Tune,
-                    palette = palette,
-                    onClick = onOpenAppearance,
-                )
-            }
+            HudIconLabelButton(
+                label = "Appearance",
+                contentDescription = "Appearance, typeface, theme and spacing",
+                icon = Icons.Rounded.Tune,
+                palette = palette,
+                onClick = onOpenAppearance,
+            )
         }
     }
 }
