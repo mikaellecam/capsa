@@ -8,6 +8,7 @@ import app.capsa.feature.reader.book.buildLiveStyleUpdateJs
 internal class PaginatedEpubController {
     private var webView: WebView? = null
     private var gestureListener: EpubTouchGestureListener? = null
+    private var onClearSnapshot: (() -> Unit)? = null
     private var latestPreferences: BookReaderPreferences? = null
     private var latestInstalledFont: InstalledFont? = null
     private var latestFontFaceCss: String = ""
@@ -15,10 +16,17 @@ internal class PaginatedEpubController {
     private var styleChangedWhileLoading: Boolean = false
     private var isDocumentLoading: Boolean = false
 
-    fun attach(view: WebView, touchListener: EpubTouchGestureListener? = null) {
+    fun attach(
+        view: WebView,
+        touchListener: EpubTouchGestureListener? = null,
+        clearSnapshot: (() -> Unit)? = null,
+    ) {
         webView = view
         if (touchListener != null) {
             gestureListener = touchListener
+        }
+        if (clearSnapshot != null) {
+            onClearSnapshot = clearSnapshot
         }
     }
 
@@ -26,6 +34,7 @@ internal class PaginatedEpubController {
         if (webView === view) {
             webView = null
             gestureListener = null
+            onClearSnapshot = null
         }
     }
 
@@ -34,7 +43,11 @@ internal class PaginatedEpubController {
     }
 
     fun setHudOverview(active: Boolean, animated: Boolean = true) {
+        val changed = latestHudOverview != active
         latestHudOverview = active
+        if (changed) {
+            onClearSnapshot?.invoke()
+        }
         if (active) {
             gestureListener?.resetZoom(webView, animated = false)
         }

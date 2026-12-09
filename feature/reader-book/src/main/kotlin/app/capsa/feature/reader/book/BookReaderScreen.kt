@@ -710,7 +710,9 @@ private fun ReaderMinimalPageFooter(
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .navigationBarsPadding()
-            .padding(bottom = 10.dp, start = 20.dp, end = 20.dp),
+            .padding(bottom = 8.dp, start = 16.dp, end = 16.dp)
+            .background(palette.canvasBg)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 

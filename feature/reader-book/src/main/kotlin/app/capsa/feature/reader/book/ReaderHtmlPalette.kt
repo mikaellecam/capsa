@@ -209,22 +209,24 @@ private fun buildReaderOverviewCss(): String = """
       inset: 0;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 200ms ease;
       z-index: 0;
       will-change: transform, opacity;
     }
     body.hud-overview #capsa-cards-track {
       opacity: 1;
+      transition: opacity 200ms ease;
     }
     .capsa-page-card {
       position: absolute;
       top: 0;
       height: var(--page-h);
       background-color: var(--bg);
-      border-radius: 14px;
-      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(128, 128, 140, 0.12);
       overflow: hidden;
       display: none;
+    }
+    body.hud-overview .capsa-page-card {
+      border-radius: 14px;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(128, 128, 140, 0.12);
     }
     .capsa-peek-viewport {
       position: absolute;

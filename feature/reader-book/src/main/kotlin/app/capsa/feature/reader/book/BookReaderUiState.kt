@@ -115,6 +115,7 @@ data class ChapterHighlightDecoration(
 data class NeighborChapterPreview(
     val title: String,
     val bodyHtml: String,
+    val highlights: List<ChapterHighlightDecoration> = emptyList(),
 )
 
 internal data class BookPageLocation(

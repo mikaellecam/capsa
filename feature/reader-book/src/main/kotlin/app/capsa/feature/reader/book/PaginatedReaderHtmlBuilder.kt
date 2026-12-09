@@ -120,15 +120,16 @@ private fun buildNeighborPeekHtml(
     endSentinelId: String?,
     preview: NeighborChapterPreview,
 ): String {
-    val isImage = isImageOnlyChapter(preview.bodyHtml)
-    val header = buildChapterHeaderHtml(preview.title, preview.bodyHtml, isImage)
+    val decorated = applyChapterHighlights(preview.bodyHtml, preview.highlights)
+    val isImage = isImageOnlyChapter(decorated)
+    val header = buildChapterHeaderHtml(preview.title, decorated, isImage)
     val imageClass = if (isImage) " image-chapter" else ""
     val endTag = endSentinelId?.let { """<span id="$it" class="capsa-peek-end"></span>""" }.orEmpty()
     return """
         <div id="$viewportId" class="capsa-peek-viewport">
           <div class="capsa-peek-columns$imageClass">
             $header
-            ${preview.bodyHtml}
+            $decorated
             $endTag
           </div>
         </div>
@@ -443,6 +444,7 @@ private fun buildPageTurnJs(): String = """
         return;
       }
       pagesEl.style.opacity = '1';
+      if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '';
       currentPage = clamped;
       applyTransform(0, !!animated, 0);
       setTurnShadow(0, true);
@@ -455,10 +457,14 @@ private fun buildPageTurnJs(): String = """
         goToPage(currentPage + 1, true);
       } else if (!chapterNavPending && window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
         chapterNavPending = true;
-        if (hasNextChapter && pageTurnAnim !== 'NONE') {
+        const shouldGlide = hasNextChapter &&
+          pageTurnAnim !== 'NONE' &&
+          (hudOverviewActive || pageTurnAnim !== 'FADE');
+        if (shouldGlide) {
           if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '1';
           applyTransform(-(vw() + PAGE_GAP), true, 0);
-          setTimeout(function() { window.CapsaBridge.onRequestNextChapter(); }, 115);
+          const settleMs = pageTurnAnim === 'CURL_3D' ? 290 : 240;
+          setTimeout(function() { window.CapsaBridge.onRequestNextChapter(); }, settleMs);
         } else {
           window.CapsaBridge.onRequestNextChapter();
         }
@@ -471,10 +477,14 @@ private fun buildPageTurnJs(): String = """
         goToPage(currentPage - 1, true);
       } else if (!chapterNavPending && window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
         chapterNavPending = true;
-        if (hasPrevChapter && pageTurnAnim !== 'NONE') {
+        const shouldGlide = hasPrevChapter &&
+          pageTurnAnim !== 'NONE' &&
+          (hudOverviewActive || pageTurnAnim !== 'FADE');
+        if (shouldGlide) {
           if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '1';
           applyTransform(vw() + PAGE_GAP, true, 0);
-          setTimeout(function() { window.CapsaBridge.onRequestPrevChapter(); }, 115);
+          const settleMs = pageTurnAnim === 'CURL_3D' ? 290 : 240;
+          setTimeout(function() { window.CapsaBridge.onRequestPrevChapter(); }, settleMs);
         } else {
           window.CapsaBridge.onRequestPrevChapter();
         }
@@ -529,7 +539,12 @@ private fun buildViewportModeJs(): String = """
 
     function setHudOverview(active, animated) {
       if (!viewportEl) return;
-      hudOverviewActive = !!active;
+      const nextActive = !!active;
+      if (hudOverviewActive === nextActive &&
+          document.body.classList.contains('hud-overview') === nextActive) {
+        return;
+      }
+      hudOverviewActive = nextActive;
       const allowAnim = !!animated && pageTurnAnim !== 'NONE';
       viewportEl.style.transition = allowAnim
         ? 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)'
@@ -559,13 +574,13 @@ private fun buildViewportModeJs(): String = """
       const w = vw();
       const threshold = Math.min(w * 0.16, 84);
       pagesEl.style.opacity = '1';
-      if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '';
       setTurnShadow(0, dx < 0);
       if (dx < -threshold || velocityX < -520) {
         nextPage();
       } else if (dx > threshold || velocityX > 520) {
         prevPage();
       } else {
+        if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '';
         goToPage(currentPage, true);
       }
     }

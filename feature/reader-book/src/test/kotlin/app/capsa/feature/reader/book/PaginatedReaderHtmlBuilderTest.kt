@@ -57,12 +57,26 @@ class PaginatedReaderHtmlBuilderTest {
             chapterBodyHtml = "<p>Opening line of chapter two.</p>",
             preferences = BookReaderPreferences(),
             prevChapter = NeighborChapterPreview("Chapter 1", "<p>Final line of chapter one.</p>"),
-            nextChapter = NeighborChapterPreview("Chapter 3", "<p>First line of chapter three.</p>"),
+            nextChapter = NeighborChapterPreview(
+                title = "Chapter 3",
+                bodyHtml = "<p>First line of chapter three.</p>",
+                highlights = listOf(
+                    ChapterHighlightDecoration(
+                        annotationId = "ann-next-1",
+                        quoteText = "First line",
+                        cssClass = "annotation-amber",
+                    ),
+                ),
+            ),
         )
 
         assertTrue(html.contains("""id="capsa-prev-chapter-peek""""))
         assertTrue(html.contains("Final line of chapter one."))
         assertTrue(html.contains("""id="capsa-next-chapter-peek""""))
-        assertTrue(html.contains("First line of chapter three."))
+        assertTrue(
+            html.contains(
+                """<span class="annotation-amber" data-annotation-id="ann-next-1">First line</span>""",
+            ),
+        )
     }
 }

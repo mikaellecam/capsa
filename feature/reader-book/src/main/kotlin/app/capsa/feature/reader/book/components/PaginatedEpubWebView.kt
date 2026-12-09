@@ -1,12 +1,18 @@
 package app.capsa.feature.reader.book.components
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.Window
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -110,7 +116,7 @@ internal fun PaginatedEpubWebView(
                     onZoomChanged = { scale -> post { latestOnZoomChanged(scale) } },
                 )
                 setOnTouchListener(touchListener)
-                controller.attach(this, touchListener)
+                controller.attach(this, touchListener) { container.releaseSnapshot() }
             }
             container
         },
@@ -123,18 +129,22 @@ internal fun PaginatedEpubWebView(
                 lastLoadedHtml = html
                 controller.resetZoom(animated = false)
                 controller.markFreshDocumentLoading()
-                if (isChapterSwap) {
-                    container.freezeCurrentFrame()
+                val loadDocument = {
+                    webView.scrollTo(0, 0)
+                    // Non-null synthetic origin avoids Chromium data: URI truncation at '#' characters.
+                    webView.loadDataWithBaseURL(
+                        READER_BASE_URL,
+                        html,
+                        "text/html",
+                        "UTF-8",
+                        READER_BASE_URL,
+                    )
                 }
-                webView.scrollTo(0, 0)
-                // Non-null synthetic origin avoids Chromium data: URI truncation at '#' characters.
-                webView.loadDataWithBaseURL(
-                    READER_BASE_URL,
-                    html,
-                    "text/html",
-                    "UTF-8",
-                    READER_BASE_URL,
-                )
+                if (isChapterSwap) {
+                    container.freezeCurrentFrameThen(loadDocument)
+                } else {
+                    loadDocument()
+                }
             }
         },
         onRelease = { container ->
@@ -149,19 +159,21 @@ internal fun PaginatedEpubWebView(
 }
 
 /**
- * Wraps [CapsaReaderWebView] with a frozen-frame [ImageView] snapshot overlay so chapter
- * loads crossfade cleanly from the outgoing page to the laid-out incoming chapter without
- * ever flashing a blank screen.
+ * Wraps [CapsaReaderWebView] with a GPU-composited [PixelCopy] frozen-frame [ImageView] overlay
+ * so chapter loads crossfade cleanly from the exact rendered outgoing frame to the laid-out
+ * incoming chapter without software-draw scaling jumps or blank flashes.
  */
 private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
     val webView: CapsaReaderWebView = CapsaReaderWebView(context)
     private val snapshotOverlay: ImageView = ImageView(context).apply {
-        scaleType = ImageView.ScaleType.MATRIX
+        scaleType = ImageView.ScaleType.FIT_XY
         visibility = View.GONE
         isClickable = false
         isFocusable = false
     }
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var currentSnapshot: Bitmap? = null
+    private var loadGeneration: Long = 0L
     private val fallbackRevealRunnable = Runnable { revealLiveWebView() }
 
     init {
@@ -175,23 +187,61 @@ private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
         )
     }
 
-    fun freezeCurrentFrame() {
+    fun freezeCurrentFrameThen(onReadyToLoad: () -> Unit) {
         removeCallbacks(fallbackRevealRunnable)
-        val w = webView.width
-        val h = webView.height
-        if (w <= 0 || h <= 0) return
-        runCatching {
-            val snapshot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            webView.draw(Canvas(snapshot))
-            val previous = currentSnapshot
-            currentSnapshot = snapshot
-            snapshotOverlay.animate().cancel()
-            snapshotOverlay.setImageBitmap(snapshot)
-            snapshotOverlay.alpha = 1f
-            snapshotOverlay.visibility = View.VISIBLE
-            previous?.recycle()
-            postDelayed(fallbackRevealRunnable, CHAPTER_REVEAL_FALLBACK_MS)
+        val generation = ++loadGeneration
+        val window = findActivityWindow(context)
+        val hasValidBounds = isAttachedToWindow && width > 0 && height > 0
+        if (!hasValidBounds || window == null) {
+            onReadyToLoad()
+            return
         }
+        val w = width
+        val h = height
+        val location = IntArray(2)
+        getLocationInWindow(location)
+        val srcRect = Rect(location[0], location[1], location[0] + w, location[1] + h)
+        val snapshot = runCatching {
+            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        }.getOrNull()
+        if (snapshot == null) {
+            onReadyToLoad()
+            return
+        }
+        runCatching {
+            PixelCopy.request(
+                window,
+                srcRect,
+                snapshot,
+                { result ->
+                    if (generation != loadGeneration || !isAttachedToWindow) {
+                        snapshot.recycle()
+                        return@request
+                    }
+                    if (result == PixelCopy.SUCCESS) {
+                        showCapturedSnapshot(snapshot)
+                    } else {
+                        snapshot.recycle()
+                    }
+                    onReadyToLoad()
+                },
+                mainHandler,
+            )
+        }.onFailure {
+            snapshot.recycle()
+            onReadyToLoad()
+        }
+    }
+
+    private fun showCapturedSnapshot(snapshot: Bitmap) {
+        val previous = currentSnapshot
+        currentSnapshot = snapshot
+        snapshotOverlay.animate().cancel()
+        snapshotOverlay.setImageBitmap(snapshot)
+        snapshotOverlay.alpha = 1f
+        snapshotOverlay.visibility = View.VISIBLE
+        previous?.recycle()
+        postDelayed(fallbackRevealRunnable, CHAPTER_REVEAL_FALLBACK_MS)
     }
 
     fun revealLiveWebView() {
@@ -209,6 +259,7 @@ private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
     }
 
     fun releaseSnapshot() {
+        loadGeneration++
         removeCallbacks(fallbackRevealRunnable)
         snapshotOverlay.animate().cancel()
         snapshotOverlay.visibility = View.GONE
@@ -218,13 +269,19 @@ private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
     }
 }
 
+private tailrec fun findActivityWindow(context: Context?): Window? = when (context) {
+    is Activity -> context.window
+    is ContextWrapper -> findActivityWindow(context.baseContext)
+    else -> null
+}
+
 private const val BRIDGE_NAME = "CapsaBridge"
 private const val READER_HOST = "capsa.local"
 private const val READER_BASE_URL = "https://capsa.local/"
 private const val EPUB_RESOURCE_PREFIX = "/epub-res/"
 private const val FONT_RESOURCE_PREFIX = "/capsa-font/"
 private const val LOG_TAG = "CapsaEpub"
-private const val CHAPTER_REVEAL_FADE_MS = 150L
+private const val CHAPTER_REVEAL_FADE_MS = 90L
 private const val CHAPTER_REVEAL_FALLBACK_MS = 450L
 
 private fun createReaderWebChromeClient(): WebChromeClient = object : WebChromeClient() {

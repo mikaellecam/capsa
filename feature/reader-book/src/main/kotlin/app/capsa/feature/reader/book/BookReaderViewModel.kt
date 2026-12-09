@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 internal class BookReaderViewModel(
     private val appContext: Context,
@@ -458,6 +459,12 @@ internal class BookReaderViewModel(
         openChapterAtEnd = atEnd
         openChapterInitialFraction = if (atEnd) 1f else initialFraction.coerceIn(0f, 1f)
         inChapterScrollFraction = openChapterInitialFraction
+        val knownPages = (state.chapterPageCounts[safeIndex] ?: 1).coerceAtLeast(1)
+        val expectedPage = if (atEnd) {
+            knownPages - 1
+        } else {
+            (openChapterInitialFraction * (knownPages - 1)).roundToInt().coerceIn(0, knownPages - 1)
+        }
         val unitLabel = resolveUnitLabel(state.activeContent, safeIndex, state.totalUnits)
         val progress = computeOverallProgress(
             safeIndex = safeIndex,
@@ -471,6 +478,8 @@ internal class BookReaderViewModel(
             it.copy(
                 currentIndex = safeIndex,
                 unitLabel = unitLabel,
+                currentVirtualPage = expectedPage,
+                totalVirtualPages = knownPages,
                 activeSelection = null,
                 activeInlineNote = null,
                 overallProgressFraction = progress,
@@ -518,6 +527,11 @@ internal class BookReaderViewModel(
                     NeighborChapterPreview(
                         title = resolveUnitLabel(content, safeIndex - 1, totalUnits),
                         bodyHtml = content.engine.loadChapterHtml(safeIndex - 1),
+                        highlights = computeChapterHighlights(
+                            latestAnnotations,
+                            safeIndex - 1,
+                            latestDbChapters,
+                        ),
                     )
                 }.getOrNull()
             } else {
@@ -528,6 +542,11 @@ internal class BookReaderViewModel(
                     NeighborChapterPreview(
                         title = resolveUnitLabel(content, safeIndex + 1, totalUnits),
                         bodyHtml = content.engine.loadChapterHtml(safeIndex + 1),
+                        highlights = computeChapterHighlights(
+                            latestAnnotations,
+                            safeIndex + 1,
+                            latestDbChapters,
+                        ),
                     )
                 }.getOrNull()
             } else {
