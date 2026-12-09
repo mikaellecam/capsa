@@ -67,7 +67,6 @@ import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
 import app.capsa.feature.reader.book.dictionary.ExternalDictionaryLauncher
-import app.capsa.feature.reader.book.sheets.AnnotationsSheet
 import app.capsa.feature.reader.book.sheets.OfflineDictionarySheet
 import app.capsa.feature.reader.book.sheets.TocAndSearchSheet
 import app.capsa.feature.reader.book.sheets.TypographySettingsSheet
@@ -241,7 +240,6 @@ fun BookReaderScreen(
                     }
                 },
                 onOpenAppearance = { viewModel.setActiveSheet(ReaderSheetMode.TYPOGRAPHY) },
-                onOpenAnnotations = { viewModel.setActiveSheet(ReaderSheetMode.ANNOTATIONS) },
             )
         }
     }
@@ -699,11 +697,16 @@ private fun ReaderModalSheets(
                 chapters = uiState.tocEntries,
                 chapterPageCounts = uiState.chapterPageCounts,
                 currentIndex = uiState.currentIndex,
+                currentChapterLabel = uiState.unitLabel,
+                annotations = uiState.annotations,
                 initialSearchQuery = uiState.tocInitialSearchQuery,
                 palette = palette,
                 canSearch = uiState.canSearchInBook,
                 onSearch = viewModel::searchInBook,
                 onSelectChapter = viewModel::selectUnit,
+                onJumpToAnnotation = viewModel::jumpToAnnotation,
+                onAddAnnotation = viewModel.annotations::addAnnotation,
+                onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
                 onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
             )
         }
@@ -712,17 +715,6 @@ private fun ReaderModalSheets(
                 preferences = uiState.readerPrefs,
                 palette = palette,
                 onUpdatePreferences = { updated -> viewModel.updatePreferences { updated } },
-                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
-            )
-        }
-        ReaderSheetMode.ANNOTATIONS -> {
-            AnnotationsSheet(
-                annotations = uiState.annotations,
-                currentChapterLabel = uiState.unitLabel,
-                palette = palette,
-                onJumpToAnnotation = viewModel::jumpToAnnotation,
-                onAddAnnotation = viewModel.annotations::addAnnotation,
-                onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
                 onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
             )
         }

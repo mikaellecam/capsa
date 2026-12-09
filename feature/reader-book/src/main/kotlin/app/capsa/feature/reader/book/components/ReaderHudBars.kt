@@ -19,7 +19,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
@@ -115,7 +114,7 @@ internal fun ReaderTopBar(
             IconButton(onClick = onOpenToc, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                    contentDescription = "Table of Contents",
+                    contentDescription = "Contents, notes & search",
                     tint = palette.onSurface,
                 )
             }
@@ -161,7 +160,6 @@ internal fun ReaderBottomHud(
     onDecreaseFont: () -> Unit,
     onIncreaseFont: () -> Unit,
     onOpenAppearance: () -> Unit,
-    onOpenAnnotations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val useBookScrubber = !isPdf && progressBarMode == BookProgressBarMode.BOOK
@@ -329,13 +327,6 @@ internal fun ReaderBottomHud(
                 icon = Icons.Rounded.Tune,
                 palette = palette,
                 onClick = onOpenAppearance,
-            )
-            HudIconLabelButton(
-                label = "Notes",
-                contentDescription = "Highlights and notes",
-                icon = Icons.Rounded.Bookmarks,
-                palette = palette,
-                onClick = onOpenAnnotations,
             )
         }
     }

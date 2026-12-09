@@ -69,7 +69,6 @@ internal enum class ReaderSheetMode {
     NONE,
     TOC_AND_SEARCH,
     TYPOGRAPHY,
-    ANNOTATIONS,
     DICTIONARY,
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Search
@@ -38,13 +39,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.capsa.core.model.Annotation
+import app.capsa.core.model.AnnotationType
 import app.capsa.core.model.BookChapterEntry
 import app.capsa.core.model.BookSearchHit
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.readerTextFieldColors
+
+private enum class SummarySheetTab {
+    CONTENTS,
+    NOTES,
+    SEARCH,
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,21 +63,34 @@ internal fun TocAndSearchSheet(
     chapters: List<BookChapterEntry>,
     chapterPageCounts: Map<Int, Int>,
     currentIndex: Int,
+    currentChapterLabel: String,
+    annotations: List<Annotation>,
     initialSearchQuery: String = "",
     palette: ReaderChromePalette,
     canSearch: Boolean,
     onSearch: suspend (String) -> List<BookSearchHit>,
     onSelectChapter: (Int) -> Unit,
+    onJumpToAnnotation: (Annotation) -> Unit,
+    onAddAnnotation: (AnnotationType, String, String, String) -> Unit,
+    onDeleteAnnotation: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var searchMode by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery.isNotBlank()) }
+    var activeTab by remember(initialSearchQuery, canSearch) {
+        mutableStateOf(
+            if (initialSearchQuery.isNotBlank() && canSearch) {
+                SummarySheetTab.SEARCH
+            } else {
+                SummarySheetTab.CONTENTS
+            },
+        )
+    }
     var searchQuery by remember(initialSearchQuery) { mutableStateOf(initialSearchQuery) }
     var searchHits by remember { mutableStateOf<List<BookSearchHit>>(emptyList()) }
     var isSearching by remember { mutableStateOf(false) }
 
-    LaunchedEffect(searchQuery, searchMode) {
-        if (!searchMode || searchQuery.trim().length < 2) {
+    LaunchedEffect(searchQuery, activeTab) {
+        if (activeTab != SummarySheetTab.SEARCH || searchQuery.trim().length < 2) {
             searchHits = emptyList()
             isSearching = false
             return@LaunchedEffect
@@ -86,99 +109,165 @@ internal fun TocAndSearchSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .heightIn(max = 580.dp)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TocSheetHeader(
+            SummarySheetHeader(
                 bookTitle = bookTitle,
                 chapterCount = chapters.size,
-                searchMode = searchMode,
-                canSearch = canSearch,
+                annotationCount = annotations.size,
                 palette = palette,
-                onToggleMode = { searchMode = !searchMode },
             )
 
-            if (searchMode) {
-                InBookSearchContent(
-                    searchQuery = searchQuery,
-                    isSearching = isSearching,
-                    searchHits = searchHits,
-                    palette = palette,
-                    onQueryChange = { searchQuery = it },
-                    onSelectChapter = onSelectChapter,
-                )
-            } else {
-                ChapterListContent(
-                    chapters = chapters,
-                    chapterPageCounts = chapterPageCounts,
-                    currentIndex = currentIndex,
-                    palette = palette,
-                    onSelectChapter = onSelectChapter,
-                )
+            SummarySheetTabBar(
+                activeTab = activeTab,
+                annotationCount = annotations.size,
+                canSearch = canSearch,
+                palette = palette,
+                onSelectTab = { activeTab = it },
+            )
+
+            when (activeTab) {
+                SummarySheetTab.CONTENTS -> {
+                    ChapterListContent(
+                        chapters = chapters,
+                        chapterPageCounts = chapterPageCounts,
+                        currentIndex = currentIndex,
+                        palette = palette,
+                        onSelectChapter = onSelectChapter,
+                    )
+                }
+                SummarySheetTab.NOTES -> {
+                    AnnotationsTabContent(
+                        annotations = annotations,
+                        currentChapterLabel = currentChapterLabel,
+                        palette = palette,
+                        onJumpToAnnotation = onJumpToAnnotation,
+                        onAddAnnotation = onAddAnnotation,
+                        onDeleteAnnotation = onDeleteAnnotation,
+                    )
+                }
+                SummarySheetTab.SEARCH -> {
+                    InBookSearchContent(
+                        searchQuery = searchQuery,
+                        isSearching = isSearching,
+                        searchHits = searchHits,
+                        palette = palette,
+                        onQueryChange = { searchQuery = it },
+                        onSelectChapter = onSelectChapter,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TocSheetHeader(
+private fun SummarySheetHeader(
     bookTitle: String,
     chapterCount: Int,
-    searchMode: Boolean,
+    annotationCount: Int,
+    palette: ReaderChromePalette,
+) {
+    val notesSuffix = when (annotationCount) {
+        0 -> ""
+        1 -> " · 1 note"
+        else -> " · $annotationCount notes"
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = bookTitle,
+            style = MaterialTheme.typography.titleMedium,
+            color = palette.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "$chapterCount chapters$notesSuffix",
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SummarySheetTabBar(
+    activeTab: SummarySheetTab,
+    annotationCount: Int,
     canSearch: Boolean,
     palette: ReaderChromePalette,
-    onToggleMode: () -> Unit,
+    onSelectTab: (SummarySheetTab) -> Unit,
+) {
+    val notesLabel = if (annotationCount > 0) "Notes ($annotationCount)" else "Notes"
+    val tabs = buildList {
+        add(Triple(SummarySheetTab.CONTENTS, "Contents", Icons.AutoMirrored.Rounded.FormatListBulleted))
+        add(Triple(SummarySheetTab.NOTES, notesLabel, Icons.Rounded.Bookmarks))
+        if (canSearch) {
+            add(Triple(SummarySheetTab.SEARCH, "Search", Icons.Rounded.Search))
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.surfaceElevated)
+            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        tabs.forEach { (tab, label, icon) ->
+            SummaryTabPill(
+                label = label,
+                icon = icon,
+                selected = tab == activeTab,
+                palette = palette,
+                onClick = { onSelectTab(tab) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryTabPill(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    palette: ReaderChromePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) palette.accent else palette.surfaceElevated)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (searchMode) "Search in Book" else "Table of Contents",
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.onSurface,
-            )
-            Text(
-                text = "$bookTitle · $chapterCount chapters",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        if (canSearch) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.surfaceElevated)
-                    .border(1.dp, palette.border, RoundedCornerShape(999.dp))
-                    .clickable(onClick = onToggleMode)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = if (searchMode) {
-                        Icons.AutoMirrored.Rounded.FormatListBulleted
-                    } else {
-                        Icons.Rounded.Search
-                    },
-                    contentDescription = null,
-                    tint = palette.onSurface,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = if (searchMode) "Contents" else "Search",
-                    color = palette.onSurface,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) palette.onAccent else palette.muted,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = label,
+            color = if (selected) palette.onAccent else palette.onSurface,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

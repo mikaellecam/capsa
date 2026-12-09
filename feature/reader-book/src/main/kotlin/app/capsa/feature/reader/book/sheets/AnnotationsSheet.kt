@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,14 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,78 +56,64 @@ private val AnnotationColorChoices = listOf(
 
 private val DefaultAnnotationAmber = Color(0xFFD4AF6A)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AnnotationsSheet(
+internal fun AnnotationsTabContent(
     annotations: List<Annotation>,
     currentChapterLabel: String,
     palette: ReaderChromePalette,
     onJumpToAnnotation: (Annotation) -> Unit,
     onAddAnnotation: (AnnotationType, String, String, String) -> Unit,
     onDeleteAnnotation: (String) -> Unit,
-    onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showComposer by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.hudSurface,
-        contentColor = palette.onSurface,
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 580.dp)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AnnotationsSheetHeader(
-                count = annotations.size,
-                currentChapterLabel = currentChapterLabel,
-                showComposer = showComposer,
-                palette = palette,
-                onToggleComposer = { showComposer = !showComposer },
-            )
+        AnnotationsTabHeader(
+            count = annotations.size,
+            currentChapterLabel = currentChapterLabel,
+            showComposer = showComposer,
+            palette = palette,
+            onToggleComposer = { showComposer = !showComposer },
+        )
 
-            AnimatedVisibility(visible = showComposer) {
-                AnnotationComposerCard(
-                    palette = palette,
-                    onSave = { type, quote, note, colorHex ->
-                        onAddAnnotation(type, quote, note, colorHex)
-                        showComposer = false
-                    },
+        AnimatedVisibility(visible = showComposer) {
+            AnnotationComposerCard(
+                palette = palette,
+                onSave = { type, quote, note, colorHex ->
+                    onAddAnnotation(type, quote, note, colorHex)
+                    showComposer = false
+                },
+            )
+        }
+
+        if (annotations.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "No highlights, notes, or bookmarks yet for this title.",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
-
-            if (annotations.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "No highlights, notes, or bookmarks yet for this title.",
-                        color = palette.muted,
-                        style = MaterialTheme.typography.bodyMedium,
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 12.dp),
+            ) {
+                items(annotations, key = { it.id }) { annotation ->
+                    AnnotationListRow(
+                        annotation = annotation,
+                        palette = palette,
+                        onJump = { onJumpToAnnotation(annotation) },
+                        onDelete = { onDeleteAnnotation(annotation.id) },
                     )
-                }
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp),
-                ) {
-                    items(annotations, key = { it.id }) { annotation ->
-                        AnnotationListRow(
-                            annotation = annotation,
-                            palette = palette,
-                            onJump = { onJumpToAnnotation(annotation) },
-                            onDelete = { onDeleteAnnotation(annotation.id) },
-                        )
-                    }
                 }
             }
         }
@@ -139,7 +121,7 @@ internal fun AnnotationsSheet(
 }
 
 @Composable
-private fun AnnotationsSheetHeader(
+private fun AnnotationsTabHeader(
     count: Int,
     currentChapterLabel: String,
     showComposer: Boolean,
@@ -151,18 +133,14 @@ private fun AnnotationsSheetHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                text = "Highlights, Notes & Bookmarks",
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.onSurface,
-            )
-            Text(
-                text = "$count saved · $currentChapterLabel",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.muted,
-            )
-        }
+        Text(
+            text = "$count saved · $currentChapterLabel",
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
 
         Row(
             modifier = Modifier
