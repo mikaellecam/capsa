@@ -84,6 +84,12 @@ internal fun PaginatedEpubWebView(
                     onPrevChapter = { latestOnPrevChapter() },
                     onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
                     onTapNote = { id, top, bottom, cx -> latestOnTapNote(id, top, bottom, cx) },
+                    onPageReady = {
+                        if (alpha < 1f) {
+                            animate().cancel()
+                            animate().alpha(1f).setDuration(CHAPTER_REVEAL_FADE_MS).start()
+                        }
+                    },
                 )
                 addJavascriptInterface(bridge, BRIDGE_NAME)
                 val fontManager = CapsaFontManager.getInstance(ctx)
@@ -109,8 +115,21 @@ internal fun PaginatedEpubWebView(
             webView.setBackgroundColor(canvasColorInt)
             controller.attach(webView)
             if (lastLoadedHtml != html) {
+                val isChapterSwap = lastLoadedHtml != null
                 lastLoadedHtml = html
                 controller.resetZoom(animated = false)
+                if (isChapterSwap) {
+                    webView.animate().cancel()
+                    webView.alpha = 0f
+                    webView.postDelayed(
+                        {
+                            if (webView.alpha < 1f) {
+                                webView.animate().alpha(1f).setDuration(CHAPTER_REVEAL_FADE_MS).start()
+                            }
+                        },
+                        CHAPTER_REVEAL_FALLBACK_MS,
+                    )
+                }
                 webView.scrollTo(0, 0)
                 // Non-null synthetic origin avoids Chromium data: URI truncation at '#' characters.
                 webView.loadDataWithBaseURL(
@@ -137,6 +156,8 @@ private const val READER_BASE_URL = "https://capsa.local/"
 private const val EPUB_RESOURCE_PREFIX = "/epub-res/"
 private const val FONT_RESOURCE_PREFIX = "/capsa-font/"
 private const val LOG_TAG = "CapsaEpub"
+private const val CHAPTER_REVEAL_FADE_MS = 150L
+private const val CHAPTER_REVEAL_FALLBACK_MS = 450L
 
 private fun createReaderWebChromeClient(): WebChromeClient = object : WebChromeClient() {
     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
@@ -157,7 +178,13 @@ private class CapsaWebViewBridge(
     private val onPrevChapter: () -> Unit,
     private val onSelectionChanged: (ReaderTextSelection?) -> Unit,
     private val onTapNote: (String, Float, Float, Float) -> Unit,
+    private val onPageReady: () -> Unit,
 ) {
+    @JavascriptInterface
+    fun onPageReady() {
+        postToUi { onPageReady.invoke() }
+    }
+
     @JavascriptInterface
     fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
         postToUi { onPaginationChanged.invoke(pageIndex, totalPages) }

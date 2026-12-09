@@ -1,7 +1,13 @@
 package app.capsa.feature.reader.book.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,7 +46,6 @@ private val BookmarkAmberColor = Color(0xFFD4AF6A)
 @Composable
 internal fun ReaderTopBar(
     bookTitle: String,
-    unitLabel: String,
     isBookmarked: Boolean,
     palette: ReaderChromePalette,
     onBack: () -> Unit,
@@ -76,7 +81,7 @@ internal fun ReaderTopBar(
                     .padding(horizontal = 4.dp),
             ) {
                 Text(
-                    text = "$bookTitle · $unitLabel",
+                    text = bookTitle,
                     color = palette.onSurface,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
@@ -134,6 +139,7 @@ internal fun ReaderTopBar(
 
 @Composable
 internal fun ReaderBottomHud(
+    unitLabel: String,
     isPdf: Boolean,
     currentChapterIndex: Int,
     totalChapters: Int,
@@ -166,34 +172,62 @@ internal fun ReaderBottomHud(
             .background(palette.overviewBg)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = progressLabel,
-            color = palette.muted,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        AnimatedContent(
+            targetState = unitLabel to progressLabel,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(130))
+            },
+            label = "bottom_hud_chapter_readout",
+        ) { (chapterTitle, readout) ->
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = chapterTitle,
+                    color = palette.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = readout,
+                    color = palette.muted,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
 
-        if (sliderTotal > 1) {
-            Slider(
-                value = sliderIndex.coerceIn(0, sliderTotal - 1).toFloat(),
-                onValueChange = { onSeekPage(it.roundToInt()) },
-                valueRange = 0f..(sliderTotal - 1).toFloat(),
-                steps = if (sliderTotal <= 30) (sliderTotal - 2).coerceAtLeast(0) else 0,
-                colors = SliderDefaults.colors(
-                    thumbColor = palette.accent,
-                    activeTrackColor = palette.accent,
-                    inactiveTrackColor = palette.border,
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(26.dp),
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (sliderTotal > 1) {
+                Slider(
+                    value = sliderIndex.coerceIn(0, sliderTotal - 1).toFloat(),
+                    onValueChange = { onSeekPage(it.roundToInt()) },
+                    valueRange = 0f..(sliderTotal - 1).toFloat(),
+                    steps = if (sliderTotal <= 30) (sliderTotal - 2).coerceAtLeast(0) else 0,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.border,
+                        activeTickColor = Color.Transparent,
+                        inactiveTickColor = Color.Transparent,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(26.dp),
+                )
+            }
         }
 
         Row(

@@ -3,11 +3,14 @@ package app.capsa.feature.reader.book
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -177,7 +180,6 @@ fun BookReaderScreen(
         ) {
             ReaderTopBar(
                 bookTitle = uiState.bookTitle,
-                unitLabel = uiState.unitLabel,
                 isBookmarked = uiState.isBookmarked,
                 palette = palette,
                 onBack = {
@@ -211,6 +213,7 @@ fun BookReaderScreen(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             ReaderBottomHud(
+                unitLabel = uiState.unitLabel,
                 isPdf = uiState.isPdf,
                 currentChapterIndex = uiState.currentIndex,
                 totalChapters = uiState.totalUnits,
@@ -271,7 +274,7 @@ private fun BookReaderSideEffects(
         }
     }
 
-    LaunchedEffect(uiState.hudVisible, uiState.styledHtml) {
+    LaunchedEffect(uiState.hudVisible) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
             epubController.setHudOverview(active = uiState.hudVisible, animated = true)
         }
@@ -545,7 +548,7 @@ private fun ReaderCanvasContent(
             if (html != null) {
                 PaginatedEpubWebView(
                     html = html,
-                    canvasColor = palette.canvasBg,
+                    canvasColor = if (uiState.hudVisible) palette.overviewBg else palette.canvasBg,
                     controller = epubController,
                     hasActiveSelection = uiState.activeSelection != null,
                     resourceProvider = content.engine::readResource,
@@ -673,16 +676,24 @@ private fun ReaderMinimalPageFooter(
         val chapterPart = "Ch. ${uiState.currentIndex + 1}/${uiState.totalUnits}"
         "$pagePart  ·  $chapterPart  ·  $pct%"
     }
-    Text(
-        text = footerText,
-        color = palette.muted.copy(alpha = 0.72f),
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+    AnimatedContent(
+        targetState = footerText,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
+        },
+        label = "minimal_page_footer",
         modifier = modifier
             .navigationBarsPadding()
             .padding(bottom = 10.dp, start = 20.dp, end = 20.dp),
-    )
+    ) { animatedText ->
+        Text(
+            text = animatedText,
+            color = palette.muted.copy(alpha = 0.72f),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable

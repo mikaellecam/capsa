@@ -22,6 +22,7 @@ fun buildStyledReaderHtml(
     customFontFaceCss: String = "",
     prevChapter: NeighborChapterPreview? = null,
     nextChapter: NeighborChapterPreview? = null,
+    initialHudOverview: Boolean = false,
 ): String {
     val palette = readerHtmlPalette(preferences.theme)
     val cssFontFamily = resolveReaderCssFontFamily(preferences.fontFamily, installedFont)
@@ -60,11 +61,13 @@ fun buildStyledReaderHtml(
         safeMargin = safeMargin,
         startAtEnd = startAtEnd,
         pageTurnAnimationName = preferences.pageTurnAnimation.name,
+        initialHudOverview = initialHudOverview,
     )
+    val overviewClassAttr = if (initialHudOverview) """ class="hud-overview"""" else ""
 
     return """
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="en"$overviewClassAttr>
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -76,7 +79,7 @@ fun buildStyledReaderHtml(
             $styleBlock
           </style>
         </head>
-        <body>
+        <body$overviewClassAttr>
           <div id="capsa-viewport">
             <div id="capsa-cards-track">
               <div id="capsa-card-prev" class="capsa-page-card">$prevPeekHtml</div>
@@ -231,10 +234,11 @@ private fun buildPaginatorScript(
     safeMargin: Int,
     startAtEnd: Boolean,
     pageTurnAnimationName: String,
+    initialHudOverview: Boolean,
 ): String = buildString {
     appendLine("""<script nonce="$scriptNonce">""")
     appendLine("  (function() {")
-    appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd, pageTurnAnimationName))
+    appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd, pageTurnAnimationName, initialHudOverview))
     appendLine(buildCardsAndTransformJs())
     appendLine(buildPageTurnJs())
     appendLine(buildViewportModeJs())
@@ -251,6 +255,7 @@ private fun buildPaginatorCoreJs(
     safeMargin: Int,
     startAtEnd: Boolean,
     pageTurnAnimationName: String,
+    initialHudOverview: Boolean,
 ): String = """
     const viewportEl = document.getElementById('capsa-viewport');
     const pagesEl = document.getElementById('capsa-pages');
@@ -271,7 +276,8 @@ private fun buildPaginatorCoreJs(
     const PAGE_GAP = 40;
     const startAtEnd = $startAtEnd;
     let pageTurnAnim = '$pageTurnAnimationName';
-    let hudOverviewActive = false;
+    let hudOverviewActive = $initialHudOverview;
+    let chapterNavPending = false;
     let fadeTimer = null;
     let shadowTimer = null;
 
@@ -430,8 +436,15 @@ private fun buildPageTurnJs(): String = """
       totalPages = computeTotalPages();
       if (currentPage < totalPages - 1) {
         goToPage(currentPage + 1, true);
-      } else if (window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
-        window.CapsaBridge.onRequestNextChapter();
+      } else if (!chapterNavPending && window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
+        chapterNavPending = true;
+        if (hasNextChapter && pageTurnAnim !== 'NONE') {
+          if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '1';
+          applyTransform(-(vw() + PAGE_GAP), true, 0);
+          setTimeout(function() { window.CapsaBridge.onRequestNextChapter(); }, 115);
+        } else {
+          window.CapsaBridge.onRequestNextChapter();
+        }
       }
     }
 
@@ -439,8 +452,15 @@ private fun buildPageTurnJs(): String = """
       totalPages = computeTotalPages();
       if (currentPage > 0) {
         goToPage(currentPage - 1, true);
-      } else if (window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
-        window.CapsaBridge.onRequestPrevChapter();
+      } else if (!chapterNavPending && window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
+        chapterNavPending = true;
+        if (hasPrevChapter && pageTurnAnim !== 'NONE') {
+          if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '1';
+          applyTransform(vw() + PAGE_GAP, true, 0);
+          setTimeout(function() { window.CapsaBridge.onRequestPrevChapter(); }, 115);
+        } else {
+          window.CapsaBridge.onRequestPrevChapter();
+        }
       }
     }
 
@@ -839,10 +859,19 @@ private fun buildPaginatorStyleJs(): String = """
 
     function initLayout() {
       bindMediaLoadListeners();
+      if (hudOverviewActive && viewportEl) {
+        viewportEl.style.transition = 'none';
+        viewportEl.style.transform = 'translate3d(0, -24px, 0) scale(0.66)';
+      }
       totalPages = computeTotalPages();
       currentPage = startAtEnd ? (totalPages - 1) : 0;
-      applyTransform(0, false);
+      applyTransform(0, false, 0);
       notify();
+      requestAnimationFrame(function() {
+        if (window.CapsaBridge && window.CapsaBridge.onPageReady) {
+          window.CapsaBridge.onPageReady();
+        }
+      });
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function() { recalcLayout(true); });
       }

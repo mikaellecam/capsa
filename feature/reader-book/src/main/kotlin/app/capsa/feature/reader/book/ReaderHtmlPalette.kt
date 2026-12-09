@@ -198,6 +198,7 @@ private fun buildReaderOverviewCss(): String = """
     body.hud-overview #capsa-viewport {
       overflow: visible;
       background-color: transparent;
+      transform: translate3d(0, -24px, 0) scale(0.66);
     }
     #capsa-cards-track {
       position: absolute;

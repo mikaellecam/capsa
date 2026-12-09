@@ -367,6 +367,7 @@ internal class BookReaderViewModel(
             customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
             prevChapter = latestPrevChapter,
             nextChapter = latestNextChapter,
+            initialHudOverview = state.hudVisible,
         )
     }
 
@@ -442,21 +443,23 @@ internal class BookReaderViewModel(
         val state = _uiState.value
         val safeIndex = index.coerceIn(0, (state.totalUnits - 1).coerceAtLeast(0))
         openChapterAtEnd = atEnd
-        inChapterScrollFraction = 0f
+        inChapterScrollFraction = if (atEnd) 1f else 0f
         val unitLabel = resolveUnitLabel(state.activeContent, safeIndex, state.totalUnits)
-        val progress = computeOverallProgress(safeIndex, state.totalUnits, 0f, state.activeContent)
+        val progress = computeOverallProgress(
+            safeIndex = safeIndex,
+            totalUnits = state.totalUnits,
+            inChapterFraction = inChapterScrollFraction,
+            content = state.activeContent,
+        )
 
         translation.dismiss()
         _uiState.update {
             it.copy(
                 currentIndex = safeIndex,
                 unitLabel = unitLabel,
-                currentVirtualPage = 0,
-                totalVirtualPages = 1,
                 activeSelection = null,
                 activeInlineNote = null,
                 overallProgressFraction = progress,
-                styledHtml = if (it.activeContent is ActiveBookContent.Epub) null else it.styledHtml,
                 isBookmarked = findCurrentBookmark(latestAnnotations, safeIndex) != null,
             )
         }
@@ -528,6 +531,7 @@ internal class BookReaderViewModel(
                 customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
                 prevChapter = prevChapter,
                 nextChapter = nextChapter,
+                initialHudOverview = _uiState.value.hudVisible,
             )
             latestRawHtml = rawHtml
             latestPrevChapter = prevChapter
