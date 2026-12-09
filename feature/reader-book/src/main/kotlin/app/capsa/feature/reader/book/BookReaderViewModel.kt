@@ -227,33 +227,21 @@ internal class BookReaderViewModel(
         }
     }
 
-    fun requestNextChapter(pageOffset: Int = 0): Boolean {
+    fun changeChapter(chapterDelta: Int, pageOffset: Int = 0): Boolean {
+        if (chapterDelta == 0) return false
         val state = _uiState.value
-        return if (state.currentIndex < state.totalUnits - 1) {
-            openUnit(
-                index = state.currentIndex + 1,
-                atEnd = false,
-                initialPageOffset = pageOffset.coerceAtLeast(0),
-            )
-            true
-        } else {
-            showFeedback("End of book")
-            false
+        val targetIndex = (state.currentIndex + chapterDelta)
+            .coerceIn(0, (state.totalUnits - 1).coerceAtLeast(0))
+        if (targetIndex == state.currentIndex) {
+            if (chapterDelta > 0) showFeedback("End of book")
+            return false
         }
-    }
-
-    fun requestPrevChapter(pagesFromEnd: Int = 0): Boolean {
-        val state = _uiState.value
-        return if (state.currentIndex > 0) {
-            openUnit(
-                index = state.currentIndex - 1,
-                atEnd = true,
-                initialPageOffset = pagesFromEnd.coerceAtLeast(0),
-            )
-            true
-        } else {
-            false
-        }
+        openUnit(
+            index = targetIndex,
+            atEnd = chapterDelta < 0,
+            initialPageOffset = pageOffset.coerceAtLeast(0),
+        )
+        return true
     }
 
     fun selectUnit(index: Int) {

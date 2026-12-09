@@ -54,8 +54,7 @@ internal fun PaginatedEpubWebView(
     resourceProvider: (String) -> BookResource?,
     onToggleHud: () -> Unit,
     onPaginationChanged: (Int, Int) -> Unit,
-    onRequestNextChapter: (Int) -> Boolean,
-    onRequestPrevChapter: (Int) -> Boolean,
+    onChangeChapter: (chapterDelta: Int, pageOffset: Int) -> Boolean,
     onLookupWord: (String) -> Unit,
     onSelectionChanged: (ReaderTextSelection?) -> Unit,
     onTapNote: (annotationId: String, topRatio: Float, bottomRatio: Float, centerXRatio: Float) -> Unit,
@@ -67,8 +66,7 @@ internal fun PaginatedEpubWebView(
     val latestHasActiveSelection by rememberUpdatedState(hasActiveSelection)
     val latestOnToggleHud by rememberUpdatedState(onToggleHud)
     val latestOnPaginationChanged by rememberUpdatedState(onPaginationChanged)
-    val latestOnNextChapter by rememberUpdatedState(onRequestNextChapter)
-    val latestOnPrevChapter by rememberUpdatedState(onRequestPrevChapter)
+    val latestOnChangeChapter by rememberUpdatedState(onChangeChapter)
     val latestOnLookupWord by rememberUpdatedState(onLookupWord)
     val latestOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
     val latestOnTapNote by rememberUpdatedState(onTapNote)
@@ -96,13 +94,8 @@ internal fun PaginatedEpubWebView(
                 val bridge = CapsaWebViewBridge(
                     postToUi = { action -> post(action) },
                     onPaginationChanged = { page, total -> latestOnPaginationChanged(page, total) },
-                    onNextChapter = { offset ->
-                        if (latestOnNextChapter(offset)) {
-                            controller.markFreshDocumentLoading()
-                        }
-                    },
-                    onPrevChapter = { offsetFromEnd ->
-                        if (latestOnPrevChapter(offsetFromEnd)) {
+                    onChangeChapter = { delta, offset ->
+                        if (latestOnChangeChapter(delta, offset)) {
                             controller.markFreshDocumentLoading()
                         }
                     },
@@ -110,7 +103,11 @@ internal fun PaginatedEpubWebView(
                     onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
                     onTapNote = { id, top, bottom, cx -> latestOnTapNote(id, top, bottom, cx) },
                     onPageReady = {
-                        container.revealLiveWebView()
+                        if (controller.hasQueuedPageTurns) {
+                            container.releaseSnapshot()
+                        } else {
+                            container.revealLiveWebView()
+                        }
                         controller.flushQueuedPageTurns()
                     },
                 )
@@ -127,7 +124,7 @@ internal fun PaginatedEpubWebView(
                     context = ctx,
                     touchSlop = touchSlop,
                     hasActiveSelection = { latestHasActiveSelection },
-                    isDocumentLoading = { controller.isLoadingDocument() },
+                    isDocumentLoading = { controller.isLoadingDocument },
                     onQueuedPageTurn = { delta -> controller.enqueuePageTurn(delta) },
                     onToggleHud = { latestOnToggleHud() },
                     onZoomChanged = { scale -> post { latestOnZoomChanged(scale) } },
@@ -322,8 +319,7 @@ private fun createReaderWebChromeClient(): WebChromeClient = object : WebChromeC
 private class CapsaWebViewBridge(
     private val postToUi: (() -> Unit) -> Unit,
     private val onPaginationChanged: (Int, Int) -> Unit,
-    private val onNextChapter: (Int) -> Unit,
-    private val onPrevChapter: (Int) -> Unit,
+    private val onChangeChapter: (Int, Int) -> Unit,
     private val onQueuePageTurn: (Int) -> Unit,
     private val onSelectionChanged: (ReaderTextSelection?) -> Unit,
     private val onTapNote: (String, Float, Float, Float) -> Unit,
@@ -341,12 +337,19 @@ private class CapsaWebViewBridge(
 
     @JavascriptInterface
     fun onRequestNextChapter(pageOffset: Int) {
-        postToUi { onNextChapter(pageOffset.coerceAtLeast(0)) }
+        postToUi { onChangeChapter(1, pageOffset.coerceAtLeast(0)) }
     }
 
     @JavascriptInterface
     fun onRequestPrevChapter(pagesFromEnd: Int) {
-        postToUi { onPrevChapter(pagesFromEnd.coerceAtLeast(0)) }
+        postToUi { onChangeChapter(-1, pagesFromEnd.coerceAtLeast(0)) }
+    }
+
+    @JavascriptInterface
+    fun onSkipChapters(chapterDelta: Int, pageOffset: Int) {
+        if (chapterDelta != 0) {
+            postToUi { onChangeChapter(chapterDelta, pageOffset.coerceAtLeast(0)) }
+        }
     }
 
     @JavascriptInterface

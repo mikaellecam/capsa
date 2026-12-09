@@ -229,7 +229,10 @@ fun BookReaderScreen(
                         epubController.goToPage(target, animated = false)
                     }
                 },
-                onSeekBookPosition = viewModel::seekToBookPosition,
+                onSeekBookPosition = { chapterIdx, fraction ->
+                    epubController.clearQueuedPageTurns()
+                    viewModel.seekToBookPosition(chapterIdx, fraction)
+                },
                 onDecreaseFont = {
                     viewModel.updatePreferences { prefs ->
                         prefs.copy(fontSizeSp = (prefs.fontSizeSp - 1.5f).coerceIn(12f, 32f))
@@ -556,8 +559,7 @@ private fun ReaderCanvasContent(
                     resourceProvider = content.engine::readResource,
                     onToggleHud = viewModel::toggleHud,
                     onPaginationChanged = viewModel::onPaginationChanged,
-                    onRequestNextChapter = { offset -> viewModel.requestNextChapter(offset) },
-                    onRequestPrevChapter = { offsetFromEnd -> viewModel.requestPrevChapter(offsetFromEnd) },
+                    onChangeChapter = viewModel::changeChapter,
                     onLookupWord = viewModel::lookupWord,
                     onSelectionChanged = viewModel::onSelectionChanged,
                     onTapNote = viewModel::onTapInlineNote,

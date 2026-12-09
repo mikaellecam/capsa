@@ -487,8 +487,26 @@ private fun buildChapterNavJs(): String = """
     }
 
     function queueTurnOnIncoming(delta) {
-      if (window.CapsaBridge && window.CapsaBridge.onQueuePageTurn) {
+      if (delta && window.CapsaBridge && window.CapsaBridge.onQueuePageTurn) {
         window.CapsaBridge.onQueuePageTurn(delta);
+      }
+    }
+
+    function dispatchSkipChapters(chapterDelta, pageOffset, extraQueueDelta) {
+      if (chapterNavTimer) {
+        clearTimeout(chapterNavTimer);
+        chapterNavTimer = null;
+      }
+      chapterNavDispatched = true;
+      if (window.CapsaBridge && window.CapsaBridge.onSkipChapters) {
+        window.CapsaBridge.onSkipChapters(chapterDelta, Math.max(0, pageOffset || 0));
+      } else if (chapterDelta > 0 && window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
+        window.CapsaBridge.onRequestNextChapter(Math.max(0, pageOffset || 0));
+      } else if (chapterDelta < 0 && window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
+        window.CapsaBridge.onRequestPrevChapter(Math.max(0, pageOffset || 0));
+      }
+      if (extraQueueDelta) {
+        queueTurnOnIncoming(extraQueueDelta);
       }
     }
 
@@ -515,12 +533,7 @@ private fun buildChapterNavJs(): String = """
           applyTransform(0, true, 0);
           scheduleChapterCommit();
         } else {
-          if (chapterNavTimer) { clearTimeout(chapterNavTimer); chapterNavTimer = null; }
-          chapterNavDispatched = true;
-          if (window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
-            window.CapsaBridge.onRequestNextChapter(Math.max(0, chapterNavOffset));
-          }
-          queueTurnOnIncoming(1);
+          dispatchSkipChapters(2, 0, 0);
         }
         return;
       }
@@ -569,12 +582,7 @@ private fun buildPageTurnJs(): String = """
           applyTransform(0, true, 0);
           scheduleChapterCommit();
         } else {
-          if (chapterNavTimer) { clearTimeout(chapterNavTimer); chapterNavTimer = null; }
-          chapterNavDispatched = true;
-          if (window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
-            window.CapsaBridge.onRequestPrevChapter(Math.max(0, -chapterNavOffset));
-          }
-          queueTurnOnIncoming(-1);
+          dispatchSkipChapters(-2, 0, 0);
         }
         return;
       }
@@ -669,13 +677,46 @@ private fun buildDragJs(): String = """
       if (target >= 0 && target < totalPages) {
         goToPage(target, !!animated);
       } else if (target >= totalPages && hasNextChapter) {
+        const overflow = target - totalPages;
         currentPage = totalPages - 1;
-        stepForwardIntoNextChapter();
+        syncOverviewCards(vw());
+        const nextMax = Math.max(0, cachedNextPeekTotal - 1);
+        if (overflow <= nextMax) {
+          chapterNavDir = 1;
+          chapterNavOffset = overflow;
+          applyTransform(0, !!animated, 0);
+          scheduleChapterCommit();
+        } else {
+          dispatchSkipChapters(2, 0, overflow - nextMax - 1);
+        }
       } else if (target < 0 && hasPrevChapter) {
+        const underflow = -target - 1;
         currentPage = 0;
-        stepBackwardIntoPrevChapter();
+        syncOverviewCards(vw());
+        const prevMax = Math.max(0, cachedPrevPeekTotal - 1);
+        if (underflow <= prevMax) {
+          chapterNavDir = -1;
+          chapterNavOffset = -underflow;
+          applyTransform(0, !!animated, 0);
+          scheduleChapterCommit();
+        } else {
+          dispatchSkipChapters(-2, 0, -(underflow - prevMax - 1));
+        }
       } else {
         goToPage(Math.max(0, Math.min(totalPages - 1, target)), !!animated);
+      }
+    }
+
+    function touchStart() {
+      if (chapterNavTimer) {
+        clearTimeout(chapterNavTimer);
+        chapterNavTimer = null;
+      }
+    }
+
+    function touchEndWithoutDrag() {
+      if (chapterNavDir !== 0 && !chapterNavDispatched && !chapterNavTimer) {
+        scheduleChapterCommit();
       }
     }
 
@@ -1156,6 +1197,8 @@ private fun buildPaginatorBootJs(): String = """
         prevPage();
       },
       advanceBy: advanceBy,
+      touchStart: touchStart,
+      touchEndWithoutDrag: touchEndWithoutDrag,
       drag: drag,
       endDrag: function(dx, velocityX) {
         userNavigated = true;

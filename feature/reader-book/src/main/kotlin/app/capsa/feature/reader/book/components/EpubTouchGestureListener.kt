@@ -268,7 +268,9 @@ internal class EpubTouchGestureListener(
         webViewGestureCancelled = false
         gestureDelegatedToSelection = hasActiveSelection()
 
-        val isFastSecondTap = !gestureDelegatedToSelection &&
+        val loading = isDocumentLoading()
+        val isFastSecondTap = !loading &&
+            !gestureDelegatedToSelection &&
             pendingSingleTap != null &&
             (event.eventTime - lastUnzoomedTapUpMs) <= DOUBLE_TAP_ZOOM_WINDOW_MS &&
             abs(event.x - lastUnzoomedTapX) <= doubleTapSlop &&
@@ -288,6 +290,10 @@ internal class EpubTouchGestureListener(
             pending.run()
         }
         expectingDoubleTapZoomIn = false
+
+        if (!loading && !gestureDelegatedToSelection) {
+            webView.evaluateJavascript("window.__capsa && window.__capsa.touchStart();", null)
+        }
 
         velocityTracker?.recycle()
         velocityTracker = if (gestureDelegatedToSelection) {
@@ -355,17 +361,20 @@ internal class EpubTouchGestureListener(
         val dx = event.x - downX
         val dy = event.y - downY
         val pressDurationMs = event.eventTime - downTimeMs
+        val isFastFlick = !draggingHorizontally && isFastHorizontalFlick(dx, dy, vxCss)
         return when {
-            draggingHorizontally -> finishHorizontalDrag(webView, dx / density, vxCss)
+            draggingHorizontally || isFastFlick -> finishHorizontalDrag(webView, dx / density, vxCss)
             // Native long presses (>= system long-press timeout) belong to Chromium text selection.
             pressDurationMs >= longPressTimeoutMs -> false
             isWithinTapSlop(dx, dy) -> {
                 // Cancel Chromium's pending tap/long-press so single taps never select text or buzz.
                 cancelWebViewGesture(webView, event)
+                notifyTouchEndedWithoutDrag(webView)
                 scheduleOrHandleTap(webView, event.x, event.y, event.eventTime, density)
             }
             else -> {
                 cancelWebViewGesture(webView, event)
+                notifyTouchEndedWithoutDrag(webView)
                 true
             }
         }
@@ -395,10 +404,11 @@ internal class EpubTouchGestureListener(
     private fun finishHorizontalDrag(webView: WebView, dxCss: Float, vxCss: Float): Boolean {
         draggingHorizontally = false
         if (isDocumentLoading()) {
-            val threshold = (webView.width / webView.resources.displayMetrics.density.coerceAtLeast(1f)) * 0.12f
-            if (dxCss < -threshold || vxCss < -520f) {
+            val widthCss = webView.width / webView.resources.displayMetrics.density.coerceAtLeast(1f)
+            val threshold = widthCss * QUEUED_SWIPE_DISTANCE_RATIO
+            if (dxCss < -threshold || vxCss < -QUEUED_SWIPE_VELOCITY_CSS) {
                 onQueuedPageTurn(1)
-            } else if (dxCss > threshold || vxCss > 520f) {
+            } else if (dxCss > threshold || vxCss > QUEUED_SWIPE_VELOCITY_CSS) {
                 onQueuedPageTurn(-1)
             }
             return true
@@ -408,6 +418,12 @@ internal class EpubTouchGestureListener(
             null,
         )
         return true
+    }
+
+    private fun notifyTouchEndedWithoutDrag(webView: WebView) {
+        if (!isDocumentLoading()) {
+            webView.evaluateJavascript("window.__capsa && window.__capsa.touchEndWithoutDrag();", null)
+        }
     }
 
     private fun handleTap(webView: WebView, tapX: Float, tapY: Float, density: Float): Boolean {
@@ -455,6 +471,8 @@ internal class EpubTouchGestureListener(
         if (draggingHorizontally) {
             webView.evaluateJavascript("window.__capsa && window.__capsa.endDrag(0, 0);", null)
             draggingHorizontally = false
+        } else {
+            notifyTouchEndedWithoutDrag(webView)
         }
         return false
     }
@@ -476,6 +494,9 @@ internal class EpubTouchGestureListener(
     private fun isHorizontalDragStart(dx: Float, dy: Float): Boolean =
         abs(dx) > touchSlop && abs(dx) > abs(dy) * HORIZONTAL_BIAS
 
+    private fun isFastHorizontalFlick(dx: Float, dy: Float, vxCss: Float): Boolean =
+        abs(dx) > touchSlop && (abs(dx) >= abs(dy) * FAST_FLICK_BIAS || abs(vxCss) >= FAST_FLICK_VELOCITY_CSS)
+
     private fun isWithinTapSlop(dx: Float, dy: Float): Boolean =
         abs(dx) <= touchSlop && abs(dy) <= touchSlop
 
@@ -486,6 +507,10 @@ internal class EpubTouchGestureListener(
 
     companion object {
         private const val HORIZONTAL_BIAS = 0.85f
+        private const val FAST_FLICK_BIAS = 0.55f
+        private const val FAST_FLICK_VELOCITY_CSS = 420f
+        private const val QUEUED_SWIPE_DISTANCE_RATIO = 0.10f
+        private const val QUEUED_SWIPE_VELOCITY_CSS = 360f
         private const val LEFT_TAP_ZONE = 0.28f
         private const val RIGHT_TAP_ZONE = 0.72f
         private const val MAX_ZOOM_SCALE = 4.5f

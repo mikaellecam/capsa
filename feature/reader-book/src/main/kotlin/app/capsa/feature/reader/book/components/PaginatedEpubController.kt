@@ -86,7 +86,11 @@ internal class PaginatedEpubController {
         styleChangedWhileLoading = false
     }
 
-    fun isLoadingDocument(): Boolean = isDocumentLoading
+    val isLoadingDocument: Boolean
+        get() = isDocumentLoading
+
+    val hasQueuedPageTurns: Boolean
+        get() = queuedPageDelta != 0
 
     fun enqueuePageTurn(delta: Int) {
         if (delta == 0) return

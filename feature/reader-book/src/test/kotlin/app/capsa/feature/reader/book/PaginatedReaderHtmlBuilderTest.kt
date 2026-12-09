@@ -76,6 +76,8 @@ class PaginatedReaderHtmlBuilderTest {
         assertTrue(html.contains("""id="capsa-next-chapter-strip""""))
         assertTrue(html.contains("""id="capsa-next-chapter-peek""""))
         assertTrue(html.contains("advanceBy: advanceBy"))
+        assertTrue(html.contains("touchStart: touchStart"))
+        assertTrue(html.contains("onSkipChapters"))
         assertTrue(
             html.contains(
                 """<span class="annotation-amber" data-annotation-id="ann-next-1">First line</span>""",
