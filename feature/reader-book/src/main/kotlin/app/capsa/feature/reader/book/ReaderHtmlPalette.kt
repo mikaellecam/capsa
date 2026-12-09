@@ -208,13 +208,9 @@ private fun buildReaderOverviewCss(): String = """
       position: absolute;
       inset: 0;
       pointer-events: none;
-      opacity: 0;
-      z-index: 0;
-      will-change: transform, opacity;
-    }
-    body.hud-overview #capsa-cards-track {
       opacity: 1;
-      transition: opacity 200ms ease;
+      z-index: 0;
+      will-change: transform;
     }
     .capsa-page-card {
       position: absolute;
@@ -222,20 +218,23 @@ private fun buildReaderOverviewCss(): String = """
       height: var(--page-h);
       background-color: var(--bg);
       overflow: hidden;
+      z-index: 0;
       display: none;
     }
     body.hud-overview .capsa-page-card {
       border-radius: 14px;
       box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(128, 128, 140, 0.12);
     }
-    .capsa-peek-viewport {
+    .capsa-neighbor-strip {
       position: absolute;
-      inset: 0;
+      top: 0;
+      height: var(--page-h);
       overflow: hidden;
       display: none;
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
+      z-index: 1;
     }
     .capsa-peek-columns {
       position: absolute;

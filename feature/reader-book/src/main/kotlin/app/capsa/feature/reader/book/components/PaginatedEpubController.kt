@@ -15,6 +15,7 @@ internal class PaginatedEpubController {
     private var latestHudOverview: Boolean = false
     private var styleChangedWhileLoading: Boolean = false
     private var isDocumentLoading: Boolean = false
+    private var queuedPageDelta: Int = 0
 
     fun attach(
         view: WebView,
@@ -58,10 +59,18 @@ internal class PaginatedEpubController {
     }
 
     fun nextPage() {
+        if (isDocumentLoading) {
+            enqueuePageTurn(1)
+            return
+        }
         webView?.evaluateJavascript("window.__capsa && window.__capsa.nextPage();", null)
     }
 
     fun prevPage() {
+        if (isDocumentLoading) {
+            enqueuePageTurn(-1)
+            return
+        }
         webView?.evaluateJavascript("window.__capsa && window.__capsa.prevPage();", null)
     }
 
@@ -75,6 +84,29 @@ internal class PaginatedEpubController {
     fun markFreshDocumentLoading() {
         isDocumentLoading = true
         styleChangedWhileLoading = false
+    }
+
+    fun isLoadingDocument(): Boolean = isDocumentLoading
+
+    fun enqueuePageTurn(delta: Int) {
+        if (delta == 0) return
+        queuedPageDelta = (queuedPageDelta + delta).coerceIn(-MAX_QUEUED_TURNS, MAX_QUEUED_TURNS)
+    }
+
+    fun clearQueuedPageTurns() {
+        queuedPageDelta = 0
+    }
+
+    fun flushQueuedPageTurns() {
+        isDocumentLoading = false
+        val delta = queuedPageDelta
+        queuedPageDelta = 0
+        if (delta != 0) {
+            webView?.evaluateJavascript(
+                "window.__capsa && window.__capsa.advanceBy($delta, true);",
+                null,
+            )
+        }
     }
 
     fun applyStyle(
@@ -97,7 +129,6 @@ internal class PaginatedEpubController {
     }
 
     fun reapplyLatestStyleIfPresent(view: WebView) {
-        isDocumentLoading = false
         if (styleChangedWhileLoading) {
             styleChangedWhileLoading = false
             val prefs = latestPreferences
@@ -159,5 +190,9 @@ internal class PaginatedEpubController {
             "window.__capsa && window.__capsa.removeHighlightSelection();",
             null,
         )
+    }
+
+    companion object {
+        private const val MAX_QUEUED_TURNS = 8
     }
 }

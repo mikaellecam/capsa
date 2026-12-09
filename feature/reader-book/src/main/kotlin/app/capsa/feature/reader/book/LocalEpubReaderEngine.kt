@@ -35,12 +35,19 @@ class LocalEpubReaderEngine private constructor(
     private val entryLookup: Map<String, ZipEntry> = EpubArchiveLoader.indexZipEntries(zipFile)
     private val chapterPlainTextCache = mutableMapOf<Int, String>()
     private val chapterImageCountCache = mutableMapOf<Int, Int>()
+    private val chapterHtmlCache = object : LinkedHashMap<Int, String>(CHAPTER_HTML_CACHE_CAPACITY, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, String>?): Boolean =
+            size > MAX_CACHED_CHAPTER_HTML
+    }
 
     override suspend fun loadChapterHtml(chapterIndex: Int): String = withContext(Dispatchers.IO) {
         if (chapters.isEmpty()) {
             return@withContext "<p>This EPUB archive does not contain readable chapters.</p>"
         }
         val safeIndex = chapterIndex.coerceIn(0, chapters.lastIndex)
+        synchronized(chapterHtmlCache) {
+            chapterHtmlCache[safeIndex]?.let { return@withContext it }
+        }
         val entry = chapters[safeIndex]
         val zipEntry = findEntry(entry.href)
             ?: return@withContext "<p>Chapter content could not be located inside the EPUB archive.</p>"
@@ -49,7 +56,11 @@ class LocalEpubReaderEngine private constructor(
         val bodyHtml = EpubXmlParsers.extractBodyHtml(rawHtml)
         val baseDir = entry.href.substringBeforeLast('/', missingDelimiterValue = "")
         val rewrittenHtml = rewriteLocalImageUrls(bodyHtml, baseDir)
-        EpubXmlParsers.sanitizeChapterHtml(rewrittenHtml)
+        val sanitized = EpubXmlParsers.sanitizeChapterHtml(rewrittenHtml)
+        synchronized(chapterHtmlCache) {
+            chapterHtmlCache[safeIndex] = sanitized
+        }
+        sanitized
     }
 
     override fun readResource(archivePath: String): BookResource? {
@@ -213,6 +224,8 @@ class LocalEpubReaderEngine private constructor(
         private const val CHARS_PER_VIRTUAL_PAGE = 1150
         private const val MAX_SEARCH_HITS = 60
         private const val MAX_HITS_PER_CHAPTER = 4
+        private const val MAX_CACHED_CHAPTER_HTML = 8
+        private const val CHAPTER_HTML_CACHE_CAPACITY = 12
 
         fun open(
             file: File,

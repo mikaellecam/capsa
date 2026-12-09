@@ -54,8 +54,8 @@ internal fun PaginatedEpubWebView(
     resourceProvider: (String) -> BookResource?,
     onToggleHud: () -> Unit,
     onPaginationChanged: (Int, Int) -> Unit,
-    onRequestNextChapter: () -> Unit,
-    onRequestPrevChapter: () -> Unit,
+    onRequestNextChapter: (Int) -> Boolean,
+    onRequestPrevChapter: (Int) -> Boolean,
     onLookupWord: (String) -> Unit,
     onSelectionChanged: (ReaderTextSelection?) -> Unit,
     onTapNote: (annotationId: String, topRatio: Float, bottomRatio: Float, centerXRatio: Float) -> Unit,
@@ -81,7 +81,10 @@ internal fun PaginatedEpubWebView(
         modifier = modifier,
         factory = { ctx ->
             val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
-            val container = EpubWebViewContainer(ctx)
+            val container = EpubWebViewContainer(
+                context = ctx,
+                onFallbackReveal = { controller.flushQueuedPageTurns() },
+            )
             val webView = container.webView
             webView.apply {
                 setBackgroundColor(canvasColorInt)
@@ -93,11 +96,23 @@ internal fun PaginatedEpubWebView(
                 val bridge = CapsaWebViewBridge(
                     postToUi = { action -> post(action) },
                     onPaginationChanged = { page, total -> latestOnPaginationChanged(page, total) },
-                    onNextChapter = { latestOnNextChapter() },
-                    onPrevChapter = { latestOnPrevChapter() },
+                    onNextChapter = { offset ->
+                        if (latestOnNextChapter(offset)) {
+                            controller.markFreshDocumentLoading()
+                        }
+                    },
+                    onPrevChapter = { offsetFromEnd ->
+                        if (latestOnPrevChapter(offsetFromEnd)) {
+                            controller.markFreshDocumentLoading()
+                        }
+                    },
+                    onQueuePageTurn = { delta -> controller.enqueuePageTurn(delta) },
                     onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
                     onTapNote = { id, top, bottom, cx -> latestOnTapNote(id, top, bottom, cx) },
-                    onPageReady = { container.revealLiveWebView() },
+                    onPageReady = {
+                        container.revealLiveWebView()
+                        controller.flushQueuedPageTurns()
+                    },
                 )
                 addJavascriptInterface(bridge, BRIDGE_NAME)
                 val fontManager = CapsaFontManager.getInstance(ctx)
@@ -112,6 +127,8 @@ internal fun PaginatedEpubWebView(
                     context = ctx,
                     touchSlop = touchSlop,
                     hasActiveSelection = { latestHasActiveSelection },
+                    isDocumentLoading = { controller.isLoadingDocument() },
+                    onQueuedPageTurn = { delta -> controller.enqueuePageTurn(delta) },
                     onToggleHud = { latestOnToggleHud() },
                     onZoomChanged = { scale -> post { latestOnZoomChanged(scale) } },
                 )
@@ -163,7 +180,10 @@ internal fun PaginatedEpubWebView(
  * so chapter loads crossfade cleanly from the exact rendered outgoing frame to the laid-out
  * incoming chapter without software-draw scaling jumps or blank flashes.
  */
-private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
+private class EpubWebViewContainer(
+    context: Context,
+    private val onFallbackReveal: () -> Unit,
+) : FrameLayout(context) {
     val webView: CapsaReaderWebView = CapsaReaderWebView(context)
     private val snapshotOverlay: ImageView = ImageView(context).apply {
         scaleType = ImageView.ScaleType.FIT_XY
@@ -174,7 +194,10 @@ private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentSnapshot: Bitmap? = null
     private var loadGeneration: Long = 0L
-    private val fallbackRevealRunnable = Runnable { revealLiveWebView() }
+    private val fallbackRevealRunnable = Runnable {
+        revealLiveWebView()
+        onFallbackReveal()
+    }
 
     init {
         addView(
@@ -299,8 +322,9 @@ private fun createReaderWebChromeClient(): WebChromeClient = object : WebChromeC
 private class CapsaWebViewBridge(
     private val postToUi: (() -> Unit) -> Unit,
     private val onPaginationChanged: (Int, Int) -> Unit,
-    private val onNextChapter: () -> Unit,
-    private val onPrevChapter: () -> Unit,
+    private val onNextChapter: (Int) -> Unit,
+    private val onPrevChapter: (Int) -> Unit,
+    private val onQueuePageTurn: (Int) -> Unit,
     private val onSelectionChanged: (ReaderTextSelection?) -> Unit,
     private val onTapNote: (String, Float, Float, Float) -> Unit,
     private val onPageReady: () -> Unit,
@@ -316,13 +340,20 @@ private class CapsaWebViewBridge(
     }
 
     @JavascriptInterface
-    fun onRequestNextChapter() {
-        postToUi { onNextChapter() }
+    fun onRequestNextChapter(pageOffset: Int) {
+        postToUi { onNextChapter(pageOffset.coerceAtLeast(0)) }
     }
 
     @JavascriptInterface
-    fun onRequestPrevChapter() {
-        postToUi { onPrevChapter() }
+    fun onRequestPrevChapter(pagesFromEnd: Int) {
+        postToUi { onPrevChapter(pagesFromEnd.coerceAtLeast(0)) }
+    }
+
+    @JavascriptInterface
+    fun onQueuePageTurn(delta: Int) {
+        if (delta != 0) {
+            postToUi { onQueuePageTurn(delta) }
+        }
     }
 
     @JavascriptInterface

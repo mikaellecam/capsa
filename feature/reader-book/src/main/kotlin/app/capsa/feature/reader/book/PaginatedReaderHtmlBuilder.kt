@@ -19,6 +19,7 @@ fun buildStyledReaderHtml(
     highlights: List<ChapterHighlightDecoration> = emptyList(),
     startAtEnd: Boolean = false,
     initialPageFraction: Float = 0f,
+    initialPageOffset: Int = 0,
     installedFont: InstalledFont? = null,
     customFontFaceCss: String = "",
     prevChapter: NeighborChapterPreview? = null,
@@ -37,16 +38,18 @@ fun buildStyledReaderHtml(
     val headerHtml = buildChapterHeaderHtml(chapterTitle, decoratedBody, isImageChapter)
     val mainClassAttr = if (isImageChapter) """ class="image-chapter"""" else ""
     val prevPeekHtml = prevChapter?.let {
-        buildNeighborPeekHtml(
-            viewportId = "capsa-prev-chapter-peek",
+        buildNeighborStripHtml(
+            stripId = "capsa-prev-chapter-strip",
+            columnsId = "capsa-prev-chapter-peek",
             endSentinelId = "capsa-prev-peek-end",
             preview = it,
         )
     }.orEmpty()
     val nextPeekHtml = nextChapter?.let {
-        buildNeighborPeekHtml(
-            viewportId = "capsa-next-chapter-peek",
-            endSentinelId = null,
+        buildNeighborStripHtml(
+            stripId = "capsa-next-chapter-strip",
+            columnsId = "capsa-next-chapter-peek",
+            endSentinelId = "capsa-next-peek-end",
             preview = it,
         )
     }.orEmpty()
@@ -62,6 +65,7 @@ fun buildStyledReaderHtml(
         safeMargin = safeMargin,
         startAtEnd = startAtEnd,
         initialPageFraction = initialPageFraction.coerceIn(0f, 1f),
+        initialPageOffset = initialPageOffset.coerceAtLeast(0),
         pageTurnAnimationName = preferences.pageTurnAnimation.name,
         initialHudOverview = initialHudOverview,
     )
@@ -84,9 +88,13 @@ fun buildStyledReaderHtml(
         <body$overviewClassAttr>
           <div id="capsa-viewport">
             <div id="capsa-cards-track">
-              <div id="capsa-card-prev" class="capsa-page-card">$prevPeekHtml</div>
+              <div id="capsa-card-prev-2" class="capsa-page-card"></div>
+              <div id="capsa-card-prev" class="capsa-page-card"></div>
               <div id="capsa-card-curr" class="capsa-page-card"></div>
-              <div id="capsa-card-next" class="capsa-page-card">$nextPeekHtml</div>
+              <div id="capsa-card-next" class="capsa-page-card"></div>
+              <div id="capsa-card-next-2" class="capsa-page-card"></div>
+              $prevPeekHtml
+              $nextPeekHtml
             </div>
             <main id="capsa-pages"$mainClassAttr>
               $headerHtml
@@ -115,22 +123,22 @@ private fun buildChapterHeaderHtml(
     }
 }
 
-private fun buildNeighborPeekHtml(
-    viewportId: String,
-    endSentinelId: String?,
+private fun buildNeighborStripHtml(
+    stripId: String,
+    columnsId: String,
+    endSentinelId: String,
     preview: NeighborChapterPreview,
 ): String {
     val decorated = applyChapterHighlights(preview.bodyHtml, preview.highlights)
     val isImage = isImageOnlyChapter(decorated)
     val header = buildChapterHeaderHtml(preview.title, decorated, isImage)
     val imageClass = if (isImage) " image-chapter" else ""
-    val endTag = endSentinelId?.let { """<span id="$it" class="capsa-peek-end"></span>""" }.orEmpty()
     return """
-        <div id="$viewportId" class="capsa-peek-viewport">
-          <div class="capsa-peek-columns$imageClass">
+        <div id="$stripId" class="capsa-neighbor-strip">
+          <div id="$columnsId" class="capsa-peek-columns$imageClass">
             $header
             $decorated
-            $endTag
+            <span id="$endSentinelId" class="capsa-peek-end"></span>
           </div>
         </div>
     """.trimIndent()
@@ -237,6 +245,7 @@ private fun buildPaginatorScript(
     safeMargin: Int,
     startAtEnd: Boolean,
     initialPageFraction: Float,
+    initialPageOffset: Int,
     pageTurnAnimationName: String,
     initialHudOverview: Boolean,
 ): String = buildString {
@@ -247,17 +256,21 @@ private fun buildPaginatorScript(
             safeMargin = safeMargin,
             startAtEnd = startAtEnd,
             initialPageFraction = initialPageFraction,
+            initialPageOffset = initialPageOffset,
             pageTurnAnimationName = pageTurnAnimationName,
             initialHudOverview = initialHudOverview,
         ),
     )
     appendLine(buildCardsAndTransformJs())
+    appendLine(buildChapterNavJs())
     appendLine(buildPageTurnJs())
+    appendLine(buildDragJs())
     appendLine(buildViewportModeJs())
     appendLine(buildSelectionJs())
     appendLine(buildHighlightMutationJs())
     appendLine(buildInlineNoteJs())
     appendLine(buildPaginatorStyleJs())
+    appendLine(buildPaginatorLifecycleJs())
     appendLine(buildPaginatorBootJs())
     appendLine("  })();")
     append("</script>")
@@ -267,20 +280,26 @@ private fun buildPaginatorCoreJs(
     safeMargin: Int,
     startAtEnd: Boolean,
     initialPageFraction: Float,
+    initialPageOffset: Int,
     pageTurnAnimationName: String,
     initialHudOverview: Boolean,
 ): String = """
     const viewportEl = document.getElementById('capsa-viewport');
     const pagesEl = document.getElementById('capsa-pages');
     const cardsTrackEl = document.getElementById('capsa-cards-track');
+    const cardPrev2El = document.getElementById('capsa-card-prev-2');
     const cardPrevEl = document.getElementById('capsa-card-prev');
     const cardCurrEl = document.getElementById('capsa-card-curr');
     const cardNextEl = document.getElementById('capsa-card-next');
+    const cardNext2El = document.getElementById('capsa-card-next-2');
+    const prevStripEl = document.getElementById('capsa-prev-chapter-strip');
+    const nextStripEl = document.getElementById('capsa-next-chapter-strip');
     const prevPeekEl = document.getElementById('capsa-prev-chapter-peek');
     const nextPeekEl = document.getElementById('capsa-next-chapter-peek');
     const prevPeekEndEl = document.getElementById('capsa-prev-peek-end');
-    const hasPrevChapter = !!prevPeekEl;
-    const hasNextChapter = !!nextPeekEl;
+    const nextPeekEndEl = document.getElementById('capsa-next-peek-end');
+    const hasPrevChapter = !!prevStripEl;
+    const hasNextChapter = !!nextStripEl;
     const turnShadowEl = document.getElementById('capsa-turn-shadow');
     const endEl = document.getElementById('capsa-end');
     let currentPage = 0;
@@ -289,15 +308,26 @@ private fun buildPaginatorCoreJs(
     const PAGE_GAP = 40;
     const startAtEnd = $startAtEnd;
     const initialPageFraction = $initialPageFraction;
+    const initialPageOffset = $initialPageOffset;
     let pageTurnAnim = '$pageTurnAnimationName';
     let hudOverviewActive = $initialHudOverview;
-    let chapterNavPending = false;
+    let chapterNavDir = 0;
+    let chapterNavOffset = 0;
+    let chapterNavTimer = null;
+    let chapterNavDispatched = false;
     let cachedPrevPeekTotal = 0;
+    let cachedNextPeekTotal = 0;
     let fadeTimer = null;
     let shadowTimer = null;
 
     function vw() {
       return Math.max(1, Math.floor(window.innerWidth || document.documentElement.clientWidth || 1));
+    }
+
+    function activeVisualPage() {
+      if (chapterNavDir === 1) return totalPages + chapterNavOffset;
+      if (chapterNavDir === -1) return -1 + chapterNavOffset;
+      return currentPage;
     }
 
     function syncViewportDims() {
@@ -336,33 +366,45 @@ private fun buildPaginatorCoreJs(
 private fun buildCardsAndTransformJs(): String = """
     function syncNeighborPeeks(w) {
       const stride = w + PAGE_GAP;
-      if (prevPeekEl) {
-        if (currentPage === 0) {
-          prevPeekEl.style.display = 'block';
-          const prevCols = prevPeekEl.firstElementChild;
-          if (prevCols && prevPeekEndEl) {
-            if (cachedPrevPeekTotal <= 0) {
-              prevCols.style.transform = 'none';
-              cachedPrevPeekTotal = measureColumnCount(prevCols, prevPeekEndEl, w);
-            }
-            prevCols.style.transform =
-              'translate3d(' + Math.round(-(cachedPrevPeekTotal - 1) * stride) + 'px, 0, 0)';
+      const vPage = activeVisualPage();
+      if (prevStripEl && prevPeekEl && prevPeekEndEl) {
+        const showPrev = chapterNavDir === -1 || vPage <= 1;
+        if (showPrev) {
+          prevStripEl.style.display = 'block';
+          if (cachedPrevPeekTotal <= 0) {
+            cachedPrevPeekTotal = measureColumnCount(prevPeekEl, prevPeekEndEl, w);
           }
+          prevStripEl.style.left = (-cachedPrevPeekTotal * stride) + 'px';
+          prevStripEl.style.width = Math.max(w, cachedPrevPeekTotal * stride - PAGE_GAP) + 'px';
         } else {
-          prevPeekEl.style.display = 'none';
+          prevStripEl.style.display = 'none';
         }
       }
-      if (nextPeekEl) {
-        nextPeekEl.style.display = (currentPage === totalPages - 1) ? 'block' : 'none';
+      if (nextStripEl && nextPeekEl && nextPeekEndEl) {
+        const showNext = chapterNavDir === 1 || vPage >= totalPages - 2;
+        if (showNext) {
+          nextStripEl.style.display = 'block';
+          if (cachedNextPeekTotal <= 0) {
+            cachedNextPeekTotal = measureColumnCount(nextPeekEl, nextPeekEndEl, w);
+          }
+          nextStripEl.style.left = (totalPages * stride) + 'px';
+          nextStripEl.style.width = Math.max(w, cachedNextPeekTotal * stride - PAGE_GAP) + 'px';
+        } else {
+          nextStripEl.style.display = 'none';
+        }
       }
     }
 
     function syncOverviewCards(w) {
       if (!cardsTrackEl) return;
+      syncNeighborPeeks(w);
       const stride = w + PAGE_GAP;
-      const place = function(el, pageIdx, show) {
+      const vPage = activeVisualPage();
+      const minPage = hasPrevChapter ? -Math.max(1, cachedPrevPeekTotal) : 0;
+      const maxPage = (totalPages - 1) + (hasNextChapter ? Math.max(1, cachedNextPeekTotal) : 0);
+      const place = function(el, pageIdx) {
         if (!el) return;
-        if (!show) {
+        if (pageIdx < minPage || pageIdx > maxPage) {
           el.style.display = 'none';
           return;
         }
@@ -370,10 +412,11 @@ private fun buildCardsAndTransformJs(): String = """
         el.style.left = (pageIdx * stride) + 'px';
         el.style.width = w + 'px';
       };
-      place(cardPrevEl, currentPage - 1, currentPage > 0 || hasPrevChapter);
-      place(cardCurrEl, currentPage, true);
-      place(cardNextEl, currentPage + 1, currentPage < totalPages - 1 || hasNextChapter);
-      syncNeighborPeeks(w);
+      place(cardPrev2El, vPage - 2);
+      place(cardPrevEl, vPage - 1);
+      place(cardCurrEl, vPage);
+      place(cardNextEl, vPage + 1);
+      place(cardNext2El, vPage + 2);
     }
 
     function setTurnShadow(strength, fromRight) {
@@ -392,16 +435,19 @@ private fun buildCardsAndTransformJs(): String = """
       turnShadowEl.style.opacity = String(Math.min(1, strength));
     }
 
-    function applyTransform(dragDx, animated, curlDeg) {
+    function applyTransform(dragDx, animated, curlDeg, skipCardSync) {
       const w = vw();
       const stride = w + PAGE_GAP;
-      syncOverviewCards(w);
+      if (!skipCardSync) {
+        syncOverviewCards(w);
+      }
       const useAnim = !!animated && pageTurnAnim !== 'NONE';
       const duration = pageTurnAnim === 'CURL_3D' ? '280ms' : '230ms';
       const ease = 'transform ' + duration + ' cubic-bezier(0.22, 1, 0.36, 1)';
       pagesEl.style.transition = useAnim ? ease : 'none';
       if (cardsTrackEl) cardsTrackEl.style.transition = useAnim ? ease : 'none';
-      const tx = Math.round((-currentPage * stride) + (dragDx || 0));
+      const vPage = activeVisualPage();
+      const tx = Math.round((-vPage * stride) + (dragDx || 0));
       const baseTransform = 'translate3d(' + tx + 'px, 0, 0)';
       if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive && curlDeg) {
         pagesEl.style.transform = 'perspective(1400px) ' + baseTransform + ' rotateY(' + curlDeg.toFixed(2) + 'deg)';
@@ -412,8 +458,145 @@ private fun buildCardsAndTransformJs(): String = """
     }
 """.trimIndent()
 
+private fun buildChapterNavJs(): String = """
+    function cancelPendingChapterNav() {
+      if (chapterNavTimer) {
+        clearTimeout(chapterNavTimer);
+        chapterNavTimer = null;
+      }
+      chapterNavDir = 0;
+      chapterNavOffset = 0;
+    }
+
+    function scheduleChapterCommit() {
+      if (chapterNavTimer) {
+        clearTimeout(chapterNavTimer);
+        chapterNavTimer = null;
+      }
+      const settleMs = pageTurnAnim === 'CURL_3D' ? 285 : 235;
+      chapterNavTimer = setTimeout(function() {
+        chapterNavTimer = null;
+        if (chapterNavDispatched || chapterNavDir === 0) return;
+        chapterNavDispatched = true;
+        if (chapterNavDir === 1 && window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
+          window.CapsaBridge.onRequestNextChapter(Math.max(0, chapterNavOffset));
+        } else if (chapterNavDir === -1 && window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
+          window.CapsaBridge.onRequestPrevChapter(Math.max(0, -chapterNavOffset));
+        }
+      }, settleMs);
+    }
+
+    function queueTurnOnIncoming(delta) {
+      if (window.CapsaBridge && window.CapsaBridge.onQueuePageTurn) {
+        window.CapsaBridge.onQueuePageTurn(delta);
+      }
+    }
+
+    function stepForwardIntoNextChapter() {
+      if (chapterNavDispatched) {
+        queueTurnOnIncoming(1);
+        return;
+      }
+      if (chapterNavDir === -1) {
+        if (chapterNavOffset < 0) {
+          chapterNavOffset += 1;
+          applyTransform(0, true, 0);
+          scheduleChapterCommit();
+        } else {
+          cancelPendingChapterNav();
+          applyTransform(0, true, 0);
+        }
+        return;
+      }
+      if (chapterNavDir === 1) {
+        const maxOffset = Math.max(0, cachedNextPeekTotal - 1);
+        if (chapterNavOffset < maxOffset) {
+          chapterNavOffset += 1;
+          applyTransform(0, true, 0);
+          scheduleChapterCommit();
+        } else {
+          if (chapterNavTimer) { clearTimeout(chapterNavTimer); chapterNavTimer = null; }
+          chapterNavDispatched = true;
+          if (window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
+            window.CapsaBridge.onRequestNextChapter(Math.max(0, chapterNavOffset));
+          }
+          queueTurnOnIncoming(1);
+        }
+        return;
+      }
+      if (!hasNextChapter) {
+        applyTransform(0, true, 0);
+        if (window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
+          window.CapsaBridge.onRequestNextChapter(0);
+        }
+        return;
+      }
+      const shouldGlide = pageTurnAnim !== 'NONE' &&
+        (hudOverviewActive || pageTurnAnim !== 'FADE');
+      if (shouldGlide) {
+        chapterNavDir = 1;
+        chapterNavOffset = 0;
+        applyTransform(0, true, 0);
+        scheduleChapterCommit();
+      } else if (window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
+        chapterNavDispatched = true;
+        window.CapsaBridge.onRequestNextChapter(0);
+      }
+    }
+""".trimIndent()
+
 private fun buildPageTurnJs(): String = """
+    function stepBackwardIntoPrevChapter() {
+      if (chapterNavDispatched) {
+        queueTurnOnIncoming(-1);
+        return;
+      }
+      if (chapterNavDir === 1) {
+        if (chapterNavOffset > 0) {
+          chapterNavOffset -= 1;
+          applyTransform(0, true, 0);
+          scheduleChapterCommit();
+        } else {
+          cancelPendingChapterNav();
+          applyTransform(0, true, 0);
+        }
+        return;
+      }
+      if (chapterNavDir === -1) {
+        const minOffset = -Math.max(0, cachedPrevPeekTotal - 1);
+        if (chapterNavOffset > minOffset) {
+          chapterNavOffset -= 1;
+          applyTransform(0, true, 0);
+          scheduleChapterCommit();
+        } else {
+          if (chapterNavTimer) { clearTimeout(chapterNavTimer); chapterNavTimer = null; }
+          chapterNavDispatched = true;
+          if (window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
+            window.CapsaBridge.onRequestPrevChapter(Math.max(0, -chapterNavOffset));
+          }
+          queueTurnOnIncoming(-1);
+        }
+        return;
+      }
+      if (!hasPrevChapter) {
+        applyTransform(0, true, 0);
+        return;
+      }
+      const shouldGlide = pageTurnAnim !== 'NONE' &&
+        (hudOverviewActive || pageTurnAnim !== 'FADE');
+      if (shouldGlide) {
+        chapterNavDir = -1;
+        chapterNavOffset = 0;
+        applyTransform(0, true, 0);
+        scheduleChapterCommit();
+      } else if (window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
+        chapterNavDispatched = true;
+        window.CapsaBridge.onRequestPrevChapter(0);
+      }
+    }
+
     function goToPage(index, animated) {
+      cancelPendingChapterNav();
       const prev = currentPage;
       totalPages = computeTotalPages();
       const clamped = Math.max(0, Math.min(totalPages - 1, index));
@@ -444,77 +627,85 @@ private fun buildPageTurnJs(): String = """
         return;
       }
       pagesEl.style.opacity = '1';
-      if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '';
       currentPage = clamped;
       applyTransform(0, !!animated, 0);
       setTurnShadow(0, true);
       notify();
     }
+""".trimIndent()
 
+private fun buildDragJs(): String = """
     function nextPage() {
+      if (chapterNavDir !== 0 || chapterNavDispatched) {
+        stepForwardIntoNextChapter();
+        return;
+      }
       totalPages = computeTotalPages();
       if (currentPage < totalPages - 1) {
         goToPage(currentPage + 1, true);
-      } else if (!chapterNavPending && window.CapsaBridge && window.CapsaBridge.onRequestNextChapter) {
-        chapterNavPending = true;
-        const shouldGlide = hasNextChapter &&
-          pageTurnAnim !== 'NONE' &&
-          (hudOverviewActive || pageTurnAnim !== 'FADE');
-        if (shouldGlide) {
-          if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '1';
-          applyTransform(-(vw() + PAGE_GAP), true, 0);
-          const settleMs = pageTurnAnim === 'CURL_3D' ? 290 : 240;
-          setTimeout(function() { window.CapsaBridge.onRequestNextChapter(); }, settleMs);
-        } else {
-          window.CapsaBridge.onRequestNextChapter();
-        }
+      } else {
+        stepForwardIntoNextChapter();
       }
     }
 
     function prevPage() {
+      if (chapterNavDir !== 0 || chapterNavDispatched) {
+        stepBackwardIntoPrevChapter();
+        return;
+      }
       totalPages = computeTotalPages();
       if (currentPage > 0) {
         goToPage(currentPage - 1, true);
-      } else if (!chapterNavPending && window.CapsaBridge && window.CapsaBridge.onRequestPrevChapter) {
-        chapterNavPending = true;
-        const shouldGlide = hasPrevChapter &&
-          pageTurnAnim !== 'NONE' &&
-          (hudOverviewActive || pageTurnAnim !== 'FADE');
-        if (shouldGlide) {
-          if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '1';
-          applyTransform(vw() + PAGE_GAP, true, 0);
-          const settleMs = pageTurnAnim === 'CURL_3D' ? 290 : 240;
-          setTimeout(function() { window.CapsaBridge.onRequestPrevChapter(); }, settleMs);
-        } else {
-          window.CapsaBridge.onRequestPrevChapter();
-        }
+      } else {
+        stepBackwardIntoPrevChapter();
+      }
+    }
+
+    function advanceBy(delta, animated) {
+      if (!delta) return;
+      userNavigated = true;
+      totalPages = computeTotalPages();
+      const target = currentPage + delta;
+      if (target >= 0 && target < totalPages) {
+        goToPage(target, !!animated);
+      } else if (target >= totalPages && hasNextChapter) {
+        currentPage = totalPages - 1;
+        stepForwardIntoNextChapter();
+      } else if (target < 0 && hasPrevChapter) {
+        currentPage = 0;
+        stepBackwardIntoPrevChapter();
+      } else {
+        goToPage(Math.max(0, Math.min(totalPages - 1, target)), !!animated);
       }
     }
 
     function drag(dx) {
+      if (chapterNavDispatched) return;
+      if (chapterNavTimer) {
+        clearTimeout(chapterNavTimer);
+        chapterNavTimer = null;
+      }
+      const vPage = activeVisualPage();
+      const minPage = hasPrevChapter ? -Math.max(1, cachedPrevPeekTotal) : 0;
+      const maxPage = (totalPages - 1) + (hasNextChapter ? Math.max(1, cachedNextPeekTotal) : 0);
       let effective = dx;
-      const atBookStart = currentPage === 0 && !hasPrevChapter && dx > 0;
-      const atBookEnd = currentPage === totalPages - 1 && !hasNextChapter && dx < 0;
+      const atBookStart = vPage <= minPage && dx > 0;
+      const atBookEnd = vPage >= maxPage && dx < 0;
       if (atBookStart || atBookEnd) {
         effective = dx * 0.38;
       }
-      const crossingSection = (currentPage === 0 && hasPrevChapter && dx > 0) ||
-        (currentPage === totalPages - 1 && hasNextChapter && dx < 0);
-      if (cardsTrackEl && !hudOverviewActive) {
-        cardsTrackEl.style.opacity = crossingSection ? '1' : '';
-      }
       const w = vw();
-      if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive) {
+      if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive && chapterNavDir === 0) {
         const ratio = Math.max(-1, Math.min(1, effective / w));
-        applyTransform(effective, false, ratio * 15);
+        applyTransform(effective, false, ratio * 15, true);
         setTurnShadow(Math.abs(ratio) * 0.9, effective < 0);
-      } else if (pageTurnAnim === 'FADE' && !hudOverviewActive) {
+      } else if (pageTurnAnim === 'FADE' && !hudOverviewActive && chapterNavDir === 0) {
         const ratio = Math.min(1, Math.abs(effective) / w);
         pagesEl.style.transition = 'none';
         pagesEl.style.opacity = String(Math.max(0.35, 1 - ratio * 0.55));
-        applyTransform(effective * 0.35, false, 0);
+        applyTransform(effective * 0.35, false, 0, true);
       } else {
-        applyTransform(effective, false, 0);
+        applyTransform(effective, false, 0, true);
       }
     }
 """.trimIndent()
@@ -579,8 +770,10 @@ private fun buildViewportModeJs(): String = """
         nextPage();
       } else if (dx > threshold || velocityX > 520) {
         prevPage();
+      } else if (chapterNavDir !== 0) {
+        applyTransform(0, true, 0);
+        scheduleChapterCommit();
       } else {
-        if (cardsTrackEl && !hudOverviewActive) cardsTrackEl.style.opacity = '';
         goToPage(currentPage, true);
       }
     }
@@ -852,6 +1045,7 @@ private fun buildPaginatorStyleJs(): String = """
 
       const reflow = function() {
         cachedPrevPeekTotal = 0;
+        cachedNextPeekTotal = 0;
         totalPages = computeTotalPages();
         currentPage = Math.max(0, Math.min(totalPages - 1, Math.round(ratio * (totalPages - 1))));
         applyTransform(0, false, 0);
@@ -862,13 +1056,16 @@ private fun buildPaginatorStyleJs(): String = """
         document.fonts.ready.then(function() { requestAnimationFrame(reflow); });
       }
     }
+""".trimIndent()
 
+private fun buildPaginatorLifecycleJs(): String = """
     let userNavigated = false;
     let bootStarted = false;
     let pageReadySent = false;
 
     function resolveInitialPage(count) {
-      if (startAtEnd) return Math.max(0, count - 1);
+      if (startAtEnd) return Math.max(0, Math.min(count - 1, count - 1 - initialPageOffset));
+      if (initialPageOffset > 0) return Math.max(0, Math.min(count - 1, initialPageOffset));
       if (initialPageFraction > 0.001) {
         return Math.max(0, Math.min(count - 1, Math.round(initialPageFraction * (count - 1))));
       }
@@ -877,6 +1074,7 @@ private fun buildPaginatorStyleJs(): String = """
 
     function recalcLayout(preserveStartAtEnd) {
       cachedPrevPeekTotal = 0;
+      cachedNextPeekTotal = 0;
       const nextTotal = computeTotalPages();
       if (preserveStartAtEnd && !userNavigated) {
         totalPages = nextTotal;
@@ -905,8 +1103,13 @@ private fun buildPaginatorStyleJs(): String = """
       if (pageReadySent) return;
       pageReadySent = true;
       cachedPrevPeekTotal = 0;
+      cachedNextPeekTotal = 0;
       totalPages = computeTotalPages();
-      currentPage = resolveInitialPage(totalPages);
+      if (!userNavigated) {
+        currentPage = resolveInitialPage(totalPages);
+      } else {
+        currentPage = Math.max(0, Math.min(totalPages - 1, currentPage));
+      }
       applyTransform(0, false, 0);
       notify();
       requestAnimationFrame(function() {
@@ -952,6 +1155,7 @@ private fun buildPaginatorBootJs(): String = """
         userNavigated = true;
         prevPage();
       },
+      advanceBy: advanceBy,
       drag: drag,
       endDrag: function(dx, velocityX) {
         userNavigated = true;

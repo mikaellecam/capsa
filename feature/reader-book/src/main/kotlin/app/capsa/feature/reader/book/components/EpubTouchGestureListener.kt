@@ -19,6 +19,8 @@ internal class EpubTouchGestureListener(
     context: Context,
     private val touchSlop: Float,
     private val hasActiveSelection: () -> Boolean,
+    private val isDocumentLoading: () -> Boolean,
+    private val onQueuedPageTurn: (Int) -> Unit,
     private val onToggleHud: () -> Unit,
     private val onZoomChanged: (Float) -> Unit,
     private val longPressTimeoutMs: Long = ViewConfiguration.getLongPressTimeout().toLong(),
@@ -316,8 +318,10 @@ internal class EpubTouchGestureListener(
             cancelWebViewGesture(webView, event)
         }
         if (draggingHorizontally) {
-            val dxCss = dx / density
-            webView.evaluateJavascript("window.__capsa && window.__capsa.drag($dxCss);", null)
+            if (!isDocumentLoading()) {
+                val dxCss = dx / density
+                webView.evaluateJavascript("window.__capsa && window.__capsa.drag($dxCss);", null)
+            }
             return true
         }
         // Swallow vertical drag so page never scrolls vertically or triggers long-press.
@@ -389,11 +393,20 @@ internal class EpubTouchGestureListener(
     }
 
     private fun finishHorizontalDrag(webView: WebView, dxCss: Float, vxCss: Float): Boolean {
+        draggingHorizontally = false
+        if (isDocumentLoading()) {
+            val threshold = (webView.width / webView.resources.displayMetrics.density.coerceAtLeast(1f)) * 0.12f
+            if (dxCss < -threshold || vxCss < -520f) {
+                onQueuedPageTurn(1)
+            } else if (dxCss > threshold || vxCss > 520f) {
+                onQueuedPageTurn(-1)
+            }
+            return true
+        }
         webView.evaluateJavascript(
             "window.__capsa && window.__capsa.endDrag($dxCss, $vxCss);",
             null,
         )
-        draggingHorizontally = false
         return true
     }
 
@@ -416,10 +429,18 @@ internal class EpubTouchGestureListener(
         val xFraction = tapX / width
         when {
             xFraction < LEFT_TAP_ZONE -> {
-                webView.evaluateJavascript("window.__capsa && window.__capsa.prevPage();", null)
+                if (isDocumentLoading()) {
+                    onQueuedPageTurn(-1)
+                } else {
+                    webView.evaluateJavascript("window.__capsa && window.__capsa.prevPage();", null)
+                }
             }
             xFraction > RIGHT_TAP_ZONE -> {
-                webView.evaluateJavascript("window.__capsa && window.__capsa.nextPage();", null)
+                if (isDocumentLoading()) {
+                    onQueuedPageTurn(1)
+                } else {
+                    webView.evaluateJavascript("window.__capsa && window.__capsa.nextPage();", null)
+                }
             }
             else -> onToggleHud()
         }

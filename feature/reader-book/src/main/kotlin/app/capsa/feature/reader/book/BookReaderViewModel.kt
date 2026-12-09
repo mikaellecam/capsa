@@ -106,6 +106,7 @@ internal class BookReaderViewModel(
     private var skipNextHighlightHtmlRebuild = false
     private var openChapterAtEnd = false
     private var openChapterInitialFraction = 0f
+    private var openChapterInitialPageOffset = 0
     private var inChapterScrollFraction = 0f
 
     private var chapterLoadJob: Job? = null
@@ -226,19 +227,32 @@ internal class BookReaderViewModel(
         }
     }
 
-    fun requestNextChapter() {
+    fun requestNextChapter(pageOffset: Int = 0): Boolean {
         val state = _uiState.value
-        if (state.currentIndex < state.totalUnits - 1) {
-            openUnit(index = state.currentIndex + 1, atEnd = false)
+        return if (state.currentIndex < state.totalUnits - 1) {
+            openUnit(
+                index = state.currentIndex + 1,
+                atEnd = false,
+                initialPageOffset = pageOffset.coerceAtLeast(0),
+            )
+            true
         } else {
             showFeedback("End of book")
+            false
         }
     }
 
-    fun requestPrevChapter() {
+    fun requestPrevChapter(pagesFromEnd: Int = 0): Boolean {
         val state = _uiState.value
-        if (state.currentIndex > 0) {
-            openUnit(index = state.currentIndex - 1, atEnd = true)
+        return if (state.currentIndex > 0) {
+            openUnit(
+                index = state.currentIndex - 1,
+                atEnd = true,
+                initialPageOffset = pagesFromEnd.coerceAtLeast(0),
+            )
+            true
+        } else {
+            false
         }
     }
 
@@ -453,17 +467,24 @@ internal class BookReaderViewModel(
         index: Int,
         atEnd: Boolean,
         initialFraction: Float = 0f,
+        initialPageOffset: Int = 0,
     ) {
         val state = _uiState.value
         val safeIndex = index.coerceIn(0, (state.totalUnits - 1).coerceAtLeast(0))
+        val safeOffset = initialPageOffset.coerceAtLeast(0)
         openChapterAtEnd = atEnd
         openChapterInitialFraction = if (atEnd) 1f else initialFraction.coerceIn(0f, 1f)
-        inChapterScrollFraction = openChapterInitialFraction
+        openChapterInitialPageOffset = safeOffset
         val knownPages = (state.chapterPageCounts[safeIndex] ?: 1).coerceAtLeast(1)
-        val expectedPage = if (atEnd) {
-            knownPages - 1
+        val expectedPage = when {
+            atEnd -> (knownPages - 1 - safeOffset).coerceIn(0, knownPages - 1)
+            safeOffset > 0 -> safeOffset.coerceIn(0, knownPages - 1)
+            else -> (openChapterInitialFraction * (knownPages - 1)).roundToInt().coerceIn(0, knownPages - 1)
+        }
+        inChapterScrollFraction = if (knownPages <= 1) {
+            if (atEnd) 1f else 0f
         } else {
-            (openChapterInitialFraction * (knownPages - 1)).roundToInt().coerceIn(0, knownPages - 1)
+            (expectedPage.toFloat() / (knownPages - 1).toFloat()).coerceIn(0f, 1f)
         }
         val unitLabel = resolveUnitLabel(state.activeContent, safeIndex, state.totalUnits)
         val progress = computeOverallProgress(
@@ -561,6 +582,7 @@ internal class BookReaderViewModel(
                 highlights = highlights,
                 startAtEnd = openChapterAtEnd,
                 initialPageFraction = openChapterInitialFraction,
+                initialPageOffset = openChapterInitialPageOffset,
                 installedFont = installedFont,
                 customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
                 prevChapter = prevChapter,
