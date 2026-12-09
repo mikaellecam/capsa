@@ -218,6 +218,7 @@ private fun buildPaginatorCoreJs(
     let currentPage = 0;
     let totalPages = 1;
     let marginPx = $safeMargin;
+    const PAGE_GAP = 40;
     const startAtEnd = $startAtEnd;
     let pageTurnAnim = '$pageTurnAnimationName';
     let hudOverviewActive = false;
@@ -226,6 +227,10 @@ private fun buildPaginatorCoreJs(
 
     function vw() {
       return Math.max(1, Math.floor(window.innerWidth || document.documentElement.clientWidth || 1));
+    }
+
+    function pageStride() {
+      return vw() + PAGE_GAP;
     }
 
     function syncViewportDims() {
@@ -239,12 +244,13 @@ private fun buildPaginatorCoreJs(
 
     function computeTotalPages() {
       const w = syncViewportDims();
+      const stride = w + PAGE_GAP;
       void pagesEl.offsetWidth;
       const pagesRect = pagesEl.getBoundingClientRect();
       const endRect = endEl.getBoundingClientRect();
       const relX = endRect.left - pagesRect.left;
-      const bySentinel = Math.floor(Math.max(0, relX - 1) / w) + 1;
-      const byScroll = Math.floor(Math.max(0, pagesEl.scrollWidth - (marginPx * 2) - 1) / w) + 1;
+      const bySentinel = Math.floor(Math.max(0, relX - 1) / stride) + 1;
+      const byScroll = Math.floor(Math.max(0, pagesEl.scrollWidth - (marginPx * 2) - 1) / stride) + 1;
       return Math.max(1, bySentinel, byScroll);
     }
 
@@ -256,8 +262,7 @@ private fun buildPaginatorCoreJs(
 
     function syncOverviewCards(w) {
       if (!cardsTrackEl) return;
-      const pad = 7;
-      const cardW = Math.max(1, w - pad * 2);
+      const stride = w + PAGE_GAP;
       const place = function(el, pageIdx, show) {
         if (!el) return;
         if (!show) {
@@ -265,8 +270,8 @@ private fun buildPaginatorCoreJs(
           return;
         }
         el.style.display = 'block';
-        el.style.left = (pageIdx * w + pad) + 'px';
-        el.style.width = cardW + 'px';
+        el.style.left = (pageIdx * stride) + 'px';
+        el.style.width = w + 'px';
       };
       place(cardPrevEl, currentPage - 1, currentPage > 0);
       place(cardCurrEl, currentPage, true);
@@ -291,13 +296,14 @@ private fun buildPaginatorCoreJs(
 
     function applyTransform(dragDx, animated, curlDeg) {
       const w = vw();
+      const stride = w + PAGE_GAP;
       syncOverviewCards(w);
       const useAnim = !!animated && pageTurnAnim !== 'NONE';
       const duration = pageTurnAnim === 'CURL_3D' ? '280ms' : '230ms';
       const ease = 'transform ' + duration + ' cubic-bezier(0.22, 1, 0.36, 1)';
       pagesEl.style.transition = useAnim ? ease : 'none';
       if (cardsTrackEl) cardsTrackEl.style.transition = useAnim ? ease : 'none';
-      const tx = Math.round((-currentPage * w) + (dragDx || 0));
+      const tx = Math.round((-currentPage * stride) + (dragDx || 0));
       const baseTransform = 'translate3d(' + tx + 'px, 0, 0)';
       if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive && curlDeg) {
         pagesEl.style.transform = 'perspective(1400px) ' + baseTransform + ' rotateY(' + curlDeg.toFixed(2) + 'deg)';
@@ -412,15 +418,20 @@ private fun buildViewportModeJs(): String = """
         : 'none';
       if (hudOverviewActive) {
         syncOverviewCards(vw());
+        document.documentElement.classList.add('hud-overview');
         document.body.classList.add('hud-overview');
-        viewportEl.style.transform = 'translate3d(0, -18px, 0) scale(0.75)';
+        viewportEl.style.transform = 'translate3d(0, -24px, 0) scale(0.66)';
       } else {
         viewportEl.style.transform = 'none';
         if (allowAnim) {
           setTimeout(function() {
-            if (!hudOverviewActive) document.body.classList.remove('hud-overview');
+            if (!hudOverviewActive) {
+              document.documentElement.classList.remove('hud-overview');
+              document.body.classList.remove('hud-overview');
+            }
           }, 235);
         } else {
+          document.documentElement.classList.remove('hud-overview');
           document.body.classList.remove('hud-overview');
         }
       }

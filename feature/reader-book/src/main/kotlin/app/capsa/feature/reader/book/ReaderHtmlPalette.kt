@@ -42,7 +42,7 @@ internal fun resolveReaderCssFontFamily(
 internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when (theme) {
     BookReaderTheme.LIGHT -> ReaderHtmlPalette(
         backgroundHex = "#FAFAFB",
-        overviewBgHex = "#E4E4E8",
+        overviewBgHex = "#E4E4EA",
         textHex = "#18181B",
         headingHex = "#09090B",
         mutedHex = "#6B6B76",
@@ -54,7 +54,7 @@ internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when
     )
     BookReaderTheme.SEPIA -> ReaderHtmlPalette(
         backgroundHex = "#F4ECD8",
-        overviewBgHex = "#DFD2B8",
+        overviewBgHex = "#DFD3B9",
         textHex = "#3B2F23",
         headingHex = "#241B12",
         mutedHex = "#7A6855",
@@ -66,7 +66,7 @@ internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when
     )
     BookReaderTheme.DARK -> ReaderHtmlPalette(
         backgroundHex = "#09090B",
-        overviewBgHex = "#020203",
+        overviewBgHex = "#1B1C22",
         textHex = "#E5E2E1",
         headingHex = "#FAFAFA",
         mutedHex = "#8A8A94",
@@ -78,7 +78,7 @@ internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when
     )
     BookReaderTheme.AMOLED -> ReaderHtmlPalette(
         backgroundHex = "#000000",
-        overviewBgHex = "#111115",
+        overviewBgHex = "#16171B",
         textHex = "#E5E2E1",
         headingHex = "#FFFFFF",
         mutedHex = "#8A8A94",
@@ -126,6 +126,7 @@ private fun buildReaderLayoutCss(
       --margin-x: ${safeMargin}px;
       --page-w: 100vw;
       --page-h: 100vh;
+      --page-gap: 40px;
       --pad-top: 56px;
       --pad-bottom: 48px;
     }
@@ -165,7 +166,7 @@ private fun buildReaderLayoutCss(
       transform-origin: center center;
       will-change: transform;
     }
-    body.hud-overview {
+    html.hud-overview, body.hud-overview {
       background-color: var(--overview-bg);
     }
     body.hud-overview #capsa-viewport {
@@ -177,7 +178,7 @@ private fun buildReaderLayoutCss(
       inset: 0;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
       z-index: 0;
       will-change: transform, opacity;
     }
@@ -189,9 +190,8 @@ private fun buildReaderLayoutCss(
       top: 0;
       height: var(--page-h);
       background-color: var(--bg);
-      border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(128, 128, 140, 0.12);
       display: none;
     }
     #capsa-turn-shadow {
@@ -212,8 +212,8 @@ private fun buildReaderLayoutCss(
       padding: var(--pad-top) var(--margin-x) var(--pad-bottom) var(--margin-x);
       column-width: calc(var(--page-w) - (var(--margin-x) * 2));
       -webkit-column-width: calc(var(--page-w) - (var(--margin-x) * 2));
-      column-gap: calc(var(--margin-x) * 2);
-      -webkit-column-gap: calc(var(--margin-x) * 2);
+      column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
+      -webkit-column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
       column-fill: auto;
       -webkit-column-fill: auto;
       will-change: transform, opacity;

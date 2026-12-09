@@ -1,7 +1,6 @@
 package app.capsa.feature.reader.book.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,7 +52,7 @@ internal fun ReaderTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.hudSurface)
+            .background(palette.overviewBg)
             .statusBarsPadding(),
     ) {
         Row(
@@ -131,7 +129,6 @@ internal fun ReaderTopBar(
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = palette.border)
     }
 }
 
@@ -166,8 +163,7 @@ internal fun ReaderBottomHud(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.hudSurface)
-            .border(width = 1.dp, color = palette.border)
+            .background(palette.overviewBg)
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

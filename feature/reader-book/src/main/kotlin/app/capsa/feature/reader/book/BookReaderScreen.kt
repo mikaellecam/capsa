@@ -123,7 +123,7 @@ fun BookReaderScreen(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { readerContainerSize = it }
-            .background(palette.canvasBg),
+            .background(if (uiState.hudVisible) palette.overviewBg else palette.canvasBg),
     ) {
         ReaderCanvasContent(
             uiState = uiState,
