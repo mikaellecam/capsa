@@ -5,9 +5,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -121,6 +124,9 @@ fun BookReaderScreen(
 
     BackHandler(enabled = uiState.isSearchExpanded) {
         viewModel.closeInlineSearch()
+    }
+    BackHandler(enabled = uiState.activeSheet == ReaderSheetMode.TOC_AND_SEARCH) {
+        viewModel.setActiveSheet(ReaderSheetMode.NONE)
     }
 
     BookReaderSideEffects(
@@ -268,6 +274,28 @@ fun BookReaderScreen(
                     }
                 },
                 onOpenAppearance = { viewModel.setActiveSheet(ReaderSheetMode.TYPOGRAPHY) },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = uiState.activeSheet == ReaderSheetMode.TOC_AND_SEARCH,
+            enter = slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it },
+            exit = slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            TocAndSearchSheet(
+                bookTitle = uiState.bookTitle,
+                chapters = uiState.tocEntries,
+                chapterPageCounts = uiState.chapterPageCounts,
+                currentIndex = uiState.currentIndex,
+                currentChapterLabel = uiState.unitLabel,
+                annotations = uiState.annotations,
+                palette = palette,
+                onSelectChapter = viewModel::selectUnit,
+                onJumpToAnnotation = viewModel::jumpToAnnotation,
+                onAddAnnotation = viewModel.annotations::addAnnotation,
+                onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
+                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
             )
         }
     }
@@ -716,23 +744,9 @@ private fun ReaderModalSheets(
     onOpenDictionaries: () -> Unit,
 ) {
     when (uiState.activeSheet) {
-        ReaderSheetMode.NONE -> Unit
-        ReaderSheetMode.TOC_AND_SEARCH -> {
-            TocAndSearchSheet(
-                bookTitle = uiState.bookTitle,
-                chapters = uiState.tocEntries,
-                chapterPageCounts = uiState.chapterPageCounts,
-                currentIndex = uiState.currentIndex,
-                currentChapterLabel = uiState.unitLabel,
-                annotations = uiState.annotations,
-                palette = palette,
-                onSelectChapter = viewModel::selectUnit,
-                onJumpToAnnotation = viewModel::jumpToAnnotation,
-                onAddAnnotation = viewModel.annotations::addAnnotation,
-                onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
-                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
-            )
-        }
+        ReaderSheetMode.NONE,
+        ReaderSheetMode.TOC_AND_SEARCH,
+        -> Unit
         ReaderSheetMode.TYPOGRAPHY -> {
             TypographySettingsSheet(
                 preferences = effectiveReaderPrefs,

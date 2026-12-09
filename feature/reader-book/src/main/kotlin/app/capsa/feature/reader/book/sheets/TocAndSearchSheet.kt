@@ -1,30 +1,37 @@
 package app.capsa.feature.reader.book.sheets
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +54,6 @@ private enum class SummarySheetTab {
     NOTES,
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TocAndSearchSheet(
     bookTitle: String,
@@ -62,31 +68,38 @@ internal fun TocAndSearchSheet(
     onAddAnnotation: (AnnotationType, String, String, String) -> Unit,
     onDeleteAnnotation: (String) -> Unit,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var activeTab by remember { mutableStateOf(SummarySheetTab.CONTENTS) }
+    val blockTouchSource = remember { MutableInteractionSource() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.hudSurface,
-        contentColor = palette.onSurface,
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.hudSurface)
+            .clickable(
+                interactionSource = blockTouchSource,
+                indication = null,
+                onClick = {},
+            )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
+        SummaryPageTopBar(
+            bookTitle = bookTitle,
+            chapterCount = chapters.size,
+            annotationCount = annotations.size,
+            palette = palette,
+            onBack = onDismiss,
+        )
+
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = 580.dp)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 24.dp),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SummarySheetHeader(
-                bookTitle = bookTitle,
-                chapterCount = chapters.size,
-                annotationCount = annotations.size,
-                palette = palette,
-            )
-
             SummarySheetTabBar(
                 activeTab = activeTab,
                 annotationCount = annotations.size,
@@ -94,25 +107,37 @@ internal fun TocAndSearchSheet(
                 onSelectTab = { activeTab = it },
             )
 
-            when (activeTab) {
-                SummarySheetTab.CONTENTS -> {
-                    ChapterListContent(
-                        chapters = chapters,
-                        chapterPageCounts = chapterPageCounts,
-                        currentIndex = currentIndex,
-                        palette = palette,
-                        onSelectChapter = onSelectChapter,
-                    )
-                }
-                SummarySheetTab.NOTES -> {
-                    AnnotationsTabContent(
-                        annotations = annotations,
-                        currentChapterLabel = currentChapterLabel,
-                        palette = palette,
-                        onJumpToAnnotation = onJumpToAnnotation,
-                        onAddAnnotation = onAddAnnotation,
-                        onDeleteAnnotation = onDeleteAnnotation,
-                    )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
+                Crossfade(
+                    targetState = activeTab,
+                    animationSpec = tween(durationMillis = 160),
+                    label = "summaryTabCrossfade",
+                ) { tab ->
+                    when (tab) {
+                        SummarySheetTab.CONTENTS -> {
+                            ChapterListContent(
+                                chapters = chapters,
+                                chapterPageCounts = chapterPageCounts,
+                                currentIndex = currentIndex,
+                                palette = palette,
+                                onSelectChapter = onSelectChapter,
+                            )
+                        }
+                        SummarySheetTab.NOTES -> {
+                            AnnotationsTabContent(
+                                annotations = annotations,
+                                currentChapterLabel = currentChapterLabel,
+                                palette = palette,
+                                onJumpToAnnotation = onJumpToAnnotation,
+                                onAddAnnotation = onAddAnnotation,
+                                onDeleteAnnotation = onDeleteAnnotation,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -120,35 +145,53 @@ internal fun TocAndSearchSheet(
 }
 
 @Composable
-private fun SummarySheetHeader(
+private fun SummaryPageTopBar(
     bookTitle: String,
     chapterCount: Int,
     annotationCount: Int,
     palette: ReaderChromePalette,
+    onBack: () -> Unit,
 ) {
     val notesSuffix = when (annotationCount) {
         0 -> ""
         1 -> " · 1 note"
         else -> " · $annotationCount notes"
     }
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = bookTitle,
-            style = MaterialTheme.typography.titleMedium,
-            color = palette.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = "$chapterCount chapters$notesSuffix",
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Back to book",
+                tint = palette.onSurface,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = bookTitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = palette.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$chapterCount chapters$notesSuffix",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -259,9 +302,17 @@ private fun ChapterListContent(
         }
     }
 
+    val initialVisibleIdx = remember(visibleRows, currentIndex) {
+        val match = visibleRows.indexOfFirst { it.entry.index == currentIndex }
+        if (match > 1) match - 2 else 0
+    }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialVisibleIdx)
+
     LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        contentPadding = PaddingValues(bottom = 12.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         items(visibleRows, key = { "${it.entry.index}:${it.entry.href}" }) { row ->
             if (row.childCount > 0) {
