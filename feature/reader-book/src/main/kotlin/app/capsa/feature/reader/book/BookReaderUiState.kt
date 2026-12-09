@@ -291,6 +291,54 @@ internal fun closeActiveBookContent(content: ActiveBookContent) {
     }
 }
 
+internal fun resolveInitialBookResume(
+    requestedChapterIndex: Int,
+    dbChapters: List<Chapter>,
+    work: Work?,
+    totalUnits: Int,
+    isPdf: Boolean,
+): Pair<Int, Int> {
+    val maxUnit = (totalUnits - 1).coerceAtLeast(0)
+    if (requestedChapterIndex >= 0) {
+        val safeIndex = requestedChapterIndex.coerceIn(0, maxUnit)
+        val chapter = dbChapters.getOrNull(safeIndex)
+        val hasSavedInProgressPage = chapter != null && !chapter.isRead && chapter.currentPage > 1
+        val pageOffset = if (!isPdf && hasSavedInProgressPage) chapter.currentPage - 1 else 0
+        return safeIndex to pageOffset
+    }
+    if (isPdf) {
+        val latest = dbChapters.withIndex()
+            .filter { it.value.lastReadAt != null }
+            .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
+        val locatorPage = latest?.value?.progressLocator?.let(::extractChapterFromLocator)?.minus(1)
+        val progressFallback = ((work?.progressPercent ?: 0f) * maxUnit).toInt()
+        val resolvedPage = (locatorPage ?: latest?.index ?: progressFallback).coerceIn(0, maxUnit)
+        return resolvedPage to 0
+    }
+    val recentRead = dbChapters.withIndex()
+        .filter { it.value.lastReadAt != null }
+        .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
+    if (recentRead != null) {
+        val idx = recentRead.index.coerceIn(0, maxUnit)
+        val pageOffset = (recentRead.value.currentPage - 1).coerceAtLeast(0)
+        return idx to pageOffset
+    }
+    val labelMatch = work?.currentChapterLabel?.takeIf { it.isNotBlank() }?.let { label ->
+        dbChapters.indexOfFirst { it.title.equals(label, ignoreCase = true) }.takeIf { it >= 0 }
+    }
+    if (labelMatch != null) {
+        val idx = labelMatch.coerceIn(0, maxUnit)
+        val pageOffset = (dbChapters.getOrNull(idx)?.currentPage?.minus(1) ?: 0).coerceAtLeast(0)
+        return idx to pageOffset
+    }
+    val inProgress = dbChapters.indexOfLast { it.currentPage > 0 }
+    if (inProgress >= 0) {
+        val idx = inProgress.coerceIn(0, maxUnit)
+        return idx to (dbChapters[idx].currentPage - 1).coerceAtLeast(0)
+    }
+    return 0 to 0
+}
+
 internal fun resolveTotalUnits(
     content: ActiveBookContent,
     dbChapters: List<Chapter>,

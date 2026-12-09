@@ -275,19 +275,6 @@ private fun buildReaderOverviewCss(): String = """
 """.trimIndent()
 
 private fun buildReaderTypographyCss(): String = """
-    .chapter-kicker {
-      font-family: -apple-system, Roboto, sans-serif;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 18px;
-      break-after: avoid;
-      page-break-after: avoid;
-      user-select: none;
-      -webkit-user-select: none;
-    }
     h1, h2, h3, h4 {
       color: var(--heading);
       line-height: 1.28;

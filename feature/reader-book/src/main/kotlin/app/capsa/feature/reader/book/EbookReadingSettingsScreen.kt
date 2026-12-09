@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.ViewColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -59,6 +60,7 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.BookPageTurnAnimation
 import app.capsa.core.model.BookProgressBarMode
+import app.capsa.feature.reader.book.components.ReaderStatusBarFormatter
 import app.capsa.feature.reader.book.translation.TranslationCatalog
 
 /**
@@ -70,6 +72,7 @@ fun EbookReadingSettingsScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenOfflineDictionaries: () -> Unit,
+    onOpenStatusBarSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val colors = LocalCapsaColors.current
@@ -227,6 +230,17 @@ fun EbookReadingSettingsScreen(
                     ProgressBarModePickerRow(
                         selected = uiState.preferences.progressBarMode,
                         onSelect = viewModel::setProgressBarMode,
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 60.dp),
+                        color = colors.border,
+                        thickness = 1.dp,
+                    )
+                    EbookSettingsNavRow(
+                        icon = Icons.Rounded.ViewColumn,
+                        title = "Reading Status Bar",
+                        subtitle = ReaderStatusBarFormatter.summarizeConfig(uiState.preferences.statusBar),
+                        onClick = onOpenStatusBarSettings,
                     )
                 }
             }

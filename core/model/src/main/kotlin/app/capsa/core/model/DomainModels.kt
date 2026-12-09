@@ -266,6 +266,56 @@ enum class BookProgressBarMode {
 }
 
 @Serializable
+enum class ReaderStatusBarSlot {
+    LEFT,
+    CENTER,
+    RIGHT,
+}
+
+@Serializable
+enum class ReaderStatusBarItem {
+    BOOK_PAGE_OF_TOTAL,
+    BOOK_PAGE_COMPACT,
+    BOOK_PAGES_LEFT,
+    BOOK_PERCENT,
+    CHAPTER_PAGE_OF_TOTAL,
+    CHAPTER_PAGE_COMPACT,
+    CHAPTER_PAGES_LEFT,
+    CHAPTER_PERCENT,
+    CHAPTER_NUMBER,
+    CHAPTER_TITLE,
+    BOOK_TITLE,
+    CLOCK,
+    BATTERY,
+}
+
+@Serializable
+data class ReaderStatusBarConfig(
+    val enabled: Boolean = true,
+    val leftItems: List<ReaderStatusBarItem> = listOf(ReaderStatusBarItem.CHAPTER_PAGES_LEFT),
+    val centerItems: List<ReaderStatusBarItem> = listOf(ReaderStatusBarItem.BOOK_PAGE_OF_TOTAL),
+    val rightItems: List<ReaderStatusBarItem> = listOf(ReaderStatusBarItem.BOOK_PERCENT),
+) {
+    fun itemsFor(slot: ReaderStatusBarSlot): List<ReaderStatusBarItem> = when (slot) {
+        ReaderStatusBarSlot.LEFT -> leftItems
+        ReaderStatusBarSlot.CENTER -> centerItems
+        ReaderStatusBarSlot.RIGHT -> rightItems
+    }
+
+    fun withSlotItems(
+        slot: ReaderStatusBarSlot,
+        items: List<ReaderStatusBarItem>,
+    ): ReaderStatusBarConfig = when (slot) {
+        ReaderStatusBarSlot.LEFT -> copy(leftItems = items)
+        ReaderStatusBarSlot.CENTER -> copy(centerItems = items)
+        ReaderStatusBarSlot.RIGHT -> copy(rightItems = items)
+    }
+
+    val allItems: List<ReaderStatusBarItem>
+        get() = leftItems + centerItems + rightItems
+}
+
+@Serializable
 data class BookReaderPreferences(
     val fontFamily: String = "Literata",
     val fontSizeSp: Float = 18f,
@@ -276,6 +326,7 @@ data class BookReaderPreferences(
     val volumeKeysTurnPages: Boolean = false,
     val pageTurnAnimation: BookPageTurnAnimation = BookPageTurnAnimation.SLIDE,
     val progressBarMode: BookProgressBarMode = BookProgressBarMode.BOOK,
+    val statusBar: ReaderStatusBarConfig = ReaderStatusBarConfig(),
 )
 
 @Serializable

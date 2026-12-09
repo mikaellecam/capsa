@@ -21,6 +21,8 @@ import app.capsa.core.model.BookReaderTheme
 import app.capsa.core.model.ImageReaderPreferences
 import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
+import app.capsa.core.model.ReaderStatusBarConfig
+import app.capsa.core.model.ReaderStatusBarItem
 import app.capsa.core.model.ThemePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -144,7 +146,31 @@ class ThemePreferencesStore(
             progressBarMode = prefs[KEY_BOOK_PROGRESS_BAR_MODE]
                 ?.let { runCatching { BookProgressBarMode.valueOf(it) }.getOrNull() }
                 ?: defaults.progressBarMode,
+            statusBar = readStatusBarConfig(prefs, defaults.statusBar),
         )
+    }
+
+    private fun readStatusBarConfig(
+        prefs: Preferences,
+        defaults: ReaderStatusBarConfig,
+    ): ReaderStatusBarConfig = ReaderStatusBarConfig(
+        enabled = prefs[KEY_BOOK_STATUS_BAR_ENABLED] ?: defaults.enabled,
+        leftItems = parseStatusBarItems(prefs[KEY_BOOK_STATUS_BAR_LEFT], defaults.leftItems),
+        centerItems = parseStatusBarItems(prefs[KEY_BOOK_STATUS_BAR_CENTER], defaults.centerItems),
+        rightItems = parseStatusBarItems(prefs[KEY_BOOK_STATUS_BAR_RIGHT], defaults.rightItems),
+    )
+
+    private fun parseStatusBarItems(
+        raw: String?,
+        fallback: List<ReaderStatusBarItem>,
+    ): List<ReaderStatusBarItem> {
+        if (raw == null) return fallback
+        if (raw.isBlank()) return emptyList()
+        return raw.split(',')
+            .mapNotNull { token ->
+                runCatching { ReaderStatusBarItem.valueOf(token.trim()) }.getOrNull()
+            }
+            .distinct()
     }
 
     private fun writeBookReaderPreferences(
@@ -160,6 +186,10 @@ class ThemePreferencesStore(
         prefs[KEY_BOOK_VOLUME_KEYS] = value.volumeKeysTurnPages
         prefs[KEY_BOOK_PAGE_TURN_ANIM] = value.pageTurnAnimation.name
         prefs[KEY_BOOK_PROGRESS_BAR_MODE] = value.progressBarMode.name
+        prefs[KEY_BOOK_STATUS_BAR_ENABLED] = value.statusBar.enabled
+        prefs[KEY_BOOK_STATUS_BAR_LEFT] = value.statusBar.leftItems.joinToString(",") { it.name }
+        prefs[KEY_BOOK_STATUS_BAR_CENTER] = value.statusBar.centerItems.joinToString(",") { it.name }
+        prefs[KEY_BOOK_STATUS_BAR_RIGHT] = value.statusBar.rightItems.joinToString(",") { it.name }
     }
 
     private fun readImageReaderPreferences(prefs: Preferences): ImageReaderPreferences {
@@ -208,6 +238,10 @@ class ThemePreferencesStore(
         val KEY_BOOK_VOLUME_KEYS = booleanPreferencesKey("book_volume_keys_turn_pages")
         val KEY_BOOK_PAGE_TURN_ANIM = stringPreferencesKey("book_page_turn_animation")
         val KEY_BOOK_PROGRESS_BAR_MODE = stringPreferencesKey("book_progress_bar_mode")
+        val KEY_BOOK_STATUS_BAR_ENABLED = booleanPreferencesKey("book_status_bar_enabled")
+        val KEY_BOOK_STATUS_BAR_LEFT = stringPreferencesKey("book_status_bar_left")
+        val KEY_BOOK_STATUS_BAR_CENTER = stringPreferencesKey("book_status_bar_center")
+        val KEY_BOOK_STATUS_BAR_RIGHT = stringPreferencesKey("book_status_bar_right")
 
         val KEY_IMAGE_DIRECTION = stringPreferencesKey("image_direction")
         val KEY_IMAGE_LAYOUT_MODE = stringPreferencesKey("image_layout_mode")

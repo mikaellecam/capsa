@@ -33,6 +33,8 @@ class WebtoonReaderViewModel(
     )
     val uiState: StateFlow<WebtoonReaderUiState> = _uiState.asStateFlow()
 
+    private var autoResumeApplied = initialChapterIndex >= 0
+
     private var latestWork: Work? = null
     private var latestChapters: List<Chapter> = emptyList()
     private var loadedArchivePath: String? = null
@@ -59,6 +61,16 @@ class WebtoonReaderViewModel(
         viewModelScope.launch {
             repository.observeChaptersForWork(workId).collect { chapters ->
                 latestChapters = chapters
+                if (!autoResumeApplied && chapters.isNotEmpty()) {
+                    autoResumeApplied = true
+                    val resumeIdx = chapters.withIndex()
+                        .filter { it.value.lastReadAt != null }
+                        .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
+                        ?.index
+                        ?: chapters.indexOfFirst { !it.isRead }.takeIf { it >= 0 }
+                        ?: 0
+                    _uiState.update { it.copy(activeChapterIndex = resumeIdx) }
+                }
                 recomputeDerivedState(forceScrollSync = false)
             }
         }

@@ -59,6 +59,7 @@ import app.capsa.feature.rankings.SecurityGateScreen
 import app.capsa.feature.reader.book.BookReaderScreen
 import app.capsa.feature.reader.book.EbookReadingSettingsScreen
 import app.capsa.feature.reader.book.OfflineDictionariesSettingsScreen
+import app.capsa.feature.reader.book.ReaderStatusBarSettingsScreen
 import app.capsa.feature.reader.image.MangaReaderScreen
 import app.capsa.feature.reader.image.WebtoonReaderScreen
 import app.capsa.source.local.LocalFileImporter
@@ -174,14 +175,15 @@ private object CapsaRoutes {
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
     const val EBOOK_READING_SETTINGS = "ebook_reading_settings"
+    const val READER_STATUS_BAR_SETTINGS = "reader_status_bar_settings"
     const val OFFLINE_DICTIONARIES = "offline_dictionaries"
     const val SECURITY_GATE = "security_gate"
     const val DATA_BACKUP = "data_backup"
 
     fun workDetails(workId: String) = "work/$workId"
-    fun readerBook(workId: String, chapter: Int = 0) = "reader/book/$workId?chapter=$chapter"
-    fun readerManga(workId: String, chapter: Int = 0) = "reader/manga/$workId?chapter=$chapter"
-    fun readerWebtoon(workId: String, chapter: Int = 0) = "reader/webtoon/$workId?chapter=$chapter"
+    fun readerBook(workId: String, chapter: Int = -1) = "reader/book/$workId?chapter=$chapter"
+    fun readerManga(workId: String, chapter: Int = -1) = "reader/manga/$workId?chapter=$chapter"
+    fun readerWebtoon(workId: String, chapter: Int = -1) = "reader/webtoon/$workId?chapter=$chapter"
     fun smartBrowser(url: String? = null): String {
         val encoded = if (url.isNullOrBlank()) "" else Uri.encode(url)
         return "smart_browser?url=$encoded"
@@ -203,7 +205,7 @@ private fun CapsaAppRoot(
     val showBottomPill = currentRoute in topLevelRoutes
     val selectedTab = CapsaTab.entries.firstOrNull { it.route == currentRoute } ?: CapsaTab.LIBRARY
 
-    fun openReaderForWork(work: Work, chapterIndex: Int = 0) {
+    fun openReaderForWork(work: Work, chapterIndex: Int = -1) {
         val route = when (work.mediaType) {
             MediaType.BOOK, MediaType.AUDIOBOOK -> CapsaRoutes.readerBook(work.id, chapterIndex)
             MediaType.MANGA -> CapsaRoutes.readerManga(work.id, chapterIndex)
@@ -283,13 +285,13 @@ private fun CapsaAppRoot(
                     navArgument("workId") { type = NavType.StringType },
                     navArgument("chapter") {
                         type = NavType.IntType
-                        defaultValue = 0
+                        defaultValue = -1
                     },
                 ),
             ) { entry ->
                 BookReaderScreen(
                     workId = entry.arguments?.getString("workId").orEmpty(),
-                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: 0,
+                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
                     repository = repository,
                     onBack = { navController.popBackStack() },
                     onOpenEbookReadingSettings = {
@@ -305,13 +307,13 @@ private fun CapsaAppRoot(
                     navArgument("workId") { type = NavType.StringType },
                     navArgument("chapter") {
                         type = NavType.IntType
-                        defaultValue = 0
+                        defaultValue = -1
                     },
                 ),
             ) { entry ->
                 MangaReaderScreen(
                     workId = entry.arguments?.getString("workId").orEmpty(),
-                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: 0,
+                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
                     repository = repository,
                     onBack = { navController.popBackStack() },
                 )
@@ -323,13 +325,13 @@ private fun CapsaAppRoot(
                     navArgument("workId") { type = NavType.StringType },
                     navArgument("chapter") {
                         type = NavType.IntType
-                        defaultValue = 0
+                        defaultValue = -1
                     },
                 ),
             ) { entry ->
                 WebtoonReaderScreen(
                     workId = entry.arguments?.getString("workId").orEmpty(),
-                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: 0,
+                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
                     repository = repository,
                     onBack = { navController.popBackStack() },
                 )
@@ -394,6 +396,16 @@ private fun CapsaAppRoot(
                     onOpenOfflineDictionaries = {
                         navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES)
                     },
+                    onOpenStatusBarSettings = {
+                        navController.navigate(CapsaRoutes.READER_STATUS_BAR_SETTINGS)
+                    },
+                )
+            }
+
+            composable(CapsaRoutes.READER_STATUS_BAR_SETTINGS) {
+                ReaderStatusBarSettingsScreen(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
                 )
             }
 

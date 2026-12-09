@@ -26,7 +26,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Light / Sepia / Dark / AMOLED themes, font size, line height, and side margin live reflow
 - [x] Persist & re-render multi-color highlights across sessions (active color indicator in selection popover, live recolor, tap active color to remove)
 - [x] Tappable inline note highlights inside chapters (dashed cue, floating note popover on tap with Edit & Delete)
-- [x] Volume-key page turning, page-turn animations (Slide / 3D Turn / Fade / None), HUD zoomed-out 3-page overview, and shared Ebook Reading settings section
+- [x] Volume-key page turning, page-turn animations (Slide / 3D Turn / Fade / None), HUD zoomed-out 3-page overview, customizable Left/Center/Right bottom reading status bar, and shared Ebook Reading settings section
 
 ### Typography & Fonts (Book Reader + App UI)
 - [x] Zero-bloat on-demand open-source font catalog (~1,600+ Fontsource/OFL fonts cached offline in app storage)

@@ -2,7 +2,6 @@ package app.capsa.feature.reader.book
 
 import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.BookReaderPreferences
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -35,7 +34,6 @@ fun buildStyledReaderHtml(
 
     val decoratedBody = applyChapterHighlights(chapterBodyHtml, highlights)
     val isImageChapter = isImageOnlyChapter(decoratedBody)
-    val headerHtml = buildChapterHeaderHtml(chapterTitle, decoratedBody, isImageChapter)
     val mainClassAttr = if (isImageChapter) """ class="image-chapter"""" else ""
     val prevPeekHtml = prevChapter?.let {
         buildNeighborStripHtml(
@@ -76,6 +74,7 @@ fun buildStyledReaderHtml(
         <html lang="en"$overviewClassAttr>
         <head>
           <meta charset="utf-8" />
+          <title>${EpubXmlParsers.escapeHtml(chapterTitle)}</title>
           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
           <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$scriptNonce'; img-src https://capsa.local data:; font-src https://capsa.local;" />
           <style id="capsa-custom-font">
@@ -97,7 +96,6 @@ fun buildStyledReaderHtml(
               $nextPeekHtml
             </div>
             <main id="capsa-pages"$mainClassAttr>
-              $headerHtml
               $decoratedBody
               <span id="capsa-end"></span>
             </main>
@@ -109,20 +107,6 @@ fun buildStyledReaderHtml(
     """.trimIndent()
 }
 
-private fun buildChapterHeaderHtml(
-    chapterTitle: String,
-    bodyHtml: String,
-    isImageChapter: Boolean,
-): String {
-    val hasKicker = bodyHtml.contains("""class="chapter-kicker"""")
-    return if (!isImageChapter && !hasKicker && chapterTitle.isNotBlank()) {
-        val escapedTitle = EpubXmlParsers.escapeHtml(chapterTitle.uppercase(Locale.ROOT))
-        """<div class="chapter-kicker">$escapedTitle</div>"""
-    } else {
-        ""
-    }
-}
-
 private fun buildNeighborStripHtml(
     stripId: String,
     columnsId: String,
@@ -131,12 +115,10 @@ private fun buildNeighborStripHtml(
 ): String {
     val decorated = applyChapterHighlights(preview.bodyHtml, preview.highlights)
     val isImage = isImageOnlyChapter(decorated)
-    val header = buildChapterHeaderHtml(preview.title, decorated, isImage)
     val imageClass = if (isImage) " image-chapter" else ""
     return """
         <div id="$stripId" class="capsa-neighbor-strip">
           <div id="$columnsId" class="capsa-peek-columns$imageClass">
-            $header
             $decorated
             <span id="$endSentinelId" class="capsa-peek-end"></span>
           </div>

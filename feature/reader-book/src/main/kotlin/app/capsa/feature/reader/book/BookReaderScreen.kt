@@ -42,10 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -56,10 +54,10 @@ import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.Annotation
-import app.capsa.core.model.BookProgressBarMode
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
 import app.capsa.feature.reader.book.components.ReaderBottomHud
+import app.capsa.feature.reader.book.components.ReaderBottomStatusBar
 import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.ReaderNotePopover
 import app.capsa.feature.reader.book.components.ReaderSelectionMenu
@@ -73,7 +71,6 @@ import app.capsa.feature.reader.book.sheets.AnnotationsSheet
 import app.capsa.feature.reader.book.sheets.OfflineDictionarySheet
 import app.capsa.feature.reader.book.sheets.TocAndSearchSheet
 import app.capsa.feature.reader.book.sheets.TypographySettingsSheet
-import kotlin.math.roundToInt
 
 /**
  * Full-featured EPUB & PDF Book Reader matching the Capsa Monochrome design.
@@ -86,7 +83,7 @@ import kotlin.math.roundToInt
 @Composable
 fun BookReaderScreen(
     workId: String,
-    initialChapterIndex: Int = 0,
+    initialChapterIndex: Int = -1,
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenEbookReadingSettings: () -> Unit = {},
@@ -142,7 +139,7 @@ fun BookReaderScreen(
             uiState.activeTranslation == null &&
             uiState.hasReadableContent
         if (showMinimalFooter) {
-            ReaderMinimalPageFooter(
+            ReaderBottomStatusBar(
                 uiState = uiState,
                 palette = palette,
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -664,58 +661,6 @@ private fun ReaderZoomResetPill(
             style = MaterialTheme.typography.labelSmall,
         )
     }
-}
-
-@Composable
-private fun ReaderMinimalPageFooter(
-    uiState: BookReaderUiState,
-    palette: ReaderChromePalette,
-    modifier: Modifier = Modifier,
-) {
-    val pct = (uiState.overallProgressFraction * 100f).roundToInt().coerceIn(0, 100)
-    val footerText = when {
-        uiState.isPdf -> "Page ${uiState.currentIndex + 1} of ${uiState.totalUnits}  ·  $pct%"
-        uiState.readerPrefs.progressBarMode == BookProgressBarMode.BOOK -> {
-            val totalBook = computeBookTotalPages(
-                totalUnits = uiState.totalUnits,
-                currentIndex = uiState.currentIndex,
-                currentChapterPages = uiState.totalVirtualPages,
-                chapterPageCounts = uiState.chapterPageCounts,
-            )
-            val currentBook = computeBookCurrentPageIndex(
-                currentIndex = uiState.currentIndex,
-                currentVirtualPage = uiState.currentVirtualPage,
-                currentChapterPages = uiState.totalVirtualPages,
-                chapterPageCounts = uiState.chapterPageCounts,
-            )
-            val bookPct = if (totalBook <= 1) {
-                100
-            } else {
-                (((currentBook + 1).toFloat() / totalBook.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
-            }
-            "Page ${currentBook + 1} of $totalBook  ·  $bookPct%"
-        }
-        else -> {
-            val pagePart = "Page ${uiState.currentVirtualPage + 1} of ${uiState.totalVirtualPages}"
-            val chapterPart = "Ch. ${uiState.currentIndex + 1}/${uiState.totalUnits}"
-            "$pagePart  ·  $chapterPart  ·  $pct%"
-        }
-    }
-    Text(
-        text = footerText,
-        color = palette.muted.copy(alpha = 0.72f),
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontSize = 11.sp,
-            fontFeatureSettings = "tnum",
-        ),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .navigationBarsPadding()
-            .padding(bottom = 8.dp, start = 16.dp, end = 16.dp)
-            .background(palette.canvasBg)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-    )
 }
 
 @Composable

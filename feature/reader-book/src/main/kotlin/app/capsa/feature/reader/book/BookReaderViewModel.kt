@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 internal class BookReaderViewModel(
     private val appContext: Context,
     private val workId: String,
-    initialChapterIndex: Int,
+    private val initialChapterIndex: Int,
     private val repository: CapsaRepository,
 ) : ViewModel() {
 
@@ -37,6 +37,8 @@ internal class BookReaderViewModel(
         BookReaderUiState(currentIndex = initialChapterIndex.coerceAtLeast(0)),
     )
     val uiState: StateFlow<BookReaderUiState> = _uiState.asStateFlow()
+
+    private var initialResumeApplied = false
 
     private val sessionStartMs = System.currentTimeMillis()
     private val sessionRecorded = AtomicBoolean(false)
@@ -417,10 +419,29 @@ internal class BookReaderViewModel(
         val previousContent = _uiState.value.activeContent
         val resolved = resolveActiveBookContent(appContext, input)
         val totalUnits = resolveTotalUnits(resolved, input.dbChapters)
-        val safeIndex = _uiState.value.currentIndex.coerceIn(0, (totalUnits - 1).coerceAtLeast(0))
+        val (safeIndex, savedPageOffset) = if (!initialResumeApplied) {
+            initialResumeApplied = true
+            resolveInitialBookResume(
+                requestedChapterIndex = initialChapterIndex,
+                dbChapters = input.dbChapters,
+                work = input.work,
+                totalUnits = totalUnits,
+                isPdf = resolved is ActiveBookContent.Pdf,
+            )
+        } else {
+            _uiState.value.currentIndex.coerceIn(0, (totalUnits - 1).coerceAtLeast(0)) to 0
+        }
         val unitLabel = resolveUnitLabel(resolved, safeIndex, totalUnits)
-
-        inChapterScrollFraction = 0f
+        val savedChapterPages = (input.dbChapters.getOrNull(safeIndex)?.pageCount ?: 1).coerceAtLeast(1)
+        val clampedPageOffset = savedPageOffset.coerceIn(0, (savedChapterPages - 1).coerceAtLeast(0))
+        openChapterAtEnd = false
+        openChapterInitialFraction = 0f
+        openChapterInitialPageOffset = clampedPageOffset
+        inChapterScrollFraction = if (savedChapterPages <= 1) {
+            0f
+        } else {
+            (clampedPageOffset.toFloat() / (savedChapterPages - 1).toFloat()).coerceIn(0f, 1f)
+        }
         _uiState.update { state ->
             state.copy(
                 activeContent = resolved,
@@ -428,9 +449,14 @@ internal class BookReaderViewModel(
                 unitLabel = unitLabel,
                 currentIndex = safeIndex,
                 totalUnits = totalUnits,
-                currentVirtualPage = 0,
-                totalVirtualPages = 1,
-                overallProgressFraction = computeOverallProgress(safeIndex, totalUnits, 0f, resolved),
+                currentVirtualPage = clampedPageOffset,
+                totalVirtualPages = savedChapterPages,
+                overallProgressFraction = computeOverallProgress(
+                    safeIndex = safeIndex,
+                    totalUnits = totalUnits,
+                    inChapterFraction = inChapterScrollFraction,
+                    content = resolved,
+                ),
                 styledHtml = null,
                 hudVisible = if (resolved is ActiveBookContent.Unavailable) true else state.hudVisible,
                 isBookmarked = findCurrentBookmark(latestAnnotations, safeIndex) != null,
