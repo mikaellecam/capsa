@@ -148,6 +148,8 @@ private fun buildReaderLayoutCss(
       font-family: var(--font-family);
       font-size: var(--font-size);
       line-height: var(--line-height);
+      -webkit-text-size-adjust: none !important;
+      text-size-adjust: none !important;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
       user-select: text;
@@ -181,6 +183,8 @@ private fun buildReaderLayoutCss(
       -webkit-column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
       column-fill: auto;
       -webkit-column-fill: auto;
+      -webkit-text-size-adjust: none !important;
+      text-size-adjust: none !important;
       will-change: transform, opacity;
       z-index: 1;
       word-wrap: break-word;
@@ -245,6 +249,8 @@ private fun buildReaderOverviewCss(): String = """
       -webkit-column-gap: calc((var(--margin-x) * 2) + var(--page-gap));
       column-fill: auto;
       -webkit-column-fill: auto;
+      -webkit-text-size-adjust: none !important;
+      text-size-adjust: none !important;
       word-wrap: break-word;
       overflow-wrap: break-word;
     }

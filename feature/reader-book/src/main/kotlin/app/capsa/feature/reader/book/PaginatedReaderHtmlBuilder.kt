@@ -291,6 +291,7 @@ private fun buildPaginatorCoreJs(
     let pageTurnAnim = '$pageTurnAnimationName';
     let hudOverviewActive = $initialHudOverview;
     let chapterNavPending = false;
+    let cachedPrevPeekTotal = 0;
     let fadeTimer = null;
     let shadowTimer = null;
 
@@ -339,9 +340,12 @@ private fun buildCardsAndTransformJs(): String = """
           prevPeekEl.style.display = 'block';
           const prevCols = prevPeekEl.firstElementChild;
           if (prevCols && prevPeekEndEl) {
-            prevCols.style.transform = 'none';
-            const prevTotal = measureColumnCount(prevCols, prevPeekEndEl, w);
-            prevCols.style.transform = 'translate3d(' + Math.round(-(prevTotal - 1) * stride) + 'px, 0, 0)';
+            if (cachedPrevPeekTotal <= 0) {
+              prevCols.style.transform = 'none';
+              cachedPrevPeekTotal = measureColumnCount(prevCols, prevPeekEndEl, w);
+            }
+            prevCols.style.transform =
+              'translate3d(' + Math.round(-(cachedPrevPeekTotal - 1) * stride) + 'px, 0, 0)';
           }
         } else {
           prevPeekEl.style.display = 'none';
@@ -832,9 +836,10 @@ private fun buildPaginatorStyleJs(): String = """
       if (cfg.pageTurnAnim) pageTurnAnim = cfg.pageTurnAnim;
 
       const reflow = function() {
+        cachedPrevPeekTotal = 0;
         totalPages = computeTotalPages();
         currentPage = Math.max(0, Math.min(totalPages - 1, Math.round(ratio * (totalPages - 1))));
-        applyTransform(0, false);
+        applyTransform(0, false, 0);
         notify();
       };
       requestAnimationFrame(reflow);
@@ -844,6 +849,8 @@ private fun buildPaginatorStyleJs(): String = """
     }
 
     let userNavigated = false;
+    let bootStarted = false;
+    let pageReadySent = false;
 
     function resolveInitialPage(count) {
       if (startAtEnd) return Math.max(0, count - 1);
@@ -854,6 +861,7 @@ private fun buildPaginatorStyleJs(): String = """
     }
 
     function recalcLayout(preserveStartAtEnd) {
+      cachedPrevPeekTotal = 0;
       const nextTotal = computeTotalPages();
       if (preserveStartAtEnd && !userNavigated) {
         totalPages = nextTotal;
@@ -878,12 +886,10 @@ private fun buildPaginatorStyleJs(): String = """
       }
     }
 
-    function initLayout() {
-      bindMediaLoadListeners();
-      if (hudOverviewActive && viewportEl) {
-        viewportEl.style.transition = 'none';
-        viewportEl.style.transform = 'translate3d(0, -24px, 0) scale(0.66)';
-      }
+    function finalizeReadyPaint() {
+      if (pageReadySent) return;
+      pageReadySent = true;
+      cachedPrevPeekTotal = 0;
       totalPages = computeTotalPages();
       currentPage = resolveInitialPage(totalPages);
       applyTransform(0, false, 0);
@@ -895,11 +901,25 @@ private fun buildPaginatorStyleJs(): String = """
           }
         });
       });
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(function() { recalcLayout(true); });
+    }
+
+    function initLayout() {
+      if (bootStarted) return;
+      bootStarted = true;
+      bindMediaLoadListeners();
+      if (hudOverviewActive && viewportEl) {
+        viewportEl.style.transition = 'none';
+        viewportEl.style.transform = 'translate3d(0, -24px, 0) scale(0.66)';
       }
-      setTimeout(function() { recalcLayout(true); }, 100);
-      setTimeout(function() { recalcLayout(true); }, 320);
+      if (document.fonts && document.fonts.ready) {
+        const safetyTimer = setTimeout(finalizeReadyPaint, 220);
+        document.fonts.ready.then(function() {
+          clearTimeout(safetyTimer);
+          finalizeReadyPaint();
+        });
+      } else {
+        finalizeReadyPaint();
+      }
     }
 """.trimIndent()
 

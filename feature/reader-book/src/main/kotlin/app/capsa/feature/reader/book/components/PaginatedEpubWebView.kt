@@ -122,6 +122,7 @@ internal fun PaginatedEpubWebView(
                 val isChapterSwap = lastLoadedHtml != null
                 lastLoadedHtml = html
                 controller.resetZoom(animated = false)
+                controller.markFreshDocumentLoading()
                 if (isChapterSwap) {
                     container.freezeCurrentFrame()
                 }
@@ -333,6 +334,8 @@ private fun configureSandboxedSettings(settings: WebSettings) {
         blockNetworkImage = false
         domStorageEnabled = false
         cacheMode = WebSettings.LOAD_NO_CACHE
+        textZoom = 100
+        layoutAlgorithm = WebSettings.LayoutAlgorithm.NORMAL
         setSupportZoom(false)
         builtInZoomControls = false
         displayZoomControls = false

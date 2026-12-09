@@ -12,6 +12,8 @@ internal class PaginatedEpubController {
     private var latestInstalledFont: InstalledFont? = null
     private var latestFontFaceCss: String = ""
     private var latestHudOverview: Boolean = false
+    private var styleChangedWhileLoading: Boolean = false
+    private var isDocumentLoading: Boolean = false
 
     fun attach(view: WebView, touchListener: EpubTouchGestureListener? = null) {
         webView = view
@@ -57,25 +59,41 @@ internal class PaginatedEpubController {
         )
     }
 
+    fun markFreshDocumentLoading() {
+        isDocumentLoading = true
+        styleChangedWhileLoading = false
+    }
+
     fun applyStyle(
         preferences: BookReaderPreferences,
         installedFont: InstalledFont? = null,
         fontFaceCss: String = "",
     ) {
+        val unchanged = latestPreferences == preferences &&
+            latestInstalledFont?.id == installedFont?.id &&
+            latestFontFaceCss == fontFaceCss
         latestPreferences = preferences
         latestInstalledFont = installedFont
         latestFontFaceCss = fontFaceCss
+        if (unchanged) return
+        if (isDocumentLoading) {
+            styleChangedWhileLoading = true
+        }
         val js = buildLiveStyleUpdateJs(preferences, installedFont, fontFaceCss)
         webView?.evaluateJavascript(js, null)
     }
 
     fun reapplyLatestStyleIfPresent(view: WebView) {
-        val prefs = latestPreferences
-        if (prefs != null) {
-            view.evaluateJavascript(
-                buildLiveStyleUpdateJs(prefs, latestInstalledFont, latestFontFaceCss),
-                null,
-            )
+        isDocumentLoading = false
+        if (styleChangedWhileLoading) {
+            styleChangedWhileLoading = false
+            val prefs = latestPreferences
+            if (prefs != null) {
+                view.evaluateJavascript(
+                    buildLiveStyleUpdateJs(prefs, latestInstalledFont, latestFontFaceCss),
+                    null,
+                )
+            }
         }
         if (latestHudOverview) {
             view.evaluateJavascript(
