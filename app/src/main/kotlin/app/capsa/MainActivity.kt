@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -59,6 +62,7 @@ import app.capsa.feature.rankings.OnboardingThemeScreen
 import app.capsa.feature.rankings.ProfileSettingsScreen
 import app.capsa.feature.rankings.RankingsScreen
 import app.capsa.feature.rankings.SecurityGateScreen
+import app.capsa.feature.reader.book.BookReaderPreloader
 import app.capsa.feature.reader.book.BookReaderScreen
 import app.capsa.feature.reader.book.EbookReadingSettingsScreen
 import app.capsa.feature.reader.book.OfflineDictionariesSettingsScreen
@@ -66,6 +70,7 @@ import app.capsa.feature.reader.book.ReaderStatusBarSettingsScreen
 import app.capsa.feature.reader.image.MangaReaderScreen
 import app.capsa.feature.reader.image.WebtoonReaderScreen
 import app.capsa.source.local.LocalFileImporter
+import kotlinx.coroutines.delay
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
@@ -153,6 +158,11 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onDestroy() {
+        BookReaderPreloader.clear()
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIncomingIntent(intent)
@@ -201,12 +211,20 @@ private fun CapsaAppRoot(
 ) {
     val navController = rememberNavController()
     val colors = LocalCapsaColors.current
+    val appContext = LocalContext.current.applicationContext
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
     val topLevelRoutes = remember { CapsaTab.entries.map { it.route }.toSet() }
     val showBottomPill = currentRoute in topLevelRoutes
     val selectedTab = CapsaTab.entries.firstOrNull { it.route == currentRoute } ?: CapsaTab.LIBRARY
+
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == CapsaTab.LIBRARY.route) {
+            delay(180)
+            BookReaderPreloader.prewarmContinueBook(appContext, repository)
+        }
+    }
 
     fun openReaderForWork(work: Work, chapterIndex: Int = -1) {
         val route = when (work.mediaType) {
@@ -396,7 +414,23 @@ private fun CapsaAppRoot(
                 )
             }
 
-            composable(CapsaRoutes.EBOOK_READING_SETTINGS) {
+            composable(
+                route = CapsaRoutes.EBOOK_READING_SETTINGS,
+                enterTransition = {
+                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                },
+                exitTransition = {
+                    slideOutHorizontally(animationSpec = tween(durationMillis = 220)) { -it / 4 } +
+                        fadeOut(animationSpec = tween(durationMillis = 180))
+                },
+                popEnterTransition = {
+                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { -it / 4 } +
+                        fadeIn(animationSpec = tween(durationMillis = 180))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                },
+            ) {
                 EbookReadingSettingsScreen(
                     repository = repository,
                     onBack = { navController.popBackStack() },
@@ -409,14 +443,30 @@ private fun CapsaAppRoot(
                 )
             }
 
-            composable(CapsaRoutes.READER_STATUS_BAR_SETTINGS) {
+            composable(
+                route = CapsaRoutes.READER_STATUS_BAR_SETTINGS,
+                enterTransition = {
+                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                },
+                popExitTransition = {
+                    slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                },
+            ) {
                 ReaderStatusBarSettingsScreen(
                     repository = repository,
                     onBack = { navController.popBackStack() },
                 )
             }
 
-            composable(CapsaRoutes.OFFLINE_DICTIONARIES) {
+            composable(
+                route = CapsaRoutes.OFFLINE_DICTIONARIES,
+                enterTransition = {
+                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                },
+                popExitTransition = {
+                    slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                },
+            ) {
                 OfflineDictionariesSettingsScreen(
                     onBack = { navController.popBackStack() },
                 )

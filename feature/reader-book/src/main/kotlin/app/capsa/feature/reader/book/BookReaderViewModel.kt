@@ -16,8 +16,6 @@ import app.capsa.feature.reader.book.dictionary.BookReaderDictionaryController
 import app.capsa.feature.reader.book.translation.BookReaderTranslationController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +24,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
@@ -37,12 +34,15 @@ internal class BookReaderViewModel(
     private val repository: CapsaRepository,
 ) : ViewModel() {
 
+    private val preloadedSession = BookReaderPreloader.consumeSession(workId, initialChapterIndex)
+    private var preloadedEngineKey: EngineInputKey? = preloadedSession?.toEngineInputKey()
+
     private val _uiState = MutableStateFlow(
-        BookReaderUiState(currentIndex = initialChapterIndex.coerceAtLeast(0)),
+        buildInitialUiState(preloadedSession, initialChapterIndex),
     )
     val uiState: StateFlow<BookReaderUiState> = _uiState.asStateFlow()
 
-    private var initialResumeApplied = false
+    private var initialResumeApplied = preloadedSession != null
 
     private val sessionStartMs = System.currentTimeMillis()
     private val sessionRecorded = AtomicBoolean(false)
@@ -99,41 +99,72 @@ internal class BookReaderViewModel(
         },
     )
 
-    private var initialProgressCaptured = false
-    private var initialProgressFraction = 0f
-    private var latestWork: Work? = null
-    private var latestDbChapters: List<Chapter> = emptyList()
-    private var latestAnnotations: List<Annotation> = emptyList()
-    private var latestPrefs: BookReaderPreferences = BookReaderPreferences()
-    private var latestRawHtml: String? = null
-    private var latestPrevChapter: NeighborChapterPreview? = null
-    private var latestNextChapter: NeighborChapterPreview? = null
-    private var latestHighlights: List<ChapterHighlightDecoration> = emptyList()
+    private val search = BookReaderSearchController(
+        scope = viewModelScope,
+        uiState = _uiState,
+        onDismissOverlays = { translation.dismiss() },
+        onNavigateToChapter = { chapterIndex -> openUnit(index = chapterIndex, atEnd = false) },
+    )
+
+    private var initialProgressCaptured = preloadedSession != null
+    private var initialProgressFraction = preloadedSession?.work?.progressPercent ?: 0f
+    private var latestWork: Work? = preloadedSession?.work
+    private var latestDbChapters: List<Chapter> = preloadedSession?.dbChapters.orEmpty()
+    private var latestAnnotations: List<Annotation> = preloadedSession?.annotations.orEmpty()
+    private var latestPrefs: BookReaderPreferences = preloadedSession?.preferences ?: BookReaderPreferences()
+    private var latestRawHtml: String? = preloadedSession?.rawHtml
+    private var latestPrevChapter: NeighborChapterPreview? = preloadedSession?.prevChapter
+    private var latestNextChapter: NeighborChapterPreview? = preloadedSession?.nextChapter
+    private var latestHighlights: List<ChapterHighlightDecoration> = preloadedSession?.highlights.orEmpty()
     private var skipNextHighlightHtmlRebuild = false
     private var openChapterAtEnd = false
     private var openChapterInitialFraction = 0f
-    private var openChapterInitialPageOffset = 0
+    private var openChapterInitialPageOffset = preloadedSession?.resumePageOffset ?: 0
     private var inChapterScrollFraction = 0f
 
     private var chapterLoadJob: Job? = null
     private var feedbackJob: Job? = null
 
     init {
+        if (preloadedSession != null) {
+            scheduleDeferredChapterMetadataSync(preloadedSession.engine, preloadedSession.dbChapters)
+        }
         startObservers()
     }
 
     fun toggleHud() {
         translation.dismiss()
-        _uiState.update { it.copy(hudVisible = !it.hudVisible, activeInlineNote = null) }
+        search.cancelPending()
+        _uiState.update {
+            val nextHud = !it.hudVisible
+            it.copy(
+                hudVisible = nextHud,
+                activeInlineNote = null,
+                isSearchExpanded = if (!nextHud) false else it.isSearchExpanded,
+                searchQuery = if (!nextHud) "" else it.searchQuery,
+                searchHits = if (!nextHud) emptyList() else it.searchHits,
+                isSearching = if (!nextHud) false else it.isSearching,
+            )
+        }
     }
 
-    fun setActiveSheet(mode: ReaderSheetMode, initialTocSearch: String = "") {
+    fun openInlineSearch(initialQuery: String = "") = search.open(initialQuery)
+
+    fun closeInlineSearch() = search.close()
+
+    fun updateSearchQuery(query: String) = search.updateQuery(query)
+
+    fun selectSearchResult(chapterIndex: Int) = search.selectResult(chapterIndex)
+
+    fun setActiveSheet(mode: ReaderSheetMode) {
         translation.dismiss()
+        if (mode != ReaderSheetMode.NONE) {
+            closeInlineSearch()
+        }
         _uiState.update {
             it.copy(
                 activeSheet = mode,
                 activeInlineNote = null,
-                tocInitialSearchQuery = if (mode == ReaderSheetMode.SEARCH) initialTocSearch else "",
             )
         }
     }
@@ -274,10 +305,7 @@ internal class BookReaderViewModel(
         viewModelScope.launch { repository.preferencesStore.updateBookReader(transform) }
     }
 
-    suspend fun searchInBook(query: String): List<BookSearchHit> {
-        val engine = (_uiState.value.activeContent as? ActiveBookContent.Epub)?.engine
-        return engine?.search(query).orEmpty()
-    }
+    suspend fun searchInBook(query: String): List<BookSearchHit> = search.searchInBook(query)
 
     fun showFeedback(message: String) {
         feedbackJob?.cancel()
@@ -397,17 +425,16 @@ internal class BookReaderViewModel(
                 repository.observeChaptersForWork(workId),
             ) { work, sources, dbChapters ->
                 EngineInput(work, dbChapters, selectPrimaryBookSource(sources))
-            }.distinctUntilChangedBy { input ->
-                EngineInputKey(
-                    workId = input.work?.id,
-                    title = input.work?.title,
-                    chapterCount = input.dbChapters.size,
-                    sourceId = input.primarySource?.id,
-                    localCachePath = input.primarySource?.localCachePath,
-                    uriOrRemoteId = input.primarySource?.uriOrRemoteId,
-                )
-            }.collect { input ->
-                handleEngineInput(input)
+            }.distinctUntilChangedBy { input -> input.toEngineInputKey() }.collect { input ->
+                val currentKey = input.toEngineInputKey()
+                if (preloadedEngineKey != null && currentKey == preloadedEngineKey) {
+                    preloadedEngineKey = null
+                    latestWork = input.work
+                    latestDbChapters = input.dbChapters
+                } else {
+                    preloadedEngineKey = null
+                    handleEngineInput(input)
+                }
             }
         }
     }
@@ -447,38 +474,36 @@ internal class BookReaderViewModel(
             (clampedPageOffset.toFloat() / (savedChapterPages - 1).toFloat()).coerceIn(0f, 1f)
         }
         _uiState.update { state ->
-            state.copy(
-                activeContent = resolved,
-                bookTitle = resolveBookTitle(resolved, input.work),
+            state.withResolvedBookContent(
+                resolved = resolved,
+                work = input.work,
                 unitLabel = unitLabel,
-                currentIndex = safeIndex,
+                safeIndex = safeIndex,
                 totalUnits = totalUnits,
-                currentVirtualPage = clampedPageOffset,
-                totalVirtualPages = savedChapterPages,
-                overallProgressFraction = computeOverallProgress(
-                    safeIndex = safeIndex,
-                    totalUnits = totalUnits,
-                    inChapterFraction = inChapterScrollFraction,
-                    content = resolved,
-                ),
-                styledHtml = null,
-                hudVisible = if (resolved is ActiveBookContent.Unavailable) true else state.hudVisible,
-                isBookmarked = findCurrentBookmark(latestAnnotations, safeIndex) != null,
-                tocEntries = buildTocEntries(resolved),
-                canSearchInBook = resolved is ActiveBookContent.Epub,
+                clampedPageOffset = clampedPageOffset,
+                savedChapterPages = savedChapterPages,
+                inChapterScrollFraction = inChapterScrollFraction,
+                annotations = latestAnnotations,
             )
         }
         closeActiveBookContent(previousContent)
         onUnitActivated(resolved, safeIndex, totalUnits, unitLabel)
         if (resolved is ActiveBookContent.Epub && resolved.engine is LocalEpubReaderEngine) {
-            viewModelScope.launch(Dispatchers.IO) {
-                delay(CHAPTER_METADATA_SYNC_DELAY_MS)
-                BookReaderPersistence.syncEpubChaptersMetadata(
-                    repository = repository,
-                    engine = resolved.engine,
-                    dbChapters = input.dbChapters,
-                )
-            }
+            scheduleDeferredChapterMetadataSync(resolved.engine, input.dbChapters)
+        }
+    }
+
+    private fun scheduleDeferredChapterMetadataSync(
+        engine: LocalEpubReaderEngine,
+        dbChapters: List<Chapter>,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(CHAPTER_METADATA_SYNC_DELAY_MS)
+            BookReaderPersistence.syncEpubChaptersMetadata(
+                repository = repository,
+                engine = engine,
+                dbChapters = dbChapters,
+            )
         }
     }
 
@@ -561,72 +586,28 @@ internal class BookReaderViewModel(
         latestPrevChapter = null
         latestNextChapter = null
         chapterLoadJob = viewModelScope.launch {
-            val (rawHtml, prevChapter, nextChapter) = coroutineScope {
-                val mainDeferred = async(Dispatchers.IO) {
-                    content.engine.loadChapterHtml(safeIndex)
-                }
-                val prevDeferred = if (safeIndex > 0) {
-                    async(Dispatchers.IO) {
-                        runCatching {
-                            NeighborChapterPreview(
-                                title = resolveUnitLabel(content, safeIndex - 1, totalUnits),
-                                bodyHtml = content.engine.loadChapterHtml(safeIndex - 1),
-                                highlights = computeChapterHighlights(
-                                    latestAnnotations,
-                                    safeIndex - 1,
-                                    latestDbChapters,
-                                ),
-                            )
-                        }.getOrNull()
-                    }
-                } else {
-                    null
-                }
-                val nextDeferred = if (safeIndex < totalUnits - 1) {
-                    async(Dispatchers.IO) {
-                        runCatching {
-                            NeighborChapterPreview(
-                                title = resolveUnitLabel(content, safeIndex + 1, totalUnits),
-                                bodyHtml = content.engine.loadChapterHtml(safeIndex + 1),
-                                highlights = computeChapterHighlights(
-                                    latestAnnotations,
-                                    safeIndex + 1,
-                                    latestDbChapters,
-                                ),
-                            )
-                        }.getOrNull()
-                    }
-                } else {
-                    null
-                }
-                Triple(mainDeferred.await(), prevDeferred?.await(), nextDeferred?.await())
-            }
-            val highlights = computeChapterHighlights(latestAnnotations, safeIndex, latestDbChapters)
-            val installedFont = fontManager.findInstalledFont(latestPrefs.fontFamily)
-            val fontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily)
-            val initialOverview = _uiState.value.hudVisible
-            val styled = withContext(Dispatchers.Default) {
-                buildStyledReaderHtml(
-                    chapterTitle = unitLabel,
-                    chapterBodyHtml = rawHtml,
+            val bundle = loadStyledChapterBundle(
+                ChapterLoadRequest(
+                    engine = content.engine,
+                    safeIndex = safeIndex,
+                    totalUnits = totalUnits,
+                    unitLabel = unitLabel,
                     preferences = latestPrefs,
-                    highlights = highlights,
+                    annotations = latestAnnotations,
+                    dbChapters = latestDbChapters,
+                    fontManager = fontManager,
                     startAtEnd = openChapterAtEnd,
                     initialPageFraction = openChapterInitialFraction,
                     initialPageOffset = openChapterInitialPageOffset,
-                    installedFont = installedFont,
-                    customFontFaceCss = fontFaceCss,
-                    prevChapter = prevChapter,
-                    nextChapter = nextChapter,
-                    initialHudOverview = initialOverview,
-                )
-            }
-            latestRawHtml = rawHtml
-            latestPrevChapter = prevChapter
-            latestNextChapter = nextChapter
-            latestHighlights = highlights
+                    initialHudOverview = _uiState.value.hudVisible,
+                ),
+            )
+            latestRawHtml = bundle.rawHtml
+            latestPrevChapter = bundle.prevChapter
+            latestNextChapter = bundle.nextChapter
+            latestHighlights = bundle.highlights
             skipNextHighlightHtmlRebuild = false
-            _uiState.update { it.copy(styledHtml = styled) }
+            _uiState.update { it.copy(styledHtml = bundle.styledHtml) }
         }
     }
 

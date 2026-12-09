@@ -3,6 +3,7 @@ package app.capsa.feature.reader.book
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ZoomOutMap
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,7 +67,6 @@ import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
 import app.capsa.feature.reader.book.dictionary.ExternalDictionaryLauncher
-import app.capsa.feature.reader.book.sheets.InBookSearchSheet
 import app.capsa.feature.reader.book.sheets.OfflineDictionarySheet
 import app.capsa.feature.reader.book.sheets.TocAndSearchSheet
 import app.capsa.feature.reader.book.sheets.TypographySettingsSheet
@@ -107,6 +106,10 @@ fun BookReaderScreen(
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
     var readerContainerSize by remember { mutableStateOf(IntSize.Zero) }
     var epubZoomScale by remember(workId) { mutableFloatStateOf(1f) }
+
+    BackHandler(enabled = uiState.isSearchExpanded) {
+        viewModel.closeInlineSearch()
+    }
 
     BookReaderSideEffects(
         workId = workId,
@@ -177,12 +180,19 @@ fun BookReaderScreen(
                 bookTitle = uiState.bookTitle,
                 isBookmarked = uiState.isBookmarked,
                 canSearch = uiState.canSearchInBook,
+                isSearchExpanded = uiState.isSearchExpanded,
+                searchQuery = uiState.searchQuery,
+                searchHits = uiState.searchHits,
+                isSearching = uiState.isSearching,
                 palette = palette,
                 onBack = {
                     viewModel.persistSessionAndProgress()
                     onBack()
                 },
-                onOpenSearch = { viewModel.setActiveSheet(ReaderSheetMode.SEARCH) },
+                onOpenSearch = { viewModel.openInlineSearch() },
+                onCloseSearch = viewModel::closeInlineSearch,
+                onSearchQueryChange = viewModel::updateSearchQuery,
+                onSelectSearchResult = viewModel::selectSearchResult,
                 onOpenToc = { viewModel.setActiveSheet(ReaderSheetMode.TOC_AND_SEARCH) },
                 onToggleBookmark = viewModel.annotations::toggleBookmark,
                 onOpenSettings = onOpenEbookReadingSettings,
@@ -393,10 +403,7 @@ private fun ReaderAnnotationOverlays(
                 val searchPhrase = activeSelection.text.take(60)
                 epubController.clearSelection()
                 viewModel.onSelectionChanged(null)
-                viewModel.setActiveSheet(
-                    mode = ReaderSheetMode.SEARCH,
-                    initialTocSearch = searchPhrase,
-                )
+                viewModel.openInlineSearch(initialQuery = searchPhrase)
             },
         )
     }
@@ -541,7 +548,7 @@ private fun ReaderCanvasContent(
     onZoomChanged: (Float) -> Unit,
 ) {
     when (val content = uiState.activeContent) {
-        ActiveBookContent.Loading -> CenteredLoadingIndicator(palette = palette)
+        ActiveBookContent.Loading -> Box(modifier = Modifier.fillMaxSize().background(palette.canvasBg))
         is ActiveBookContent.Unavailable -> UnavailableBookNotice(
             message = content.message,
             palette = palette,
@@ -565,7 +572,7 @@ private fun ReaderCanvasContent(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                CenteredLoadingIndicator(palette = palette)
+                Box(modifier = Modifier.fillMaxSize().background(palette.canvasBg))
             }
         }
         is ActiveBookContent.Pdf -> {
@@ -585,20 +592,6 @@ private fun ReaderCanvasContent(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-    }
-}
-
-@Composable
-private fun CenteredLoadingIndicator(palette: ReaderChromePalette) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
-        CircularProgressIndicator(
-            color = palette.accent,
-            strokeWidth = 2.dp,
-            modifier = Modifier.size(28.dp),
-        )
     }
 }
 
@@ -707,16 +700,6 @@ private fun ReaderModalSheets(
                 onJumpToAnnotation = viewModel::jumpToAnnotation,
                 onAddAnnotation = viewModel.annotations::addAnnotation,
                 onDeleteAnnotation = viewModel.annotations::deleteAnnotation,
-                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
-            )
-        }
-        ReaderSheetMode.SEARCH -> {
-            InBookSearchSheet(
-                bookTitle = uiState.bookTitle,
-                initialQuery = uiState.tocInitialSearchQuery,
-                palette = palette,
-                onSearch = viewModel::searchInBook,
-                onSelectChapter = viewModel::selectUnit,
                 onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
             )
         }

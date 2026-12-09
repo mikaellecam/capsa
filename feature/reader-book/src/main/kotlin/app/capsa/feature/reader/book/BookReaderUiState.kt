@@ -6,6 +6,7 @@ import app.capsa.core.model.AnnotationType
 import app.capsa.core.model.BookChapterEntry
 import app.capsa.core.model.BookReaderEngine
 import app.capsa.core.model.BookReaderPreferences
+import app.capsa.core.model.BookSearchHit
 import app.capsa.core.model.Chapter
 import app.capsa.core.model.FileFormat
 import app.capsa.core.model.Work
@@ -32,7 +33,10 @@ internal data class BookReaderUiState(
     val activeSelection: ReaderTextSelection? = null,
     val activeInlineNote: ActiveInlineNote? = null,
     val activeTranslation: ActiveTranslationPopover? = null,
-    val tocInitialSearchQuery: String = "",
+    val isSearchExpanded: Boolean = false,
+    val searchQuery: String = "",
+    val searchHits: List<BookSearchHit> = emptyList(),
+    val isSearching: Boolean = false,
     val dictionaryQuery: String = "",
     val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),
     val bookGlossary: List<BookGlossaryEntry> = emptyList(),
@@ -68,9 +72,54 @@ internal sealed interface ActiveBookContent {
 internal enum class ReaderSheetMode {
     NONE,
     TOC_AND_SEARCH,
-    SEARCH,
     TYPOGRAPHY,
     DICTIONARY,
+}
+
+internal fun buildInitialUiState(
+    preloaded: PreloadedBookSession?,
+    requestedChapterIndex: Int,
+): BookReaderUiState {
+    if (preloaded == null) {
+        return BookReaderUiState(currentIndex = requestedChapterIndex.coerceAtLeast(0))
+    }
+    val content = ActiveBookContent.Epub(preloaded.engine)
+    val totalUnits = preloaded.engine.chapters.size.coerceAtLeast(1)
+    val pageCounts = preloaded.dbChapters.mapIndexed { idx, ch ->
+        idx to ch.pageCount.coerceAtLeast(1)
+    }.toMap()
+    val savedChapterPages = (preloaded.dbChapters.getOrNull(preloaded.resumeChapterIndex)?.pageCount ?: 1)
+        .coerceAtLeast(1)
+    val clampedPageOffset = preloaded.resumePageOffset.coerceIn(0, (savedChapterPages - 1).coerceAtLeast(0))
+    val inChapterFrac = if (savedChapterPages <= 1) {
+        0f
+    } else {
+        (clampedPageOffset.toFloat() / (savedChapterPages - 1).toFloat()).coerceIn(0f, 1f)
+    }
+    return BookReaderUiState(
+        activeContent = content,
+        bookTitle = resolveBookTitle(content, preloaded.work),
+        unitLabel = preloaded.unitLabel,
+        currentIndex = preloaded.resumeChapterIndex,
+        totalUnits = totalUnits,
+        currentVirtualPage = clampedPageOffset,
+        totalVirtualPages = savedChapterPages,
+        overallProgressFraction = computeOverallProgress(
+            safeIndex = preloaded.resumeChapterIndex,
+            totalUnits = totalUnits,
+            inChapterFraction = inChapterFrac,
+            content = content,
+        ),
+        styledHtml = preloaded.styledHtml,
+        readerPrefs = preloaded.preferences,
+        annotations = preloaded.annotations,
+        bookGlossary = extractBookGlossaryEntries(preloaded.annotations),
+        isBookmarked = findCurrentBookmark(preloaded.annotations, preloaded.resumeChapterIndex) != null,
+        hudVisible = false,
+        tocEntries = preloaded.engine.chapters,
+        chapterPageCounts = pageCounts,
+        canSearchInBook = true,
+    )
 }
 
 internal data class ReaderTextSelection(
@@ -217,6 +266,55 @@ internal data class EngineInput(
     val work: Work?,
     val dbChapters: List<Chapter>,
     val primarySource: WorkSource?,
+) {
+    fun toEngineInputKey(): EngineInputKey = EngineInputKey(
+        workId = work?.id,
+        title = work?.title,
+        chapterCount = dbChapters.size,
+        sourceId = primarySource?.id,
+        localCachePath = primarySource?.localCachePath,
+        uriOrRemoteId = primarySource?.uriOrRemoteId,
+    )
+}
+
+internal fun PreloadedBookSession.toEngineInputKey(): EngineInputKey = EngineInputKey(
+    workId = work.id,
+    title = work.title,
+    chapterCount = dbChapters.size,
+    sourceId = primarySource.id,
+    localCachePath = primarySource.localCachePath,
+    uriOrRemoteId = primarySource.uriOrRemoteId,
+)
+
+internal fun BookReaderUiState.withResolvedBookContent(
+    resolved: ActiveBookContent,
+    work: Work?,
+    unitLabel: String,
+    safeIndex: Int,
+    totalUnits: Int,
+    clampedPageOffset: Int,
+    savedChapterPages: Int,
+    inChapterScrollFraction: Float,
+    annotations: List<Annotation>,
+): BookReaderUiState = copy(
+    activeContent = resolved,
+    bookTitle = resolveBookTitle(resolved, work),
+    unitLabel = unitLabel,
+    currentIndex = safeIndex,
+    totalUnits = totalUnits,
+    currentVirtualPage = clampedPageOffset,
+    totalVirtualPages = savedChapterPages,
+    overallProgressFraction = computeOverallProgress(
+        safeIndex = safeIndex,
+        totalUnits = totalUnits,
+        inChapterFraction = inChapterScrollFraction,
+        content = resolved,
+    ),
+    styledHtml = null,
+    hudVisible = if (resolved is ActiveBookContent.Unavailable) true else hudVisible,
+    isBookmarked = findCurrentBookmark(annotations, safeIndex) != null,
+    tocEntries = buildTocEntries(resolved),
+    canSearchInBook = resolved is ActiveBookContent.Epub,
 )
 
 internal data class EngineInputKey(

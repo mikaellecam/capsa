@@ -9,25 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -42,166 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.capsa.core.model.BookChapterEntry
 import app.capsa.core.model.BookProgressBarMode
 import app.capsa.feature.reader.book.computeBookCurrentPageIndex
 import app.capsa.feature.reader.book.computeBookTotalPages
 import app.capsa.feature.reader.book.resolveBookPageLocation
 import kotlin.math.roundToInt
-
-private val BookmarkAmberColor = Color(0xFFD4AF6A)
-
-@Composable
-internal fun ReaderTopBar(
-    bookTitle: String,
-    isBookmarked: Boolean,
-    canSearch: Boolean,
-    palette: ReaderChromePalette,
-    onBack: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenToc: () -> Unit,
-    onToggleBookmark: () -> Unit,
-    onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var overflowExpanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.overviewBg)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 4.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back to library",
-                    tint = palette.onSurface,
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-            ) {
-                Text(
-                    text = bookTitle,
-                    color = palette.onSurface,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = palette.muted,
-                        modifier = Modifier.size(11.dp),
-                    )
-                    Text(
-                        text = "Offline Sandbox",
-                        color = palette.muted,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            if (canSearch) {
-                IconButton(onClick = onOpenSearch, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search in book",
-                        tint = palette.onSurface,
-                    )
-                }
-            }
-
-            IconButton(onClick = onOpenToc, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
-                    contentDescription = "Contents and notes",
-                    tint = palette.onSurface,
-                )
-            }
-
-            Box {
-                IconButton(
-                    onClick = { overflowExpanded = true },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "More options",
-                        tint = palette.onSurface,
-                    )
-                }
-                DropdownMenu(
-                    expanded = overflowExpanded,
-                    onDismissRequest = { overflowExpanded = false },
-                    containerColor = palette.hudSurface,
-                ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = if (isBookmarked) "Remove bookmark" else "Bookmark chapter",
-                                color = palette.onSurface,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = if (isBookmarked) {
-                                    Icons.Rounded.Bookmark
-                                } else {
-                                    Icons.Outlined.BookmarkBorder
-                                },
-                                contentDescription = null,
-                                tint = if (isBookmarked) BookmarkAmberColor else palette.onSurface,
-                            )
-                        },
-                        onClick = {
-                            overflowExpanded = false
-                            onToggleBookmark()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = "Ebook reading settings",
-                                color = palette.onSurface,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = null,
-                                tint = palette.onSurface,
-                            )
-                        },
-                        onClick = {
-                            overflowExpanded = false
-                            onOpenSettings()
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun ReaderBottomHud(
