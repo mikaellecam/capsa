@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.BookPageTurnAnimation
+import app.capsa.core.model.BookProgressBarMode
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.feature.reader.book.dictionary.OfflineDictionaryManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +57,14 @@ internal class EbookReadingSettingsViewModel(
         viewModelScope.launch {
             repository.preferencesStore.updateBookReader {
                 it.copy(pageTurnAnimation = animation)
+            }
+        }
+    }
+
+    fun setProgressBarMode(mode: BookProgressBarMode) {
+        viewModelScope.launch {
+            repository.preferencesStore.updateBookReader {
+                it.copy(progressBarMode = mode)
             }
         }
     }

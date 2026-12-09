@@ -1,6 +1,9 @@
 package app.capsa.feature.reader.book.components
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.util.Log
 import android.view.View
 import android.view.ViewConfiguration
@@ -12,6 +15,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +75,9 @@ internal fun PaginatedEpubWebView(
         modifier = modifier,
         factory = { ctx ->
             val touchSlop = ViewConfiguration.get(ctx).scaledTouchSlop.toFloat()
-            CapsaReaderWebView(ctx).apply {
+            val container = EpubWebViewContainer(ctx)
+            val webView = container.webView
+            webView.apply {
                 setBackgroundColor(canvasColorInt)
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
@@ -84,12 +91,7 @@ internal fun PaginatedEpubWebView(
                     onPrevChapter = { latestOnPrevChapter() },
                     onSelectionChanged = { selection -> latestOnSelectionChanged(selection) },
                     onTapNote = { id, top, bottom, cx -> latestOnTapNote(id, top, bottom, cx) },
-                    onPageReady = {
-                        if (alpha < 1f) {
-                            animate().cancel()
-                            animate().alpha(1f).setDuration(CHAPTER_REVEAL_FADE_MS).start()
-                        }
-                    },
+                    onPageReady = { container.revealLiveWebView() },
                 )
                 addJavascriptInterface(bridge, BRIDGE_NAME)
                 val fontManager = CapsaFontManager.getInstance(ctx)
@@ -110,8 +112,10 @@ internal fun PaginatedEpubWebView(
                 setOnTouchListener(touchListener)
                 controller.attach(this, touchListener)
             }
+            container
         },
-        update = { webView ->
+        update = { container ->
+            val webView = container.webView
             webView.setBackgroundColor(canvasColorInt)
             controller.attach(webView)
             if (lastLoadedHtml != html) {
@@ -119,16 +123,7 @@ internal fun PaginatedEpubWebView(
                 lastLoadedHtml = html
                 controller.resetZoom(animated = false)
                 if (isChapterSwap) {
-                    webView.animate().cancel()
-                    webView.alpha = 0f
-                    webView.postDelayed(
-                        {
-                            if (webView.alpha < 1f) {
-                                webView.animate().alpha(1f).setDuration(CHAPTER_REVEAL_FADE_MS).start()
-                            }
-                        },
-                        CHAPTER_REVEAL_FALLBACK_MS,
-                    )
+                    container.freezeCurrentFrame()
                 }
                 webView.scrollTo(0, 0)
                 // Non-null synthetic origin avoids Chromium data: URI truncation at '#' characters.
@@ -141,13 +136,85 @@ internal fun PaginatedEpubWebView(
                 )
             }
         },
-        onRelease = { webView ->
+        onRelease = { container ->
+            val webView = container.webView
+            container.releaseSnapshot()
             controller.detach(webView)
             webView.removeJavascriptInterface(BRIDGE_NAME)
             webView.stopLoading()
             webView.destroy()
         },
     )
+}
+
+/**
+ * Wraps [CapsaReaderWebView] with a frozen-frame [ImageView] snapshot overlay so chapter
+ * loads crossfade cleanly from the outgoing page to the laid-out incoming chapter without
+ * ever flashing a blank screen.
+ */
+private class EpubWebViewContainer(context: Context) : FrameLayout(context) {
+    val webView: CapsaReaderWebView = CapsaReaderWebView(context)
+    private val snapshotOverlay: ImageView = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.MATRIX
+        visibility = View.GONE
+        isClickable = false
+        isFocusable = false
+    }
+    private var currentSnapshot: Bitmap? = null
+    private val fallbackRevealRunnable = Runnable { revealLiveWebView() }
+
+    init {
+        addView(
+            webView,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
+        addView(
+            snapshotOverlay,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
+    }
+
+    fun freezeCurrentFrame() {
+        removeCallbacks(fallbackRevealRunnable)
+        val w = webView.width
+        val h = webView.height
+        if (w <= 0 || h <= 0) return
+        runCatching {
+            val snapshot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            webView.draw(Canvas(snapshot))
+            val previous = currentSnapshot
+            currentSnapshot = snapshot
+            snapshotOverlay.animate().cancel()
+            snapshotOverlay.setImageBitmap(snapshot)
+            snapshotOverlay.alpha = 1f
+            snapshotOverlay.visibility = View.VISIBLE
+            previous?.recycle()
+            postDelayed(fallbackRevealRunnable, CHAPTER_REVEAL_FALLBACK_MS)
+        }
+    }
+
+    fun revealLiveWebView() {
+        removeCallbacks(fallbackRevealRunnable)
+        if (snapshotOverlay.visibility != View.VISIBLE) return
+        postOnAnimation {
+            if (snapshotOverlay.visibility != View.VISIBLE) return@postOnAnimation
+            snapshotOverlay.animate().cancel()
+            snapshotOverlay.animate()
+                .alpha(0f)
+                .setDuration(CHAPTER_REVEAL_FADE_MS)
+                .withEndAction { releaseSnapshot() }
+                .start()
+        }
+    }
+
+    fun releaseSnapshot() {
+        removeCallbacks(fallbackRevealRunnable)
+        snapshotOverlay.animate().cancel()
+        snapshotOverlay.visibility = View.GONE
+        snapshotOverlay.setImageDrawable(null)
+        currentSnapshot?.recycle()
+        currentSnapshot = null
+    }
 }
 
 private const val BRIDGE_NAME = "CapsaBridge"

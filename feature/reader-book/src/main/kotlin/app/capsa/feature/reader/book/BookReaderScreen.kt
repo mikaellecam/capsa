@@ -3,14 +3,11 @@ package app.capsa.feature.reader.book
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,6 +56,7 @@ import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.Annotation
+import app.capsa.core.model.BookProgressBarMode
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
 import app.capsa.feature.reader.book.components.ReaderBottomHud
@@ -215,19 +213,23 @@ fun BookReaderScreen(
             ReaderBottomHud(
                 unitLabel = uiState.unitLabel,
                 isPdf = uiState.isPdf,
+                progressBarMode = uiState.readerPrefs.progressBarMode,
                 currentChapterIndex = uiState.currentIndex,
                 totalChapters = uiState.totalUnits,
                 currentVirtualPage = uiState.currentVirtualPage,
                 totalVirtualPages = uiState.totalVirtualPages,
+                chapterPageCounts = uiState.chapterPageCounts,
+                tocEntries = uiState.tocEntries,
                 overallProgressFraction = uiState.overallProgressFraction,
                 palette = palette,
-                onSeekPage = { target ->
+                onSeekChapterPage = { target ->
                     if (uiState.isPdf) {
                         viewModel.selectUnit(target)
                     } else {
                         epubController.goToPage(target, animated = false)
                     }
                 },
+                onSeekBookPosition = viewModel::seekToBookPosition,
                 onDecreaseFont = {
                     viewModel.updatePreferences { prefs ->
                         prefs.copy(fontSizeSp = (prefs.fontSizeSp - 1.5f).coerceIn(12f, 32f))
@@ -669,31 +671,47 @@ private fun ReaderMinimalPageFooter(
     modifier: Modifier = Modifier,
 ) {
     val pct = (uiState.overallProgressFraction * 100f).roundToInt().coerceIn(0, 100)
-    val footerText = if (uiState.isPdf) {
-        "Page ${uiState.currentIndex + 1} of ${uiState.totalUnits}  ·  $pct%"
-    } else {
-        val pagePart = "Page ${uiState.currentVirtualPage + 1} of ${uiState.totalVirtualPages}"
-        val chapterPart = "Ch. ${uiState.currentIndex + 1}/${uiState.totalUnits}"
-        "$pagePart  ·  $chapterPart  ·  $pct%"
+    val footerText = when {
+        uiState.isPdf -> "Page ${uiState.currentIndex + 1} of ${uiState.totalUnits}  ·  $pct%"
+        uiState.readerPrefs.progressBarMode == BookProgressBarMode.BOOK -> {
+            val totalBook = computeBookTotalPages(
+                totalUnits = uiState.totalUnits,
+                currentIndex = uiState.currentIndex,
+                currentChapterPages = uiState.totalVirtualPages,
+                chapterPageCounts = uiState.chapterPageCounts,
+            )
+            val currentBook = computeBookCurrentPageIndex(
+                currentIndex = uiState.currentIndex,
+                currentVirtualPage = uiState.currentVirtualPage,
+                currentChapterPages = uiState.totalVirtualPages,
+                chapterPageCounts = uiState.chapterPageCounts,
+            )
+            val bookPct = if (totalBook <= 1) {
+                100
+            } else {
+                (((currentBook + 1).toFloat() / totalBook.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
+            }
+            "Page ${currentBook + 1} of $totalBook  ·  $bookPct%"
+        }
+        else -> {
+            val pagePart = "Page ${uiState.currentVirtualPage + 1} of ${uiState.totalVirtualPages}"
+            val chapterPart = "Ch. ${uiState.currentIndex + 1}/${uiState.totalUnits}"
+            "$pagePart  ·  $chapterPart  ·  $pct%"
+        }
     }
-    AnimatedContent(
-        targetState = footerText,
-        transitionSpec = {
-            fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
-        },
-        label = "minimal_page_footer",
+    Text(
+        text = footerText,
+        color = palette.muted.copy(alpha = 0.72f),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 11.sp,
+            fontFeatureSettings = "tnum",
+        ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .navigationBarsPadding()
             .padding(bottom = 10.dp, start = 20.dp, end = 20.dp),
-    ) { animatedText ->
-        Text(
-            text = animatedText,
-            color = palette.muted.copy(alpha = 0.72f),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    )
 }
 
 @Composable

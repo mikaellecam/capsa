@@ -117,6 +117,87 @@ data class NeighborChapterPreview(
     val bodyHtml: String,
 )
 
+internal data class BookPageLocation(
+    val chapterIndex: Int,
+    val pageInChapter: Int,
+    val chapterPageCount: Int,
+    val bookPageIndex: Int,
+    val bookTotalPages: Int,
+) {
+    val chapterFraction: Float
+        get() = if (chapterPageCount <= 1) {
+            0f
+        } else {
+            (pageInChapter.toFloat() / (chapterPageCount - 1).toFloat()).coerceIn(0f, 1f)
+        }
+}
+
+internal fun computeBookTotalPages(
+    totalUnits: Int,
+    currentIndex: Int,
+    currentChapterPages: Int,
+    chapterPageCounts: Map<Int, Int>,
+): Int {
+    val units = totalUnits.coerceAtLeast(1)
+    var total = 0
+    for (i in 0 until units) {
+        total += chapterPagesAt(i, currentIndex, currentChapterPages, chapterPageCounts)
+    }
+    return total.coerceAtLeast(1)
+}
+
+internal fun computeBookCurrentPageIndex(
+    currentIndex: Int,
+    currentVirtualPage: Int,
+    currentChapterPages: Int,
+    chapterPageCounts: Map<Int, Int>,
+): Int {
+    var before = 0
+    for (i in 0 until currentIndex.coerceAtLeast(0)) {
+        before += chapterPagesAt(i, currentIndex, currentChapterPages, chapterPageCounts)
+    }
+    val safePage = currentVirtualPage.coerceIn(0, (currentChapterPages - 1).coerceAtLeast(0))
+    return before + safePage
+}
+
+internal fun resolveBookPageLocation(
+    targetBookPage: Int,
+    totalUnits: Int,
+    currentIndex: Int,
+    currentChapterPages: Int,
+    chapterPageCounts: Map<Int, Int>,
+): BookPageLocation {
+    val units = totalUnits.coerceAtLeast(1)
+    val bookTotal = computeBookTotalPages(units, currentIndex, currentChapterPages, chapterPageCounts)
+    val clampedTarget = targetBookPage.coerceIn(0, (bookTotal - 1).coerceAtLeast(0))
+    var remaining = clampedTarget
+    for (i in 0 until units) {
+        val count = chapterPagesAt(i, currentIndex, currentChapterPages, chapterPageCounts)
+        if (remaining < count || i == units - 1) {
+            return BookPageLocation(
+                chapterIndex = i,
+                pageInChapter = remaining.coerceIn(0, (count - 1).coerceAtLeast(0)),
+                chapterPageCount = count,
+                bookPageIndex = clampedTarget,
+                bookTotalPages = bookTotal,
+            )
+        }
+        remaining -= count
+    }
+    return BookPageLocation(0, 0, 1, 0, bookTotal)
+}
+
+private fun chapterPagesAt(
+    chapterIndex: Int,
+    currentIndex: Int,
+    currentChapterPages: Int,
+    chapterPageCounts: Map<Int, Int>,
+): Int = if (chapterIndex == currentIndex) {
+    currentChapterPages.coerceAtLeast(1)
+} else {
+    (chapterPageCounts[chapterIndex] ?: 1).coerceAtLeast(1)
+}
+
 internal fun highlightColorHexToCssClass(colorHex: String?): String =
     when (colorHex?.uppercase(Locale.ROOT)) {
         "#7FA68E" -> "annotation-sage"

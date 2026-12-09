@@ -18,6 +18,7 @@ fun buildStyledReaderHtml(
     preferences: BookReaderPreferences,
     highlights: List<ChapterHighlightDecoration> = emptyList(),
     startAtEnd: Boolean = false,
+    initialPageFraction: Float = 0f,
     installedFont: InstalledFont? = null,
     customFontFaceCss: String = "",
     prevChapter: NeighborChapterPreview? = null,
@@ -60,6 +61,7 @@ fun buildStyledReaderHtml(
         scriptNonce = scriptNonce,
         safeMargin = safeMargin,
         startAtEnd = startAtEnd,
+        initialPageFraction = initialPageFraction.coerceIn(0f, 1f),
         pageTurnAnimationName = preferences.pageTurnAnimation.name,
         initialHudOverview = initialHudOverview,
     )
@@ -233,12 +235,21 @@ private fun buildPaginatorScript(
     scriptNonce: String,
     safeMargin: Int,
     startAtEnd: Boolean,
+    initialPageFraction: Float,
     pageTurnAnimationName: String,
     initialHudOverview: Boolean,
 ): String = buildString {
     appendLine("""<script nonce="$scriptNonce">""")
     appendLine("  (function() {")
-    appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd, pageTurnAnimationName, initialHudOverview))
+    appendLine(
+        buildPaginatorCoreJs(
+            safeMargin = safeMargin,
+            startAtEnd = startAtEnd,
+            initialPageFraction = initialPageFraction,
+            pageTurnAnimationName = pageTurnAnimationName,
+            initialHudOverview = initialHudOverview,
+        ),
+    )
     appendLine(buildCardsAndTransformJs())
     appendLine(buildPageTurnJs())
     appendLine(buildViewportModeJs())
@@ -254,6 +265,7 @@ private fun buildPaginatorScript(
 private fun buildPaginatorCoreJs(
     safeMargin: Int,
     startAtEnd: Boolean,
+    initialPageFraction: Float,
     pageTurnAnimationName: String,
     initialHudOverview: Boolean,
 ): String = """
@@ -275,6 +287,7 @@ private fun buildPaginatorCoreJs(
     let marginPx = $safeMargin;
     const PAGE_GAP = 40;
     const startAtEnd = $startAtEnd;
+    const initialPageFraction = $initialPageFraction;
     let pageTurnAnim = '$pageTurnAnimationName';
     let hudOverviewActive = $initialHudOverview;
     let chapterNavPending = false;
@@ -832,17 +845,25 @@ private fun buildPaginatorStyleJs(): String = """
 
     let userNavigated = false;
 
+    function resolveInitialPage(count) {
+      if (startAtEnd) return Math.max(0, count - 1);
+      if (initialPageFraction > 0.001) {
+        return Math.max(0, Math.min(count - 1, Math.round(initialPageFraction * (count - 1))));
+      }
+      return 0;
+    }
+
     function recalcLayout(preserveStartAtEnd) {
       const nextTotal = computeTotalPages();
-      if (preserveStartAtEnd && startAtEnd && !userNavigated) {
+      if (preserveStartAtEnd && !userNavigated) {
         totalPages = nextTotal;
-        currentPage = totalPages - 1;
+        currentPage = resolveInitialPage(totalPages);
       } else {
         const ratio = totalPages > 1 ? (currentPage / (totalPages - 1)) : 0;
         totalPages = nextTotal;
         currentPage = Math.max(0, Math.min(totalPages - 1, Math.round(ratio * (totalPages - 1))));
       }
-      applyTransform(0, false);
+      applyTransform(0, false, 0);
       notify();
     }
 
@@ -864,13 +885,15 @@ private fun buildPaginatorStyleJs(): String = """
         viewportEl.style.transform = 'translate3d(0, -24px, 0) scale(0.66)';
       }
       totalPages = computeTotalPages();
-      currentPage = startAtEnd ? (totalPages - 1) : 0;
+      currentPage = resolveInitialPage(totalPages);
       applyTransform(0, false, 0);
       notify();
       requestAnimationFrame(function() {
-        if (window.CapsaBridge && window.CapsaBridge.onPageReady) {
-          window.CapsaBridge.onPageReady();
-        }
+        requestAnimationFrame(function() {
+          if (window.CapsaBridge && window.CapsaBridge.onPageReady) {
+            window.CapsaBridge.onPageReady();
+          }
+        });
       });
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function() { recalcLayout(true); });

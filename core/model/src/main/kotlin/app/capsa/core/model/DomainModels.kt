@@ -260,6 +260,12 @@ enum class BookPageTurnAnimation {
 }
 
 @Serializable
+enum class BookProgressBarMode {
+    BOOK,
+    CHAPTER,
+}
+
+@Serializable
 data class BookReaderPreferences(
     val fontFamily: String = "Literata",
     val fontSizeSp: Float = 18f,
@@ -269,6 +275,7 @@ data class BookReaderPreferences(
     val translationTargetLanguage: String = "",
     val volumeKeysTurnPages: Boolean = false,
     val pageTurnAnimation: BookPageTurnAnimation = BookPageTurnAnimation.SLIDE,
+    val progressBarMode: BookProgressBarMode = BookProgressBarMode.BOOK,
 )
 
 @Serializable

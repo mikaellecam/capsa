@@ -104,6 +104,7 @@ internal class BookReaderViewModel(
     private var latestHighlights: List<ChapterHighlightDecoration> = emptyList()
     private var skipNextHighlightHtmlRebuild = false
     private var openChapterAtEnd = false
+    private var openChapterInitialFraction = 0f
     private var inChapterScrollFraction = 0f
 
     private var chapterLoadJob: Job? = null
@@ -243,6 +244,14 @@ internal class BookReaderViewModel(
     fun selectUnit(index: Int) {
         openUnit(index = index, atEnd = false)
         _uiState.update { it.copy(activeSheet = ReaderSheetMode.NONE) }
+    }
+
+    fun seekToBookPosition(chapterIndex: Int, pageFraction: Float) {
+        openUnit(
+            index = chapterIndex,
+            atEnd = false,
+            initialFraction = pageFraction.coerceIn(0f, 1f),
+        )
     }
 
     fun jumpToAnnotation(annotation: Annotation) {
@@ -439,11 +448,16 @@ internal class BookReaderViewModel(
         onUnitActivated(resolved, safeIndex, totalUnits, unitLabel)
     }
 
-    private fun openUnit(index: Int, atEnd: Boolean) {
+    private fun openUnit(
+        index: Int,
+        atEnd: Boolean,
+        initialFraction: Float = 0f,
+    ) {
         val state = _uiState.value
         val safeIndex = index.coerceIn(0, (state.totalUnits - 1).coerceAtLeast(0))
         openChapterAtEnd = atEnd
-        inChapterScrollFraction = if (atEnd) 1f else 0f
+        openChapterInitialFraction = if (atEnd) 1f else initialFraction.coerceIn(0f, 1f)
+        inChapterScrollFraction = openChapterInitialFraction
         val unitLabel = resolveUnitLabel(state.activeContent, safeIndex, state.totalUnits)
         val progress = computeOverallProgress(
             safeIndex = safeIndex,
@@ -527,6 +541,7 @@ internal class BookReaderViewModel(
                 preferences = latestPrefs,
                 highlights = highlights,
                 startAtEnd = openChapterAtEnd,
+                initialPageFraction = openChapterInitialFraction,
                 installedFont = installedFont,
                 customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
                 prevChapter = prevChapter,

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AutoAwesomeMotion
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -57,6 +58,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.BookPageTurnAnimation
+import app.capsa.core.model.BookProgressBarMode
 import app.capsa.feature.reader.book.translation.TranslationCatalog
 
 /**
@@ -217,6 +219,15 @@ fun EbookReadingSettingsScreen(
                         selected = uiState.preferences.pageTurnAnimation,
                         onSelect = viewModel::setPageTurnAnimation,
                     )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 60.dp),
+                        color = colors.border,
+                        thickness = 1.dp,
+                    )
+                    ProgressBarModePickerRow(
+                        selected = uiState.preferences.progressBarMode,
+                        onSelect = viewModel::setProgressBarMode,
+                    )
                 }
             }
         }
@@ -364,6 +375,78 @@ private fun PageTurnAnimationPickerRow(
                 )
                 Text(
                     text = "Controls page motion and reader overview zoom animation",
+                    color = colors.muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (mode, label) ->
+                val isSelected = selected == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isSelected) colors.accent else colors.surfaceHigh)
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) colors.accent else colors.border,
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        .clickable { onSelect(mode) }
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (isSelected) colors.onAccent else colors.onSurface,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressBarModePickerRow(
+    selected: BookProgressBarMode,
+    onSelect: (BookProgressBarMode) -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    val options = listOf(
+        BookProgressBarMode.BOOK to "Whole Book",
+        BookProgressBarMode.CHAPTER to "Current Chapter",
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SettingsIconBadge(icon = Icons.Rounded.LinearScale)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = "Reading progress bar",
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = "Scrub across the entire book or only the current chapter",
                     color = colors.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
