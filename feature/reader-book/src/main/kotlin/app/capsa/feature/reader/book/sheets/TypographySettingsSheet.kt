@@ -1,9 +1,13 @@
 package app.capsa.feature.reader.book.sheets
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +29,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -60,53 +68,121 @@ private val ReaderThemeChoices = listOf(
     BookReaderTheme.AMOLED to "AMOLED",
 )
 
+private enum class AppearanceSlider {
+    FONT_SIZE,
+    LINE_HEIGHT,
+    SIDE_MARGINS,
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TypographySettingsSheet(
     preferences: BookReaderPreferences,
     palette: ReaderChromePalette,
     onUpdatePreferences: (BookReaderPreferences) -> Unit,
+    onPreviewPreferences: (BookReaderPreferences) -> Unit,
+    onCommitPreviewPreferences: (BookReaderPreferences) -> Unit,
+    onCancelPreviewPreferences: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
     var showFontCatalogSheet by remember { mutableStateOf(false) }
+    var activeSlider by remember { mutableStateOf<AppearanceSlider?>(null) }
+    var latestPreviewPrefs by remember { mutableStateOf<BookReaderPreferences?>(null) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    DisposableEffect(Unit) {
+        onDispose { onCancelPreviewPreferences() }
+    }
+
+    val isPreviewing = activeSlider != null
+    val sheetChromeAlpha by animateFloatAsState(
+        targetValue = if (isPreviewing) 0f else 1f,
+        animationSpec = tween(durationMillis = 200),
+        label = "appearanceSheetChromeAlpha",
+    )
+    val previewPillAlpha by animateFloatAsState(
+        targetValue = if (isPreviewing) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "appearancePreviewPillAlpha",
+    )
+
+    val beginSliderPreview: (AppearanceSlider, BookReaderPreferences) -> Unit = { slider, next ->
+        activeSlider = slider
+        latestPreviewPrefs = next
+        onPreviewPreferences(next)
+    }
+    val finishSliderPreview: (AppearanceSlider) -> Unit = { slider ->
+        if (activeSlider == slider) {
+            activeSlider = null
+            val toCommit = latestPreviewPrefs
+            latestPreviewPrefs = null
+            if (toCommit != null) {
+                onCommitPreviewPreferences(toCommit)
+            } else {
+                onCancelPreviewPreferences()
+            }
+        }
+    }
+
+    val baseScrim = BottomSheetDefaults.ScrimColor
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.hudSurface,
+        containerColor = palette.hudSurface.copy(alpha = sheetChromeAlpha),
         contentColor = palette.onSurface,
+        scrimColor = baseScrim.copy(alpha = baseScrim.alpha * sheetChromeAlpha),
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(modifier = Modifier.graphicsLayer { alpha = sheetChromeAlpha }) {
+                BottomSheetDefaults.DragHandle()
+            }
+        },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 14.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = "Reading Appearance",
                 style = MaterialTheme.typography.titleMedium,
                 color = palette.onSurface,
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .graphicsLayer { alpha = sheetChromeAlpha },
             )
 
-            TypefaceSelectorSection(
-                selectedFamily = preferences.fontFamily,
-                installedFonts = installedFonts,
-                fontManager = fontManager,
-                palette = palette,
-                onSelectFamily = { onUpdatePreferences(preferences.copy(fontFamily = it)) },
-                onBrowseFonts = { showFontCatalogSheet = true },
-            )
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .graphicsLayer { alpha = sheetChromeAlpha },
+            ) {
+                TypefaceSelectorSection(
+                    selectedFamily = preferences.fontFamily,
+                    installedFonts = installedFonts,
+                    fontManager = fontManager,
+                    palette = palette,
+                    onSelectFamily = { onUpdatePreferences(preferences.copy(fontFamily = it)) },
+                    onBrowseFonts = { showFontCatalogSheet = true },
+                )
+            }
 
-            ThemeSelectorSection(
-                selectedTheme = preferences.theme,
-                palette = palette,
-                onSelectTheme = { onUpdatePreferences(preferences.copy(theme = it)) },
-            )
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 6.dp)
+                    .graphicsLayer { alpha = sheetChromeAlpha },
+            ) {
+                ThemeSelectorSection(
+                    selectedTheme = preferences.theme,
+                    palette = palette,
+                    onSelectTheme = { onUpdatePreferences(preferences.copy(theme = it)) },
+                )
+            }
 
             SettingSliderRow(
                 label = "Font Size",
@@ -114,7 +190,14 @@ internal fun TypographySettingsSheet(
                 value = preferences.fontSizeSp,
                 range = 12f..30f,
                 palette = palette,
-                onValueChange = { onUpdatePreferences(preferences.copy(fontSizeSp = it)) },
+                isActivePreview = activeSlider == AppearanceSlider.FONT_SIZE,
+                sheetChromeAlpha = sheetChromeAlpha,
+                previewPillAlpha = previewPillAlpha,
+                onDragStart = { beginSliderPreview(AppearanceSlider.FONT_SIZE, preferences) },
+                onValueChange = {
+                    beginSliderPreview(AppearanceSlider.FONT_SIZE, preferences.copy(fontSizeSp = it))
+                },
+                onDragEnd = { finishSliderPreview(AppearanceSlider.FONT_SIZE) },
             )
 
             SettingSliderRow(
@@ -123,7 +206,14 @@ internal fun TypographySettingsSheet(
                 value = preferences.lineHeight,
                 range = 1.2f..2.2f,
                 palette = palette,
-                onValueChange = { onUpdatePreferences(preferences.copy(lineHeight = it)) },
+                isActivePreview = activeSlider == AppearanceSlider.LINE_HEIGHT,
+                sheetChromeAlpha = sheetChromeAlpha,
+                previewPillAlpha = previewPillAlpha,
+                onDragStart = { beginSliderPreview(AppearanceSlider.LINE_HEIGHT, preferences) },
+                onValueChange = {
+                    beginSliderPreview(AppearanceSlider.LINE_HEIGHT, preferences.copy(lineHeight = it))
+                },
+                onDragEnd = { finishSliderPreview(AppearanceSlider.LINE_HEIGHT) },
             )
 
             SettingSliderRow(
@@ -132,9 +222,17 @@ internal fun TypographySettingsSheet(
                 value = preferences.horizontalMarginDp.toFloat(),
                 range = 10f..44f,
                 palette = palette,
+                isActivePreview = activeSlider == AppearanceSlider.SIDE_MARGINS,
+                sheetChromeAlpha = sheetChromeAlpha,
+                previewPillAlpha = previewPillAlpha,
+                onDragStart = { beginSliderPreview(AppearanceSlider.SIDE_MARGINS, preferences) },
                 onValueChange = {
-                    onUpdatePreferences(preferences.copy(horizontalMarginDp = it.roundToInt()))
+                    beginSliderPreview(
+                        AppearanceSlider.SIDE_MARGINS,
+                        preferences.copy(horizontalMarginDp = it.roundToInt()),
+                    )
                 },
+                onDragEnd = { finishSliderPreview(AppearanceSlider.SIDE_MARGINS) },
             )
         }
     }
@@ -313,9 +411,40 @@ private fun SettingSliderRow(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     palette: ReaderChromePalette,
+    isActivePreview: Boolean,
+    sheetChromeAlpha: Float,
+    previewPillAlpha: Float,
+    onDragStart: () -> Unit,
     onValueChange: (Float) -> Unit,
+    onDragEnd: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    var hadDrag by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isDragged) {
+        if (isDragged) {
+            hadDrag = true
+            onDragStart()
+        } else if (hadDrag) {
+            hadDrag = false
+            onDragEnd()
+        }
+    }
+
+    val rowAlpha = if (isActivePreview) 1f else sheetChromeAlpha
+    val pillAlpha = if (isActivePreview) previewPillAlpha else 0f
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { alpha = rowAlpha }
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.hudSurface.copy(alpha = 0.88f * pillAlpha))
+            .border(1.dp, palette.border.copy(alpha = pillAlpha), RoundedCornerShape(14.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -328,13 +457,15 @@ private fun SettingSliderRow(
             Text(
                 text = valueLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = palette.muted,
+                color = if (isActivePreview) palette.accent else palette.muted,
             )
         }
         Slider(
             value = value.coerceIn(range.start, range.endInclusive),
             onValueChange = onValueChange,
+            onValueChangeFinished = onDragEnd,
             valueRange = range,
+            interactionSource = interactionSource,
             colors = SliderDefaults.colors(
                 thumbColor = palette.accent,
                 activeTrackColor = palette.accent,

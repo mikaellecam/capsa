@@ -54,6 +54,7 @@ import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.Annotation
+import app.capsa.core.model.BookReaderPreferences
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
 import app.capsa.feature.reader.book.components.ReaderBottomHud
@@ -100,12 +101,23 @@ fun BookReaderScreen(
     )
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val palette = rememberReaderChromePalette(uiState.readerPrefs.theme)
+    var appearancePreviewPrefs by remember { mutableStateOf<BookReaderPreferences?>(null) }
+    val isPreviewingAppearance = appearancePreviewPrefs != null &&
+        uiState.activeSheet == ReaderSheetMode.TYPOGRAPHY
+    val effectiveReaderPrefs = appearancePreviewPrefs ?: uiState.readerPrefs
+    val effectiveHudOverview = uiState.hudVisible && !isPreviewingAppearance
+    val palette = rememberReaderChromePalette(effectiveReaderPrefs.theme)
     val epubController = remember(workId) { PaginatedEpubController() }
     val fontManager = remember(context) { CapsaFontManager.getInstance(context) }
     val installedFonts by fontManager.installedFonts.collectAsStateWithLifecycle()
     var readerContainerSize by remember { mutableStateOf(IntSize.Zero) }
     var epubZoomScale by remember(workId) { mutableFloatStateOf(1f) }
+
+    LaunchedEffect(uiState.activeSheet) {
+        if (uiState.activeSheet != ReaderSheetMode.TYPOGRAPHY) {
+            appearancePreviewPrefs = null
+        }
+    }
 
     BackHandler(enabled = uiState.isSearchExpanded) {
         viewModel.closeInlineSearch()
@@ -114,6 +126,8 @@ fun BookReaderScreen(
     BookReaderSideEffects(
         workId = workId,
         uiState = uiState,
+        effectiveReaderPrefs = effectiveReaderPrefs,
+        effectiveHudOverview = effectiveHudOverview,
         installedFonts = installedFonts,
         fontManager = fontManager,
         epubController = epubController,
@@ -124,10 +138,11 @@ fun BookReaderScreen(
         modifier = Modifier
             .fillMaxSize()
             .onSizeChanged { readerContainerSize = it }
-            .background(if (uiState.hudVisible) palette.overviewBg else palette.canvasBg),
+            .background(if (effectiveHudOverview) palette.overviewBg else palette.canvasBg),
     ) {
         ReaderCanvasContent(
             uiState = uiState,
+            effectiveHudOverview = effectiveHudOverview,
             palette = palette,
             epubController = epubController,
             viewModel = viewModel,
@@ -171,7 +186,7 @@ fun BookReaderScreen(
         )
 
         AnimatedVisibility(
-            visible = uiState.hudVisible,
+            visible = effectiveHudOverview,
             enter = slideInVertically { -it } + fadeIn(),
             exit = slideOutVertically { -it } + fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter),
@@ -214,7 +229,7 @@ fun BookReaderScreen(
         }
 
         AnimatedVisibility(
-            visible = uiState.hudVisible,
+            visible = effectiveHudOverview,
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -259,9 +274,16 @@ fun BookReaderScreen(
 
     ReaderModalSheets(
         uiState = uiState,
+        effectiveReaderPrefs = effectiveReaderPrefs,
         palette = palette,
         context = context,
         viewModel = viewModel,
+        onPreviewPreferences = { preview -> appearancePreviewPrefs = preview },
+        onCommitPreviewPreferences = { committed ->
+            appearancePreviewPrefs = null
+            viewModel.updatePreferences { committed }
+        },
+        onCancelPreviewPreferences = { appearancePreviewPrefs = null },
         onOpenDictionaries = onOpenDictionaries,
     )
 }
@@ -270,26 +292,28 @@ fun BookReaderScreen(
 private fun BookReaderSideEffects(
     workId: String,
     uiState: BookReaderUiState,
+    effectiveReaderPrefs: BookReaderPreferences,
+    effectiveHudOverview: Boolean,
     installedFonts: List<InstalledFont>,
     fontManager: CapsaFontManager,
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
 ) {
-    LaunchedEffect(uiState.readerPrefs, installedFonts) {
+    LaunchedEffect(effectiveReaderPrefs, installedFonts) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
-            val installedFont = fontManager.findInstalledFont(uiState.readerPrefs.fontFamily)
-            val fontFaceCss = fontManager.buildReaderFontFaceCss(uiState.readerPrefs.fontFamily)
+            val installedFont = fontManager.findInstalledFont(effectiveReaderPrefs.fontFamily)
+            val fontFaceCss = fontManager.buildReaderFontFaceCss(effectiveReaderPrefs.fontFamily)
             epubController.applyStyle(
-                preferences = uiState.readerPrefs,
+                preferences = effectiveReaderPrefs,
                 installedFont = installedFont,
                 fontFaceCss = fontFaceCss,
             )
         }
     }
 
-    LaunchedEffect(uiState.hudVisible) {
+    LaunchedEffect(effectiveHudOverview) {
         if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
-            epubController.setHudOverview(active = uiState.hudVisible, animated = true)
+            epubController.setHudOverview(active = effectiveHudOverview, animated = true)
         }
     }
 
@@ -542,6 +566,7 @@ private fun ReaderAnnotationOverlays(
 @Composable
 private fun ReaderCanvasContent(
     uiState: BookReaderUiState,
+    effectiveHudOverview: Boolean,
     palette: ReaderChromePalette,
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
@@ -558,7 +583,7 @@ private fun ReaderCanvasContent(
             if (html != null) {
                 PaginatedEpubWebView(
                     html = html,
-                    canvasColor = if (uiState.hudVisible) palette.overviewBg else palette.canvasBg,
+                    canvasColor = if (effectiveHudOverview) palette.overviewBg else palette.canvasBg,
                     controller = epubController,
                     isHudVisible = uiState.hudVisible,
                     hasActiveSelection = uiState.activeSelection != null,
@@ -681,9 +706,13 @@ private fun StatusFeedbackPill(
 @Composable
 private fun ReaderModalSheets(
     uiState: BookReaderUiState,
+    effectiveReaderPrefs: BookReaderPreferences,
     palette: ReaderChromePalette,
     context: Context,
     viewModel: BookReaderViewModel,
+    onPreviewPreferences: (BookReaderPreferences) -> Unit,
+    onCommitPreviewPreferences: (BookReaderPreferences) -> Unit,
+    onCancelPreviewPreferences: () -> Unit,
     onOpenDictionaries: () -> Unit,
 ) {
     when (uiState.activeSheet) {
@@ -706,10 +735,16 @@ private fun ReaderModalSheets(
         }
         ReaderSheetMode.TYPOGRAPHY -> {
             TypographySettingsSheet(
-                preferences = uiState.readerPrefs,
+                preferences = effectiveReaderPrefs,
                 palette = palette,
                 onUpdatePreferences = { updated -> viewModel.updatePreferences { updated } },
-                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
+                onPreviewPreferences = onPreviewPreferences,
+                onCommitPreviewPreferences = onCommitPreviewPreferences,
+                onCancelPreviewPreferences = onCancelPreviewPreferences,
+                onDismiss = {
+                    onCancelPreviewPreferences()
+                    viewModel.setActiveSheet(ReaderSheetMode.NONE)
+                },
             )
         }
         ReaderSheetMode.DICTIONARY -> {

@@ -302,7 +302,10 @@ internal class BookReaderViewModel(
     }
 
     fun updatePreferences(transform: (BookReaderPreferences) -> BookReaderPreferences) {
-        viewModelScope.launch { repository.preferencesStore.updateBookReader(transform) }
+        val updated = transform(latestPrefs)
+        latestPrefs = updated
+        _uiState.update { it.copy(readerPrefs = updated) }
+        viewModelScope.launch { repository.preferencesStore.updateBookReader { updated } }
     }
 
     suspend fun searchInBook(query: String): List<BookSearchHit> = search.searchInBook(query)
