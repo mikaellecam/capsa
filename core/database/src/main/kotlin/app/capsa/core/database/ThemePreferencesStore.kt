@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.capsa.core.model.AccentPreset
 import app.capsa.core.model.BaseThemeMode
+import app.capsa.core.model.BookPageTurnAnimation
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.core.model.BookReaderTheme
 import app.capsa.core.model.ImageReaderPreferences
@@ -135,6 +136,10 @@ class ThemePreferencesStore(
                 ?: defaults.theme,
             translationTargetLanguage = prefs[KEY_BOOK_TRANSLATION_LANG]
                 ?: defaults.translationTargetLanguage,
+            volumeKeysTurnPages = prefs[KEY_BOOK_VOLUME_KEYS] ?: defaults.volumeKeysTurnPages,
+            pageTurnAnimation = prefs[KEY_BOOK_PAGE_TURN_ANIM]
+                ?.let { runCatching { BookPageTurnAnimation.valueOf(it) }.getOrNull() }
+                ?: defaults.pageTurnAnimation,
         )
     }
 
@@ -148,6 +153,8 @@ class ThemePreferencesStore(
         prefs[KEY_BOOK_MARGIN_DP] = value.horizontalMarginDp.coerceIn(8, 64)
         prefs[KEY_BOOK_THEME] = value.theme.name
         prefs[KEY_BOOK_TRANSLATION_LANG] = value.translationTargetLanguage
+        prefs[KEY_BOOK_VOLUME_KEYS] = value.volumeKeysTurnPages
+        prefs[KEY_BOOK_PAGE_TURN_ANIM] = value.pageTurnAnimation.name
     }
 
     private fun readImageReaderPreferences(prefs: Preferences): ImageReaderPreferences {
@@ -193,6 +200,8 @@ class ThemePreferencesStore(
         val KEY_BOOK_MARGIN_DP = intPreferencesKey("book_horizontal_margin_dp")
         val KEY_BOOK_THEME = stringPreferencesKey("book_theme")
         val KEY_BOOK_TRANSLATION_LANG = stringPreferencesKey("book_translation_target_lang")
+        val KEY_BOOK_VOLUME_KEYS = booleanPreferencesKey("book_volume_keys_turn_pages")
+        val KEY_BOOK_PAGE_TURN_ANIM = stringPreferencesKey("book_page_turn_animation")
 
         val KEY_IMAGE_DIRECTION = stringPreferencesKey("image_direction")
         val KEY_IMAGE_LAYOUT_MODE = stringPreferencesKey("image_layout_mode")

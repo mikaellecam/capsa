@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +48,7 @@ internal fun ReaderTopBar(
     onBack: () -> Unit,
     onOpenToc: () -> Unit,
     onToggleBookmark: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -118,6 +120,14 @@ internal fun ReaderTopBar(
                     },
                     contentDescription = if (isBookmarked) "Remove bookmark" else "Add bookmark",
                     tint = if (isBookmarked) BookmarkAmberColor else palette.onSurface,
+                )
+            }
+
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Ebook reading settings",
+                    tint = palette.onSurface,
                 )
             }
         }

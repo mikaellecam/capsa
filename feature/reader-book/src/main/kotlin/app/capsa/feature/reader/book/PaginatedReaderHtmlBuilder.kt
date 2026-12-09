@@ -49,6 +49,7 @@ fun buildStyledReaderHtml(
         scriptNonce = scriptNonce,
         safeMargin = safeMargin,
         startAtEnd = startAtEnd,
+        pageTurnAnimationName = preferences.pageTurnAnimation.name,
     )
 
     return """
@@ -67,11 +68,17 @@ fun buildStyledReaderHtml(
         </head>
         <body>
           <div id="capsa-viewport">
+            <div id="capsa-cards-track">
+              <div id="capsa-card-prev" class="capsa-page-card"></div>
+              <div id="capsa-card-curr" class="capsa-page-card"></div>
+              <div id="capsa-card-next" class="capsa-page-card"></div>
+            </div>
             <main id="capsa-pages"$mainClassAttr>
               $headerHtml
               $decoratedBody
               <span id="capsa-end"></span>
             </main>
+            <div id="capsa-turn-shadow"></div>
           </div>
           $scriptBlock
         </body>
@@ -108,6 +115,7 @@ fun buildLiveStyleUpdateJs(
             fontFamily: '$cssFontFamily',
             fontFaceCss: '$escapedFontFace',
             bgHex: '${palette.backgroundHex}',
+            overviewBgHex: '${palette.overviewBgHex}',
             textHex: '${palette.textHex}',
             headingHex: '${palette.headingHex}',
             mutedHex: '${palette.mutedHex}',
@@ -115,7 +123,8 @@ fun buildLiveStyleUpdateJs(
             codeBgHex: '${palette.codeBgHex}',
             dictUnderlineHex: '${palette.dictUnderlineHex}',
             highlightBgCss: '${palette.highlightBgCss}',
-            highlightBorderCss: '${palette.highlightBorderCss}'
+            highlightBorderCss: '${palette.highlightBorderCss}',
+            pageTurnAnim: '${preferences.pageTurnAnimation.name}'
           });
         }
     """.trimIndent()
@@ -177,10 +186,13 @@ private fun buildPaginatorScript(
     scriptNonce: String,
     safeMargin: Int,
     startAtEnd: Boolean,
+    pageTurnAnimationName: String,
 ): String = buildString {
     appendLine("""<script nonce="$scriptNonce">""")
     appendLine("  (function() {")
-    appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd))
+    appendLine(buildPaginatorCoreJs(safeMargin, startAtEnd, pageTurnAnimationName))
+    appendLine(buildPageTurnJs())
+    appendLine(buildViewportModeJs())
     appendLine(buildSelectionJs())
     appendLine(buildHighlightMutationJs())
     appendLine(buildInlineNoteJs())
@@ -190,14 +202,27 @@ private fun buildPaginatorScript(
     append("</script>")
 }
 
-private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String = """
+private fun buildPaginatorCoreJs(
+    safeMargin: Int,
+    startAtEnd: Boolean,
+    pageTurnAnimationName: String,
+): String = """
     const viewportEl = document.getElementById('capsa-viewport');
     const pagesEl = document.getElementById('capsa-pages');
+    const cardsTrackEl = document.getElementById('capsa-cards-track');
+    const cardPrevEl = document.getElementById('capsa-card-prev');
+    const cardCurrEl = document.getElementById('capsa-card-curr');
+    const cardNextEl = document.getElementById('capsa-card-next');
+    const turnShadowEl = document.getElementById('capsa-turn-shadow');
     const endEl = document.getElementById('capsa-end');
     let currentPage = 0;
     let totalPages = 1;
     let marginPx = $safeMargin;
     const startAtEnd = $startAtEnd;
+    let pageTurnAnim = '$pageTurnAnimationName';
+    let hudOverviewActive = false;
+    let fadeTimer = null;
+    let shadowTimer = null;
 
     function vw() {
       return Math.max(1, Math.floor(window.innerWidth || document.documentElement.clientWidth || 1));
@@ -229,20 +254,95 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
       }
     }
 
-    function applyTransform(dragDx, animated) {
-      const w = vw();
-      pagesEl.style.transition = animated
-        ? 'transform 230ms cubic-bezier(0.22, 1, 0.36, 1)'
-        : 'none';
-      const tx = Math.round((-currentPage * w) + (dragDx || 0));
-      pagesEl.style.transform = 'translate3d(' + tx + 'px, 0, 0)';
+    function syncOverviewCards(w) {
+      if (!cardsTrackEl) return;
+      const pad = 7;
+      const cardW = Math.max(1, w - pad * 2);
+      const place = function(el, pageIdx, show) {
+        if (!el) return;
+        if (!show) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = 'block';
+        el.style.left = (pageIdx * w + pad) + 'px';
+        el.style.width = cardW + 'px';
+      };
+      place(cardPrevEl, currentPage - 1, currentPage > 0);
+      place(cardCurrEl, currentPage, true);
+      place(cardNextEl, currentPage + 1, currentPage < totalPages - 1);
     }
 
+    function setTurnShadow(strength, fromRight) {
+      if (!turnShadowEl) return;
+      if (shadowTimer) {
+        clearTimeout(shadowTimer);
+        shadowTimer = null;
+      }
+      if (!strength || strength <= 0.01) {
+        turnShadowEl.style.opacity = '0';
+        return;
+      }
+      const dir = fromRight ? 'to left' : 'to right';
+      turnShadowEl.style.background =
+        'linear-gradient(' + dir + ', rgba(0,0,0,0.34), rgba(0,0,0,0.08) 28%, rgba(0,0,0,0) 64%)';
+      turnShadowEl.style.opacity = String(Math.min(1, strength));
+    }
+
+    function applyTransform(dragDx, animated, curlDeg) {
+      const w = vw();
+      syncOverviewCards(w);
+      const useAnim = !!animated && pageTurnAnim !== 'NONE';
+      const duration = pageTurnAnim === 'CURL_3D' ? '280ms' : '230ms';
+      const ease = 'transform ' + duration + ' cubic-bezier(0.22, 1, 0.36, 1)';
+      pagesEl.style.transition = useAnim ? ease : 'none';
+      if (cardsTrackEl) cardsTrackEl.style.transition = useAnim ? ease : 'none';
+      const tx = Math.round((-currentPage * w) + (dragDx || 0));
+      const baseTransform = 'translate3d(' + tx + 'px, 0, 0)';
+      if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive && curlDeg) {
+        pagesEl.style.transform = 'perspective(1400px) ' + baseTransform + ' rotateY(' + curlDeg.toFixed(2) + 'deg)';
+      } else {
+        pagesEl.style.transform = baseTransform;
+      }
+      if (cardsTrackEl) cardsTrackEl.style.transform = baseTransform;
+    }
+""".trimIndent()
+
+private fun buildPageTurnJs(): String = """
     function goToPage(index, animated) {
+      const prev = currentPage;
       totalPages = computeTotalPages();
       const clamped = Math.max(0, Math.min(totalPages - 1, index));
+      const moved = clamped !== prev;
+      if (fadeTimer) {
+        clearTimeout(fadeTimer);
+        fadeTimer = null;
+      }
+      if (animated && moved && pageTurnAnim === 'FADE' && !hudOverviewActive) {
+        pagesEl.style.transition = 'opacity 105ms ease-out';
+        pagesEl.style.opacity = '0.08';
+        fadeTimer = setTimeout(function() {
+          currentPage = clamped;
+          applyTransform(0, false, 0);
+          notify();
+          pagesEl.style.transition = 'opacity 165ms ease-in';
+          pagesEl.style.opacity = '1';
+        }, 105);
+        return;
+      }
+      if (animated && moved && pageTurnAnim === 'CURL_3D' && !hudOverviewActive) {
+        const forward = clamped > prev;
+        setTurnShadow(0.75, forward);
+        currentPage = clamped;
+        applyTransform(0, true, 0);
+        shadowTimer = setTimeout(function() { setTurnShadow(0, forward); }, 220);
+        notify();
+        return;
+      }
+      pagesEl.style.opacity = '1';
       currentPage = clamped;
-      applyTransform(0, !!animated);
+      applyTransform(0, !!animated, 0);
+      setTurnShadow(0, true);
       notify();
     }
 
@@ -269,12 +369,28 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
       if ((currentPage === 0 && dx > 0) || (currentPage === totalPages - 1 && dx < 0)) {
         effective = dx * 0.38;
       }
-      applyTransform(effective, false);
+      const w = vw();
+      if (pageTurnAnim === 'CURL_3D' && !hudOverviewActive) {
+        const ratio = Math.max(-1, Math.min(1, effective / w));
+        applyTransform(effective, false, ratio * 15);
+        setTurnShadow(Math.abs(ratio) * 0.9, effective < 0);
+      } else if (pageTurnAnim === 'FADE' && !hudOverviewActive) {
+        const ratio = Math.min(1, Math.abs(effective) / w);
+        pagesEl.style.transition = 'none';
+        pagesEl.style.opacity = String(Math.max(0.35, 1 - ratio * 0.55));
+        applyTransform(effective * 0.35, false, 0);
+      } else {
+        applyTransform(effective, false, 0);
+      }
     }
+""".trimIndent()
 
+private fun buildViewportModeJs(): String = """
     function setZoom(scale, panX, panY, animated) {
       if (!viewportEl) return;
-      viewportEl.style.transition = animated
+      if (hudOverviewActive && (!scale || scale <= 1.005)) return;
+      const allowAnim = !!animated && pageTurnAnim !== 'NONE';
+      viewportEl.style.transition = allowAnim
         ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)'
         : 'none';
       if (!scale || scale <= 1.005) {
@@ -287,9 +403,34 @@ private fun buildPaginatorCoreJs(safeMargin: Int, startAtEnd: Boolean): String =
       }
     }
 
+    function setHudOverview(active, animated) {
+      if (!viewportEl) return;
+      hudOverviewActive = !!active;
+      const allowAnim = !!animated && pageTurnAnim !== 'NONE';
+      viewportEl.style.transition = allowAnim
+        ? 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)'
+        : 'none';
+      if (hudOverviewActive) {
+        syncOverviewCards(vw());
+        document.body.classList.add('hud-overview');
+        viewportEl.style.transform = 'translate3d(0, -18px, 0) scale(0.75)';
+      } else {
+        viewportEl.style.transform = 'none';
+        if (allowAnim) {
+          setTimeout(function() {
+            if (!hudOverviewActive) document.body.classList.remove('hud-overview');
+          }, 235);
+        } else {
+          document.body.classList.remove('hud-overview');
+        }
+      }
+    }
+
     function endDrag(dx, velocityX) {
       const w = vw();
       const threshold = Math.min(w * 0.16, 84);
+      pagesEl.style.opacity = '1';
+      setTurnShadow(0, dx < 0);
       if (dx < -threshold || velocityX < -520) {
         nextPage();
       } else if (dx > threshold || velocityX > 520) {
@@ -553,6 +694,7 @@ private fun buildPaginatorStyleJs(): String = """
       }
       if (cfg.fontFamily) root.setProperty('--font-family', cfg.fontFamily);
       if (cfg.bgHex) root.setProperty('--bg', cfg.bgHex);
+      if (cfg.overviewBgHex) root.setProperty('--overview-bg', cfg.overviewBgHex);
       if (cfg.textHex) root.setProperty('--text', cfg.textHex);
       if (cfg.headingHex) root.setProperty('--heading', cfg.headingHex);
       if (cfg.mutedHex) root.setProperty('--muted', cfg.mutedHex);
@@ -561,6 +703,7 @@ private fun buildPaginatorStyleJs(): String = """
       if (cfg.dictUnderlineHex) root.setProperty('--dict-underline', cfg.dictUnderlineHex);
       if (cfg.highlightBgCss) root.setProperty('--highlight-bg', cfg.highlightBgCss);
       if (cfg.highlightBorderCss) root.setProperty('--highlight-border', cfg.highlightBorderCss);
+      if (cfg.pageTurnAnim) pageTurnAnim = cfg.pageTurnAnim;
 
       const reflow = function() {
         totalPages = computeTotalPages();
@@ -636,6 +779,7 @@ private fun buildPaginatorBootJs(): String = """
       },
       applyStyle: applyStyle,
       setZoom: setZoom,
+      setHudOverview: setHudOverview,
       clearSelection: clearSelection,
       highlightSelection: highlightSelection,
       removeHighlightSelection: removeHighlightSelection,

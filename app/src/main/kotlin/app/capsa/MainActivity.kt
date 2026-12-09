@@ -3,6 +3,7 @@ package app.capsa
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +36,9 @@ import app.capsa.core.designsystem.CapsaLiquidGlassBottomBar
 import app.capsa.core.designsystem.CapsaTab
 import app.capsa.core.designsystem.CapsaTheme
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.SecurityGateBannerCard
+import app.capsa.core.designsystem.VolumeKeyInterceptorRegistry
 import app.capsa.core.model.BaseThemeMode
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.SecurityReport
@@ -53,6 +57,7 @@ import app.capsa.feature.rankings.ProfileSettingsScreen
 import app.capsa.feature.rankings.RankingsScreen
 import app.capsa.feature.rankings.SecurityGateScreen
 import app.capsa.feature.reader.book.BookReaderScreen
+import app.capsa.feature.reader.book.EbookReadingSettingsScreen
 import app.capsa.feature.reader.book.OfflineDictionariesSettingsScreen
 import app.capsa.feature.reader.image.MangaReaderScreen
 import app.capsa.feature.reader.image.WebtoonReaderScreen
@@ -62,6 +67,8 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
     private val repository: CapsaRepository by inject()
     private val localFileImporter: LocalFileImporter by inject()
+    private val volumeKeyInterceptor = VolumeKeyInterceptorRegistry()
+    private var volumeKeyHandledDown = false
 
     private val incomingFileUriState = mutableStateOf<Uri?>(null)
 
@@ -104,21 +111,42 @@ class MainActivity : ComponentActivity() {
             }
 
             CapsaTheme(preferences = themePrefs) {
-                if (!themePrefs.hasCompletedOnboarding) {
-                    OnboardingThemeScreen(
-                        repository = repository,
-                        isOnboarding = true,
-                        onDone = { },
-                    )
-                } else {
-                    CapsaAppRoot(
-                        repository = repository,
-                        incomingImportReport = intentImportReport,
-                        onDismissImportReport = { intentImportReport = null },
-                    )
+                CompositionLocalProvider(LocalVolumeKeyInterceptor provides volumeKeyInterceptor) {
+                    if (!themePrefs.hasCompletedOnboarding) {
+                        OnboardingThemeScreen(
+                            repository = repository,
+                            isOnboarding = true,
+                            onDone = { },
+                        )
+                    } else {
+                        CapsaAppRoot(
+                            repository = repository,
+                            incomingImportReport = intentImportReport,
+                            onDismissImportReport = { intentImportReport = null },
+                        )
+                    }
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+            val isUp = code == KeyEvent.KEYCODE_VOLUME_UP
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.repeatCount == 0 && volumeKeyInterceptor.dispatch(isUp)) {
+                    volumeKeyHandledDown = true
+                    return true
+                } else if (volumeKeyHandledDown) {
+                    return true
+                }
+            } else if (event.action == KeyEvent.ACTION_UP && volumeKeyHandledDown) {
+                volumeKeyHandledDown = false
+                return true
+            }
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -145,6 +173,7 @@ private object CapsaRoutes {
     const val SOURCES_PLUGINS = "sources_plugins"
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
+    const val EBOOK_READING_SETTINGS = "ebook_reading_settings"
     const val OFFLINE_DICTIONARIES = "offline_dictionaries"
     const val SECURITY_GATE = "security_gate"
     const val DATA_BACKUP = "data_backup"
@@ -226,7 +255,9 @@ private fun CapsaAppRoot(
                     repository = repository,
                     onOpenStats = { navController.navigate(CapsaRoutes.ACTIVITY_STATS) },
                     onOpenThemeStudio = { navController.navigate(CapsaRoutes.THEME_STUDIO) },
-                    onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
+                    onOpenEbookReadingSettings = {
+                        navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
+                    },
                     onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
                     onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
                     onOpenDataBackup = { navController.navigate(CapsaRoutes.DATA_BACKUP) },
@@ -261,6 +292,9 @@ private fun CapsaAppRoot(
                     initialChapterIndex = entry.arguments?.getInt("chapter") ?: 0,
                     repository = repository,
                     onBack = { navController.popBackStack() },
+                    onOpenEbookReadingSettings = {
+                        navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
+                    },
                     onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
                 )
             }
@@ -350,6 +384,16 @@ private fun CapsaAppRoot(
                     repository = repository,
                     isOnboarding = false,
                     onDone = { navController.popBackStack() },
+                )
+            }
+
+            composable(CapsaRoutes.EBOOK_READING_SETTINGS) {
+                EbookReadingSettingsScreen(
+                    repository = repository,
+                    onBack = { navController.popBackStack() },
+                    onOpenOfflineDictionaries = {
+                        navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES)
+                    },
                 )
             }
 

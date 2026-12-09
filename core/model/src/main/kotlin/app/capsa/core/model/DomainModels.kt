@@ -252,6 +252,14 @@ enum class BookReaderTheme {
 }
 
 @Serializable
+enum class BookPageTurnAnimation {
+    SLIDE,
+    CURL_3D,
+    FADE,
+    NONE,
+}
+
+@Serializable
 data class BookReaderPreferences(
     val fontFamily: String = "Literata",
     val fontSizeSp: Float = 18f,
@@ -259,6 +267,8 @@ data class BookReaderPreferences(
     val horizontalMarginDp: Int = 22,
     val theme: BookReaderTheme = BookReaderTheme.DARK,
     val translationTargetLanguage: String = "",
+    val volumeKeysTurnPages: Boolean = false,
+    val pageTurnAnimation: BookPageTurnAnimation = BookPageTurnAnimation.SLIDE,
 )
 
 @Serializable

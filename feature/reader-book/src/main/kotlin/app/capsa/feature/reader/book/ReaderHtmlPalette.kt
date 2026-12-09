@@ -7,6 +7,7 @@ import app.capsa.core.model.BookReaderTheme
 
 internal data class ReaderHtmlPalette(
     val backgroundHex: String,
+    val overviewBgHex: String,
     val textHex: String,
     val headingHex: String,
     val mutedHex: String,
@@ -41,6 +42,7 @@ internal fun resolveReaderCssFontFamily(
 internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when (theme) {
     BookReaderTheme.LIGHT -> ReaderHtmlPalette(
         backgroundHex = "#FAFAFB",
+        overviewBgHex = "#E4E4E8",
         textHex = "#18181B",
         headingHex = "#09090B",
         mutedHex = "#6B6B76",
@@ -52,6 +54,7 @@ internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when
     )
     BookReaderTheme.SEPIA -> ReaderHtmlPalette(
         backgroundHex = "#F4ECD8",
+        overviewBgHex = "#DFD2B8",
         textHex = "#3B2F23",
         headingHex = "#241B12",
         mutedHex = "#7A6855",
@@ -63,6 +66,7 @@ internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when
     )
     BookReaderTheme.DARK -> ReaderHtmlPalette(
         backgroundHex = "#09090B",
+        overviewBgHex = "#020203",
         textHex = "#E5E2E1",
         headingHex = "#FAFAFA",
         mutedHex = "#8A8A94",
@@ -74,6 +78,7 @@ internal fun readerHtmlPalette(theme: BookReaderTheme): ReaderHtmlPalette = when
     )
     BookReaderTheme.AMOLED -> ReaderHtmlPalette(
         backgroundHex = "#000000",
+        overviewBgHex = "#111115",
         textHex = "#E5E2E1",
         headingHex = "#FFFFFF",
         mutedHex = "#8A8A94",
@@ -106,6 +111,7 @@ private fun buildReaderLayoutCss(
 ): String = """
     :root {
       --bg: ${palette.backgroundHex};
+      --overview-bg: ${palette.overviewBgHex};
       --text: ${palette.textHex};
       --heading: ${palette.headingHex};
       --muted: ${palette.mutedHex};
@@ -154,10 +160,47 @@ private fun buildReaderLayoutCss(
       inset: 0;
       width: var(--page-w);
       height: var(--page-h);
-      overflow: hidden !important;
+      overflow: hidden;
       background-color: var(--bg);
       transform-origin: center center;
       will-change: transform;
+    }
+    body.hud-overview {
+      background-color: var(--overview-bg);
+    }
+    body.hud-overview #capsa-viewport {
+      overflow: visible;
+      background-color: transparent;
+    }
+    #capsa-cards-track {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+      z-index: 0;
+      will-change: transform, opacity;
+    }
+    body.hud-overview #capsa-cards-track {
+      opacity: 1;
+    }
+    .capsa-page-card {
+      position: absolute;
+      top: 0;
+      height: var(--page-h);
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      display: none;
+    }
+    #capsa-turn-shadow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 3;
+      transition: opacity 180ms ease;
     }
     #capsa-pages {
       position: absolute;
@@ -173,7 +216,8 @@ private fun buildReaderLayoutCss(
       -webkit-column-gap: calc(var(--margin-x) * 2);
       column-fill: auto;
       -webkit-column-fill: auto;
-      will-change: transform;
+      will-change: transform, opacity;
+      z-index: 1;
       word-wrap: break-word;
       overflow-wrap: break-word;
     }

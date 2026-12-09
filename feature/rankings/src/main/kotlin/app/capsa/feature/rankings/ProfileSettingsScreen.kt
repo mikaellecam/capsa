@@ -53,7 +53,7 @@ fun ProfileSettingsScreen(
     repository: CapsaRepository,
     onOpenStats: () -> Unit,
     onOpenThemeStudio: () -> Unit,
-    onOpenDictionaries: () -> Unit,
+    onOpenEbookReadingSettings: () -> Unit,
     onOpenSecurityGate: () -> Unit,
     onOpenSources: () -> Unit,
     onOpenDataBackup: () -> Unit,
@@ -187,9 +187,9 @@ fun ProfileSettingsScreen(
                 SettingsRowDivider()
                 SettingsNavRow(
                     icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    title = "Offline Dictionaries",
-                    subtitle = "Download free StarDict packs or import your own",
-                    onClick = onOpenDictionaries,
+                    title = "Ebook Reading",
+                    subtitle = "Dictionaries, translation, volume keys & page turn",
+                    onClick = onOpenEbookReadingSettings,
                 )
                 SettingsRowDivider()
                 SettingsNavRow(

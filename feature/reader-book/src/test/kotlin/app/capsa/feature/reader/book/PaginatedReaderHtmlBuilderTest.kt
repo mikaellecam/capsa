@@ -1,5 +1,6 @@
 package app.capsa.feature.reader.book
 
+import app.capsa.core.model.BookPageTurnAnimation
 import app.capsa.core.model.BookReaderPreferences
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,7 +13,7 @@ class PaginatedReaderHtmlBuilderTest {
         val html = buildStyledReaderHtml(
             chapterTitle = "Chapter 1",
             chapterBodyHtml = "<p>The silent stars watched over the valley below.</p>",
-            preferences = BookReaderPreferences(),
+            preferences = BookReaderPreferences(pageTurnAnimation = BookPageTurnAnimation.CURL_3D),
             highlights = listOf(
                 ChapterHighlightDecoration(
                     annotationId = "ann-note-1",
@@ -44,5 +45,8 @@ class PaginatedReaderHtmlBuilderTest {
         )
         assertTrue(html.contains(".has-note"))
         assertTrue(html.contains("inspectNoteAtPoint"))
+        assertTrue(html.contains("capsa-cards-track"))
+        assertTrue(html.contains("setHudOverview"))
+        assertTrue(html.contains("let pageTurnAnim = 'CURL_3D';"))
     }
 }

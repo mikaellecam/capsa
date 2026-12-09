@@ -11,6 +11,7 @@ internal class PaginatedEpubController {
     private var latestPreferences: BookReaderPreferences? = null
     private var latestInstalledFont: InstalledFont? = null
     private var latestFontFaceCss: String = ""
+    private var latestHudOverview: Boolean = false
 
     fun attach(view: WebView, touchListener: EpubTouchGestureListener? = null) {
         webView = view
@@ -28,6 +29,17 @@ internal class PaginatedEpubController {
 
     fun resetZoom(animated: Boolean = true) {
         gestureListener?.resetZoom(webView, animated)
+    }
+
+    fun setHudOverview(active: Boolean, animated: Boolean = true) {
+        latestHudOverview = active
+        if (active) {
+            gestureListener?.resetZoom(webView, animated = false)
+        }
+        webView?.evaluateJavascript(
+            "window.__capsa && window.__capsa.setHudOverview($active, $animated);",
+            null,
+        )
     }
 
     fun nextPage() {
@@ -58,11 +70,19 @@ internal class PaginatedEpubController {
     }
 
     fun reapplyLatestStyleIfPresent(view: WebView) {
-        val prefs = latestPreferences ?: return
-        view.evaluateJavascript(
-            buildLiveStyleUpdateJs(prefs, latestInstalledFont, latestFontFaceCss),
-            null,
-        )
+        val prefs = latestPreferences
+        if (prefs != null) {
+            view.evaluateJavascript(
+                buildLiveStyleUpdateJs(prefs, latestInstalledFont, latestFontFaceCss),
+                null,
+            )
+        }
+        if (latestHudOverview) {
+            view.evaluateJavascript(
+                "window.__capsa && window.__capsa.setHudOverview(true, false);",
+                null,
+            )
+        }
     }
 
     fun clearSelection() {

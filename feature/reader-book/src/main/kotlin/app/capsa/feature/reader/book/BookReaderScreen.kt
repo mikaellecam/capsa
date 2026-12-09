@@ -52,7 +52,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.fonts.CapsaFontManager
+import app.capsa.core.designsystem.fonts.InstalledFont
 import app.capsa.core.model.Annotation
 import app.capsa.feature.reader.book.components.PaginatedEpubController
 import app.capsa.feature.reader.book.components.PaginatedEpubWebView
@@ -86,6 +88,7 @@ fun BookReaderScreen(
     initialChapterIndex: Int = 0,
     repository: CapsaRepository,
     onBack: () -> Unit,
+    onOpenEbookReadingSettings: () -> Unit = {},
     onOpenDictionaries: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -107,32 +110,14 @@ fun BookReaderScreen(
     var readerContainerSize by remember { mutableStateOf(IntSize.Zero) }
     var epubZoomScale by remember(workId) { mutableFloatStateOf(1f) }
 
-    LaunchedEffect(uiState.readerPrefs, installedFonts) {
-        if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
-            val installedFont = fontManager.findInstalledFont(uiState.readerPrefs.fontFamily)
-            val fontFaceCss = fontManager.buildReaderFontFaceCss(uiState.readerPrefs.fontFamily)
-            epubController.applyStyle(
-                preferences = uiState.readerPrefs,
-                installedFont = installedFont,
-                fontFaceCss = fontFaceCss,
-            )
-        }
-    }
-
-    DisposableEffect(workId) {
-        onDispose { viewModel.persistSessionAndProgress() }
-    }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, viewModel) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.dictionary.refresh()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    BookReaderSideEffects(
+        workId = workId,
+        uiState = uiState,
+        installedFonts = installedFonts,
+        fontManager = fontManager,
+        epubController = epubController,
+        viewModel = viewModel,
+    )
 
     Box(
         modifier = Modifier
@@ -201,6 +186,7 @@ fun BookReaderScreen(
                 },
                 onOpenToc = { viewModel.setActiveSheet(ReaderSheetMode.TOC_AND_SEARCH) },
                 onToggleBookmark = viewModel.annotations::toggleBookmark,
+                onOpenSettings = onOpenEbookReadingSettings,
             )
         }
 
@@ -262,6 +248,78 @@ fun BookReaderScreen(
         viewModel = viewModel,
         onOpenDictionaries = onOpenDictionaries,
     )
+}
+
+@Composable
+private fun BookReaderSideEffects(
+    workId: String,
+    uiState: BookReaderUiState,
+    installedFonts: List<InstalledFont>,
+    fontManager: CapsaFontManager,
+    epubController: PaginatedEpubController,
+    viewModel: BookReaderViewModel,
+) {
+    LaunchedEffect(uiState.readerPrefs, installedFonts) {
+        if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
+            val installedFont = fontManager.findInstalledFont(uiState.readerPrefs.fontFamily)
+            val fontFaceCss = fontManager.buildReaderFontFaceCss(uiState.readerPrefs.fontFamily)
+            epubController.applyStyle(
+                preferences = uiState.readerPrefs,
+                installedFont = installedFont,
+                fontFaceCss = fontFaceCss,
+            )
+        }
+    }
+
+    LaunchedEffect(uiState.hudVisible, uiState.styledHtml) {
+        if (uiState.activeContent is ActiveBookContent.Epub && uiState.styledHtml != null) {
+            epubController.setHudOverview(active = uiState.hudVisible, animated = true)
+        }
+    }
+
+    val volumeKeyInterceptor = LocalVolumeKeyInterceptor.current
+    DisposableEffect(
+        volumeKeyInterceptor,
+        uiState.readerPrefs.volumeKeysTurnPages,
+        uiState.activeSheet,
+        uiState.isPdf,
+        uiState.currentIndex,
+        uiState.totalUnits,
+    ) {
+        val enabled = uiState.readerPrefs.volumeKeysTurnPages &&
+            uiState.activeSheet == ReaderSheetMode.NONE
+        volumeKeyInterceptor.setHandler(
+            if (!enabled) {
+                null
+            } else {
+                { isVolumeUp ->
+                    if (uiState.isPdf) {
+                        val target = if (isVolumeUp) uiState.currentIndex - 1 else uiState.currentIndex + 1
+                        if (target in 0 until uiState.totalUnits) viewModel.selectUnit(target)
+                    } else {
+                        if (isVolumeUp) epubController.prevPage() else epubController.nextPage()
+                    }
+                    true
+                }
+            },
+        )
+        onDispose { volumeKeyInterceptor.setHandler(null) }
+    }
+
+    DisposableEffect(workId) {
+        onDispose { viewModel.persistSessionAndProgress() }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.dictionary.refresh()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 }
 
 private data class PendingSelectionNote(
