@@ -41,11 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.LocalNightModeController
 import app.capsa.core.model.ReaderNightModeConfig
 import kotlin.math.roundToInt
 
@@ -57,6 +59,7 @@ private enum class NightModeTimeTarget {
 @Composable
 internal fun NightModeSettingsCard(
     config: ReaderNightModeConfig,
+    highlightPulse: Float = 0f,
     onToggleEnabled: (Boolean) -> Unit,
     onWarmthChange: (Float) -> Unit,
     onToggleSchedule: (Boolean) -> Unit,
@@ -64,15 +67,20 @@ internal fun NightModeSettingsCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
+    val nightController = LocalNightModeController.current
     var editingTimeTarget by remember { mutableStateOf<NightModeTimeTarget?>(null) }
     var draftWarmth by remember(config.warmth) { mutableFloatStateOf(config.warmth) }
+    val pulse = highlightPulse.coerceIn(0f, 1f)
+    val cardBorderColor = lerp(colors.border, NightModeAmberColor, pulse)
+    val cardBorderWidth = (1f + 1.25f * pulse).dp
+    val cardBackgroundColor = lerp(colors.surface, NightModeAmberColor.copy(alpha = 0.16f), pulse)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(16.dp)),
+            .background(cardBackgroundColor)
+            .border(cardBorderWidth, cardBorderColor, RoundedCornerShape(16.dp)),
     ) {
         val statusSubtitle = when {
             config.scheduleEnabled -> {
@@ -98,8 +106,14 @@ internal fun NightModeSettingsCard(
 
         NightModeWarmthRow(
             warmth = draftWarmth,
-            onValueChange = { draftWarmth = it },
-            onValueChangeFinished = { onWarmthChange(draftWarmth) },
+            onValueChange = { next ->
+                draftWarmth = next
+                nightController?.previewWarmth(next)
+            },
+            onValueChangeFinished = {
+                nightController?.cancelPreview()
+                onWarmthChange(draftWarmth)
+            },
         )
 
         HorizontalDivider(

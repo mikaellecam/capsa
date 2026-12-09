@@ -93,6 +93,7 @@ fun BookReaderScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenEbookReadingSettings: () -> Unit = {},
+    onOpenNightModeSettings: () -> Unit = onOpenEbookReadingSettings,
     onOpenDictionaries: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -330,7 +331,7 @@ fun BookReaderScreen(
             viewModel.updatePreferences { committed }
         },
         onCancelPreviewPreferences = { appearancePreviewPrefs = null },
-        onOpenEbookReadingSettings = onOpenEbookReadingSettings,
+        onOpenNightModeSettings = onOpenNightModeSettings,
         onOpenDictionaries = onOpenDictionaries,
     )
 }
@@ -765,7 +766,7 @@ private fun ReaderModalSheets(
     onPreviewPreferences: (BookReaderPreferences) -> Unit,
     onCommitPreviewPreferences: (BookReaderPreferences) -> Unit,
     onCancelPreviewPreferences: () -> Unit,
-    onOpenEbookReadingSettings: () -> Unit,
+    onOpenNightModeSettings: () -> Unit,
     onOpenDictionaries: () -> Unit,
 ) {
     when (uiState.activeSheet) {
@@ -795,7 +796,7 @@ private fun ReaderModalSheets(
                 onPreviewWarmth = nightMode.previewWarmth,
                 onCommitWarmth = nightMode.commitWarmth,
                 onCancelPreview = nightMode.cancelPreview,
-                onOpenSettings = onOpenEbookReadingSettings,
+                onOpenSettings = onOpenNightModeSettings,
                 onDismiss = {
                     nightMode.cancelPreview()
                     viewModel.setActiveSheet(ReaderSheetMode.NONE)

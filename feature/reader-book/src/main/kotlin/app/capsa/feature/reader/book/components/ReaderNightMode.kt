@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import app.capsa.core.designsystem.LocalNightModeController
 import app.capsa.core.model.ReaderNightModeConfig
 import kotlinx.coroutines.delay
 import java.util.Calendar
@@ -20,8 +21,8 @@ import kotlin.math.roundToInt
 
 internal val NightModeAmberColor = Color(0xFFE8A952)
 
-private const val GREEN_REDUCTION = 0.26f
-private const val BLUE_REDUCTION = 0.72f
+private const val GREEN_REDUCTION = 0.14f
+private const val BLUE_REDUCTION = 0.44f
 private const val MIN_ACTIVE_WARMTH = 0.001f
 private const val NIGHT_SCHEDULE_TICK_MS = 30_000L
 
@@ -41,6 +42,24 @@ internal fun rememberReaderNightModeState(
     isNightSheetOpen: Boolean,
     onUpdateNightMode: ((ReaderNightModeConfig) -> ReaderNightModeConfig) -> Unit,
 ): ReaderNightModeState {
+    val appController = LocalNightModeController.current
+    if (appController != null) {
+        LaunchedEffect(isNightSheetOpen) {
+            if (!isNightSheetOpen) {
+                appController.cancelPreview()
+            }
+        }
+        return ReaderNightModeState(
+            isActive = appController.isActive,
+            isPreviewingWarmth = appController.isPreviewingWarmth && isNightSheetOpen,
+            animatedWarmth = appController.animatedWarmth,
+            toggle = appController.toggle,
+            previewWarmth = appController.previewWarmth,
+            commitWarmth = appController.commitWarmth,
+            cancelPreview = appController.cancelPreview,
+        )
+    }
+
     var nowMinutesOfDay by remember { mutableIntStateOf(currentMinutesOfDay()) }
     var scheduleOverride by remember { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
     var warmthPreview by remember { mutableStateOf<Float?>(null) }

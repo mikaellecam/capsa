@@ -65,8 +65,8 @@ class ReaderNightModeTest {
         val g = warmedWhite.substring(3, 5).toInt(16)
         val b = warmedWhite.substring(5, 7).toInt(16)
         assertEquals(255, r)
-        assertTrue("Green should soften slightly ($g)", g in 210..230)
-        assertTrue("Blue should be strongly reduced ($b)", b in 150..175)
+        assertTrue("Green should soften slightly ($g)", g in 230..245)
+        assertTrue("Blue should be strongly reduced ($b)", b in 190..210)
     }
 
     @Test
