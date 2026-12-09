@@ -1,7 +1,10 @@
 package app.capsa.core.designsystem
 
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -134,6 +137,7 @@ val CapsaShapes = Shapes(
     extraLarge = RoundedCornerShape(20.dp),
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CapsaTheme(
     preferences: ThemePreferences = ThemePreferences(),
@@ -163,13 +167,25 @@ fun CapsaTheme(
         extendedColors.toMaterialColorScheme()
     }
 
+    val pressIndication = remember(isDark) {
+        CapsaPressIndication(
+            tintColor = if (isDark) Color.White else Color.Black,
+            pressedAlpha = if (isDark) 0.11f else 0.07f,
+        )
+    }
+
     CompositionLocalProvider(LocalCapsaColors provides extendedColors) {
         MaterialTheme(
             colorScheme = materialColorScheme,
             typography = typography,
             shapes = CapsaShapes,
-            content = content,
-        )
+        ) {
+            CompositionLocalProvider(
+                LocalIndication provides pressIndication,
+                LocalRippleConfiguration provides null,
+                content = content,
+            )
+        }
     }
 }
 

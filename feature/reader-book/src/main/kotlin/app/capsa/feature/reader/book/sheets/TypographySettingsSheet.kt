@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -260,45 +260,18 @@ private fun TypefaceSelectorSection(
 ) {
     val normalizedSelected = remember(selectedFamily) { CapsaFontIds.normalizeId(selectedFamily) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "TYPEFACE",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.muted,
-            )
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.surfaceElevated)
-                    .border(0.75.dp, palette.border, RoundedCornerShape(999.dp))
-                    .clickable(onClick = onBrowseFonts)
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.FontDownload,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "Download & Import",
-                    color = palette.onSurface,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                )
-            }
-        }
+        Text(
+            text = "TYPEFACE",
+            style = MaterialTheme.typography.labelMedium,
+            color = palette.muted,
+        )
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             installedFonts.forEach { installed ->
                 val selected = normalizedSelected == installed.id
@@ -326,7 +299,45 @@ private fun TypefaceSelectorSection(
                     onClick = { onSelectFamily(id) },
                 )
             }
+
+            FontAddPlaceholderChip(
+                palette = palette,
+                onClick = onBrowseFonts,
+            )
         }
+    }
+}
+
+@Composable
+private fun FontAddPlaceholderChip(
+    palette: ReaderChromePalette,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(palette.surfaceElevated.copy(alpha = 0.55f))
+            .border(
+                width = 1.dp,
+                color = palette.accent.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(999.dp),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            tint = palette.accent,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = "Download / Import",
+            color = palette.onSurface.copy(alpha = 0.88f),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+        )
     }
 }
 
