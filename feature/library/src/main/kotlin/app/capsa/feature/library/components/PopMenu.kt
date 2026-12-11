@@ -67,8 +67,8 @@ internal fun PopMenu(
             exit = scaleOut(
                 targetScale = 0.6f,
                 transformOrigin = origin,
-                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
-            ) + fadeOut(tween(durationMillis = 100, delayMillis = 40, easing = LinearEasing)),
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
+            ) + fadeOut(tween(durationMillis = 130, delayMillis = 60, easing = LinearEasing)),
         ) {
             Surface(
                 modifier = modifier
