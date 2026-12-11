@@ -1,9 +1,9 @@
 package app.capsa.feature.library.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,8 +32,8 @@ import androidx.compose.ui.window.PopupProperties
 import app.capsa.core.designsystem.LocalCapsaColors
 
 /**
- * Anchored dropdown menu that springs open from the corner nearest its anchor and shrinks
- * away on dismiss. Place it inside the same `Box` as the anchor, like `DropdownMenu`.
+ * Anchored dropdown menu that smoothly extends diagonally from the corner nearest its anchor
+ * and retracts on dismiss. Place it inside the same `Box` as the anchor, like `DropdownMenu`.
  */
 @Composable
 internal fun PopMenu(
@@ -59,15 +59,15 @@ internal fun PopMenu(
         AnimatedVisibility(
             visibleState = visibleState,
             enter = scaleIn(
-                initialScale = 0.4f,
+                initialScale = 0.6f,
                 transformOrigin = origin,
-                animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
-            ) + fadeIn(tween(durationMillis = 110)),
+                animationSpec = tween(durationMillis = 220, easing = EaseOutCubic),
+            ) + fadeIn(tween(durationMillis = 160, easing = EaseOutCubic)),
             exit = scaleOut(
-                targetScale = 0.8f,
+                targetScale = 0.6f,
                 transformOrigin = origin,
-                animationSpec = tween(durationMillis = 120),
-            ) + fadeOut(tween(durationMillis = 100)),
+                animationSpec = tween(durationMillis = 160, easing = EaseInCubic),
+            ) + fadeOut(tween(durationMillis = 130)),
         ) {
             Surface(
                 modifier = modifier
