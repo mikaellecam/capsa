@@ -48,7 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
+import app.capsa.core.designsystem.CoverSlot
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.coverSharedElement
 import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
@@ -133,6 +135,7 @@ internal fun WorkDetailsHeroSection(
     work: Work,
     primarySource: WorkSource?,
     hideCoverForZoom: Boolean,
+    showFormatBadge: Boolean,
     onCoverBoundsChanged: (Rect) -> Unit,
     onCoverClick: () -> Unit,
     onOpenStatusPicker: () -> Unit,
@@ -157,8 +160,13 @@ internal fun WorkDetailsHeroSection(
             author = work.authors.firstOrNull(),
             coverLocalPath = work.coverLocalPath,
             coverRemoteUrl = work.coverRemoteUrl,
-            formatBadge = primarySource?.format?.name ?: work.mediaType.shortBadge(),
+            formatBadge = if (showFormatBadge) {
+                primarySource?.format?.name ?: work.mediaType.shortBadge()
+            } else {
+                null
+            },
             modifier = Modifier
+                .coverSharedElement(work.id, CoverSlot.DETAILS)
                 .width(122.dp)
                 .onGloballyPositioned { coords -> onCoverBoundsChanged(coords.boundsInRoot()) }
                 .alpha(if (hideCoverForZoom) 0f else 1f)

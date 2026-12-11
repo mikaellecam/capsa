@@ -431,7 +431,6 @@ private fun LibraryContentGrid(
                 ) {
                     ContinueReadingHeroCard(
                         work = continueWork,
-                        formatLabel = uiState.continueFormatLabel,
                         onResume = { onOpenReader(continueWork) },
                         onOpenDetails = { onOpenWork(continueWork.id) },
                     )

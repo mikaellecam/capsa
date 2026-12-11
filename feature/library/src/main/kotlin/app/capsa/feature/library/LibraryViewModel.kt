@@ -19,9 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -38,19 +35,6 @@ class LibraryViewModel(
 
     private val libraryWorksFlow = repository.observeLibraryWorks()
 
-    private val continueFormatFlow = libraryWorksFlow
-        .map { selectContinueWork(it) }
-        .distinctUntilChanged()
-        .flatMapLatest { work ->
-            if (work == null) {
-                flowOf("READ")
-            } else {
-                repository.observeSourcesForWork(work.id).map { sources ->
-                    sources.firstOrNull()?.format?.name ?: work.mediaType.shortBadge()
-                }
-            }
-        }
-
     private val collectionsDataFlow = combine(
         repository.observeCollections(),
         repository.observeAllCollectionEntries(),
@@ -64,15 +48,13 @@ class LibraryViewModel(
             repository.observeAllWorks(),
             repository.observeWishlistWorks(),
         ) { libraryWorks, allWorks, wishlistWorks -> Triple(libraryWorks, allWorks, wishlistWorks) },
-        continueFormatFlow,
         collectionsDataFlow,
         controls,
-    ) { (libraryWorks, allWorks, wishlistWorks), continueFormatLabel, (shelves, entries), control ->
+    ) { (libraryWorks, allWorks, wishlistWorks), (shelves, entries), control ->
         buildLibraryUiState(
             libraryWorks = libraryWorks,
             allWorks = allWorks,
             wishlistCount = wishlistWorks.size,
-            continueFormatLabel = continueFormatLabel,
             shelves = shelves,
             entries = entries,
             control = control,

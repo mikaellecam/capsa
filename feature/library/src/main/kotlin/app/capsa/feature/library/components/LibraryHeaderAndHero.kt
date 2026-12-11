@@ -52,10 +52,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
+import app.capsa.core.designsystem.CoverSlot
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.LocalCoverTransitionHolder
+import app.capsa.core.designsystem.coverSharedElement
 import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.Work
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -358,7 +360,6 @@ private fun LibrarySearchBar(
 @Composable
 internal fun ContinueReadingHeroCard(
     work: Work,
-    formatLabel: String,
     onResume: () -> Unit,
     onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier,
@@ -367,6 +368,7 @@ internal fun ContinueReadingHeroCard(
     val cardShape = RoundedCornerShape(16.dp)
     val clampedProgress = work.progressPercent.coerceIn(0f, 1f)
     val percentText = "${(clampedProgress * 100f).roundToInt()}%"
+    val transitionHolder = LocalCoverTransitionHolder.current
 
     Row(
         modifier = modifier
@@ -386,8 +388,12 @@ internal fun ContinueReadingHeroCard(
             coverRemoteUrl = work.coverRemoteUrl,
             formatBadge = null,
             modifier = Modifier
+                .coverSharedElement(work.id, CoverSlot.HERO)
                 .width(62.dp)
-                .clickable(onClick = onOpenDetails),
+                .clickable {
+                    transitionHolder.claim(work, CoverSlot.HERO)
+                    onOpenDetails()
+                },
         )
 
         Column(
@@ -405,7 +411,7 @@ internal fun ContinueReadingHeroCard(
                         .background(colors.accent),
                 )
                 Text(
-                    text = "CONTINUE · ${formatLabel.uppercase(Locale.ROOT)}",
+                    text = "CONTINUE",
                     color = colors.muted,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontSize = 10.sp,

@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.LocalCoverTransitionHolder
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityReport
@@ -120,7 +121,8 @@ fun WorkDetailsScreen(
                 onShare = { uiState.work?.let { shareWorkSummary(context, it) } },
             )
 
-            val currentWork = uiState.work
+            val previewWork = LocalCoverTransitionHolder.current.previewWork?.takeIf { it.id == workId }
+            val currentWork = uiState.work ?: previewWork
             if (currentWork == null) {
                 WorkDetailsLoadingState()
             } else {
@@ -128,6 +130,7 @@ fun WorkDetailsScreen(
                     WorkDetailsBody(
                         work = currentWork,
                         uiState = uiState,
+                        isLoaded = uiState.work != null,
                         synopsisExpanded = synopsisExpanded,
                         hideCoverForZoom = showCoverZoomOverlay,
                         onCoverBoundsChanged = { heroCoverBoundsInRoot = it },
@@ -297,6 +300,7 @@ private fun WorkDetailsLoadingState() {
 private fun WorkDetailsBody(
     work: Work,
     uiState: WorkDetailsUiState,
+    isLoaded: Boolean,
     synopsisExpanded: Boolean,
     hideCoverForZoom: Boolean,
     onCoverBoundsChanged: (Rect) -> Unit,
@@ -351,6 +355,7 @@ private fun WorkDetailsBody(
                 work = work,
                 primarySource = uiState.primarySource,
                 hideCoverForZoom = hideCoverForZoom,
+                showFormatBadge = isLoaded,
                 onCoverBoundsChanged = onCoverBoundsChanged,
                 onCoverClick = onOpenCoverZoom,
                 onOpenStatusPicker = onOpenStatusPicker,
@@ -358,6 +363,9 @@ private fun WorkDetailsBody(
                 onOpenProgressDialog = onOpenProgressDialog,
             )
         }
+
+        // Only the hero is known while the rest of the screen's data is still loading.
+        if (!isLoaded) return@LazyColumn
 
         item(key = "actions_section") {
             WorkDetailsActionsSection(

@@ -28,12 +28,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import java.io.File
 import kotlin.math.abs
 
@@ -163,8 +165,19 @@ fun CapsaCoverArtwork(
         }
 
         if (imageModel != null && !imageFailed) {
+            val context = LocalContext.current
+            // Same key for every size, so a cover already decoded elsewhere (e.g. the library grid)
+            // shows instantly as a placeholder while the details-size version loads.
+            val request = remember(imageModel, context) {
+                val cacheKey = "capsa-cover:$imageModel"
+                ImageRequest.Builder(context)
+                    .data(imageModel)
+                    .memoryCacheKey(cacheKey)
+                    .placeholderMemoryCacheKey(cacheKey)
+                    .build()
+            }
             AsyncImage(
-                model = imageModel,
+                model = request,
                 contentDescription = title,
                 contentScale = ContentScale.Crop,
                 onSuccess = { imageLoaded = true },

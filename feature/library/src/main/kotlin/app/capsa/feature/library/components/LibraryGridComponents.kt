@@ -30,7 +30,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
+import app.capsa.core.designsystem.CoverSlot
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.LocalCoverTransitionHolder
+import app.capsa.core.designsystem.coverSharedElement
 import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
@@ -45,11 +48,15 @@ internal fun LibraryCoverGridCard(
 ) {
     val colors = LocalCapsaColors.current
     val progress = work.progressPercent.coerceIn(0f, 1f)
+    val transitionHolder = LocalCoverTransitionHolder.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable {
+                transitionHolder.claim(work, CoverSlot.GRID)
+                onClick()
+            },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -59,7 +66,9 @@ internal fun LibraryCoverGridCard(
                 coverLocalPath = work.coverLocalPath,
                 coverRemoteUrl = work.coverRemoteUrl,
                 formatBadge = null,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .coverSharedElement(work.id, CoverSlot.GRID)
+                    .fillMaxWidth(),
             )
 
             val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f

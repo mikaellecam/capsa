@@ -41,8 +41,10 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.CapsaLiquidGlassBottomBar
 import app.capsa.core.designsystem.CapsaTab
 import app.capsa.core.designsystem.CapsaTheme
+import app.capsa.core.designsystem.CoverSharedTransitionHost
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
+import app.capsa.core.designsystem.ProvideCoverSharedContent
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.designsystem.VolumeKeyInterceptorRegistry
 import app.capsa.core.model.BaseThemeMode
@@ -240,249 +242,255 @@ private fun CapsaAppRoot(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        NavHost(
-            navController = navController,
-            startDestination = CapsaTab.LIBRARY.route,
-            enterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
-            exitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
-            popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
-            popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            composable(CapsaTab.LIBRARY.route) {
-                LibraryScreen(
-                    repository = repository,
-                    onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
-                    onOpenReader = { work -> openReaderForWork(work) },
-                    onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
-                    onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
-                )
-            }
-
-            composable(CapsaTab.DISCOVER.route) {
-                DiscoverScreen(
-                    repository = repository,
-                    onOpenSmartBrowser = { url -> navController.navigate(CapsaRoutes.smartBrowser(url)) },
-                    onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
-                    onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
-                    onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
-                )
-            }
-
-            composable(CapsaTab.RANKINGS.route) {
-                RankingsScreen(
-                    repository = repository,
-                    onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
-                    onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
-                )
-            }
-
-            composable(CapsaTab.PROFILE.route) {
-                ProfileSettingsScreen(
-                    repository = repository,
-                    onOpenStats = { navController.navigate(CapsaRoutes.ACTIVITY_STATS) },
-                    onOpenThemeStudio = { navController.navigate(CapsaRoutes.THEME_STUDIO) },
-                    onOpenEbookReadingSettings = {
-                        navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
-                    },
-                    onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
-                    onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
-                    onOpenDataBackup = { navController.navigate(CapsaRoutes.DATA_BACKUP) },
-                )
-            }
-
-            composable(
-                route = CapsaRoutes.WORK_DETAILS,
-                arguments = listOf(navArgument("workId") { type = NavType.StringType }),
-            ) { entry ->
-                val workId = entry.arguments?.getString("workId").orEmpty()
-                WorkDetailsScreen(
-                    workId = workId,
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                    onOpenReader = { work, chapterIdx -> openReaderForWork(work, chapterIdx) },
-                )
-            }
-
-            composable(
-                route = CapsaRoutes.READER_BOOK,
-                arguments = listOf(
-                    navArgument("workId") { type = NavType.StringType },
-                    navArgument("chapter") {
-                        type = NavType.IntType
-                        defaultValue = -1
-                    },
-                ),
-            ) { entry ->
-                BookReaderScreen(
-                    workId = entry.arguments?.getString("workId").orEmpty(),
-                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                    onOpenEbookReadingSettings = {
-                        navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
-                    },
-                    onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
-                )
-            }
-
-            composable(
-                route = CapsaRoutes.READER_MANGA,
-                arguments = listOf(
-                    navArgument("workId") { type = NavType.StringType },
-                    navArgument("chapter") {
-                        type = NavType.IntType
-                        defaultValue = -1
-                    },
-                ),
-            ) { entry ->
-                MangaReaderScreen(
-                    workId = entry.arguments?.getString("workId").orEmpty(),
-                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable(
-                route = CapsaRoutes.READER_WEBTOON,
-                arguments = listOf(
-                    navArgument("workId") { type = NavType.StringType },
-                    navArgument("chapter") {
-                        type = NavType.IntType
-                        defaultValue = -1
-                    },
-                ),
-            ) { entry ->
-                WebtoonReaderScreen(
-                    workId = entry.arguments?.getString("workId").orEmpty(),
-                    initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable(CapsaRoutes.NEXT_READS) {
-                NextReadsScreen(
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                    onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
-                    onFindInBrowser = { query ->
-                        val searchUrl = "https://standardebooks.org/ebooks?query=${Uri.encode(query)}"
-                        navController.navigate(CapsaRoutes.smartBrowser(searchUrl))
-                    },
-                )
-            }
-
-            composable(
-                route = CapsaRoutes.SMART_BROWSER,
-                arguments = listOf(
-                    navArgument("url") {
-                        type = NavType.StringType
-                        defaultValue = ""
-                    },
-                ),
-            ) { entry ->
-                val rawUrl = entry.arguments?.getString("url").orEmpty()
-                SmartBrowserScreen(
-                    initialUrl = rawUrl.takeIf { it.isNotBlank() },
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                    onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
-                )
-            }
-
-            composable(CapsaRoutes.SOURCES_PLUGINS) {
-                SourcesPluginsScreen(
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable(CapsaRoutes.ACTIVITY_STATS) {
-                ActivityStatsScreen(
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-
-            composable(CapsaRoutes.THEME_STUDIO) {
-                OnboardingThemeScreen(
-                    repository = repository,
-                    isOnboarding = false,
-                    onDone = { navController.popBackStack() },
-                )
-            }
-
-            composable(
-                route = CapsaRoutes.EBOOK_READING_SETTINGS,
-                enterTransition = {
-                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
-                },
-                exitTransition = {
-                    slideOutHorizontally(animationSpec = tween(durationMillis = 220)) { -it / 4 } +
-                        fadeOut(animationSpec = tween(durationMillis = 180))
-                },
-                popEnterTransition = {
-                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { -it / 4 } +
-                        fadeIn(animationSpec = tween(durationMillis = 180))
-                },
-                popExitTransition = {
-                    slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
-                },
+        CoverSharedTransitionHost(modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = CapsaTab.LIBRARY.route,
+                enterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
+                exitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
+                popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
+                popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
+                modifier = Modifier.fillMaxSize(),
             ) {
-                EbookReadingSettingsScreen(
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                    onOpenOfflineDictionaries = {
-                        navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES)
+                composable(CapsaTab.LIBRARY.route) {
+                    ProvideCoverSharedContent {
+                        LibraryScreen(
+                            repository = repository,
+                            onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                            onOpenReader = { work -> openReaderForWork(work) },
+                            onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
+                            onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
+                        )
+                    }
+                }
+
+                composable(CapsaTab.DISCOVER.route) {
+                    DiscoverScreen(
+                        repository = repository,
+                        onOpenSmartBrowser = { url -> navController.navigate(CapsaRoutes.smartBrowser(url)) },
+                        onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
+                        onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
+                        onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                    )
+                }
+
+                composable(CapsaTab.RANKINGS.route) {
+                    RankingsScreen(
+                        repository = repository,
+                        onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                        onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
+                    )
+                }
+
+                composable(CapsaTab.PROFILE.route) {
+                    ProfileSettingsScreen(
+                        repository = repository,
+                        onOpenStats = { navController.navigate(CapsaRoutes.ACTIVITY_STATS) },
+                        onOpenThemeStudio = { navController.navigate(CapsaRoutes.THEME_STUDIO) },
+                        onOpenEbookReadingSettings = {
+                            navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
+                        },
+                        onOpenSecurityGate = { navController.navigate(CapsaRoutes.SECURITY_GATE) },
+                        onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
+                        onOpenDataBackup = { navController.navigate(CapsaRoutes.DATA_BACKUP) },
+                    )
+                }
+
+                composable(
+                    route = CapsaRoutes.WORK_DETAILS,
+                    arguments = listOf(navArgument("workId") { type = NavType.StringType }),
+                ) { entry ->
+                    val workId = entry.arguments?.getString("workId").orEmpty()
+                    ProvideCoverSharedContent {
+                        WorkDetailsScreen(
+                            workId = workId,
+                            repository = repository,
+                            onBack = { navController.popBackStack() },
+                            onOpenReader = { work, chapterIdx -> openReaderForWork(work, chapterIdx) },
+                        )
+                    }
+                }
+
+                composable(
+                    route = CapsaRoutes.READER_BOOK,
+                    arguments = listOf(
+                        navArgument("workId") { type = NavType.StringType },
+                        navArgument("chapter") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        },
+                    ),
+                ) { entry ->
+                    BookReaderScreen(
+                        workId = entry.arguments?.getString("workId").orEmpty(),
+                        initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onOpenEbookReadingSettings = {
+                            navController.navigate(CapsaRoutes.EBOOK_READING_SETTINGS)
+                        },
+                        onOpenDictionaries = { navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES) },
+                    )
+                }
+
+                composable(
+                    route = CapsaRoutes.READER_MANGA,
+                    arguments = listOf(
+                        navArgument("workId") { type = NavType.StringType },
+                        navArgument("chapter") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        },
+                    ),
+                ) { entry ->
+                    MangaReaderScreen(
+                        workId = entry.arguments?.getString("workId").orEmpty(),
+                        initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(
+                    route = CapsaRoutes.READER_WEBTOON,
+                    arguments = listOf(
+                        navArgument("workId") { type = NavType.StringType },
+                        navArgument("chapter") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        },
+                    ),
+                ) { entry ->
+                    WebtoonReaderScreen(
+                        workId = entry.arguments?.getString("workId").orEmpty(),
+                        initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(CapsaRoutes.NEXT_READS) {
+                    NextReadsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                        onFindInBrowser = { query ->
+                            val searchUrl = "https://standardebooks.org/ebooks?query=${Uri.encode(query)}"
+                            navController.navigate(CapsaRoutes.smartBrowser(searchUrl))
+                        },
+                    )
+                }
+
+                composable(
+                    route = CapsaRoutes.SMART_BROWSER,
+                    arguments = listOf(
+                        navArgument("url") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    ),
+                ) { entry ->
+                    val rawUrl = entry.arguments?.getString("url").orEmpty()
+                    SmartBrowserScreen(
+                        initialUrl = rawUrl.takeIf { it.isNotBlank() },
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                    )
+                }
+
+                composable(CapsaRoutes.SOURCES_PLUGINS) {
+                    SourcesPluginsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(CapsaRoutes.ACTIVITY_STATS) {
+                    ActivityStatsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
+                composable(CapsaRoutes.THEME_STUDIO) {
+                    OnboardingThemeScreen(
+                        repository = repository,
+                        isOnboarding = false,
+                        onDone = { navController.popBackStack() },
+                    )
+                }
+
+                composable(
+                    route = CapsaRoutes.EBOOK_READING_SETTINGS,
+                    enterTransition = {
+                        slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
                     },
-                    onOpenStatusBarSettings = {
-                        navController.navigate(CapsaRoutes.READER_STATUS_BAR_SETTINGS)
+                    exitTransition = {
+                        slideOutHorizontally(animationSpec = tween(durationMillis = 220)) { -it / 4 } +
+                            fadeOut(animationSpec = tween(durationMillis = 180))
                     },
-                )
-            }
+                    popEnterTransition = {
+                        slideInHorizontally(animationSpec = tween(durationMillis = 240)) { -it / 4 } +
+                            fadeIn(animationSpec = tween(durationMillis = 180))
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                    },
+                ) {
+                    EbookReadingSettingsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onOpenOfflineDictionaries = {
+                            navController.navigate(CapsaRoutes.OFFLINE_DICTIONARIES)
+                        },
+                        onOpenStatusBarSettings = {
+                            navController.navigate(CapsaRoutes.READER_STATUS_BAR_SETTINGS)
+                        },
+                    )
+                }
 
-            composable(
-                route = CapsaRoutes.READER_STATUS_BAR_SETTINGS,
-                enterTransition = {
-                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
-                },
-                popExitTransition = {
-                    slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
-                },
-            ) {
-                ReaderStatusBarSettingsScreen(
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                )
-            }
+                composable(
+                    route = CapsaRoutes.READER_STATUS_BAR_SETTINGS,
+                    enterTransition = {
+                        slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                    },
+                ) {
+                    ReaderStatusBarSettingsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
 
-            composable(
-                route = CapsaRoutes.OFFLINE_DICTIONARIES,
-                enterTransition = {
-                    slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
-                },
-                popExitTransition = {
-                    slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
-                },
-            ) {
-                OfflineDictionariesSettingsScreen(
-                    onBack = { navController.popBackStack() },
-                )
-            }
+                composable(
+                    route = CapsaRoutes.OFFLINE_DICTIONARIES,
+                    enterTransition = {
+                        slideInHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                    },
+                    popExitTransition = {
+                        slideOutHorizontally(animationSpec = tween(durationMillis = 240)) { it }
+                    },
+                ) {
+                    OfflineDictionariesSettingsScreen(
+                        onBack = { navController.popBackStack() },
+                    )
+                }
 
-            composable(CapsaRoutes.SECURITY_GATE) {
-                SecurityGateScreen(
-                    onBack = { navController.popBackStack() },
-                )
-            }
+                composable(CapsaRoutes.SECURITY_GATE) {
+                    SecurityGateScreen(
+                        onBack = { navController.popBackStack() },
+                    )
+                }
 
-            composable(CapsaRoutes.DATA_BACKUP) {
-                DataTrackersBackupScreen(
-                    repository = repository,
-                    onBack = { navController.popBackStack() },
-                )
+                composable(CapsaRoutes.DATA_BACKUP) {
+                    DataTrackersBackupScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
         }
 

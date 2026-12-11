@@ -12,7 +12,6 @@ data class LibraryUiState(
     val searchQuery: String = "",
     val wishlistCount: Int = 0,
     val continueWork: Work? = null,
-    val continueFormatLabel: String = "READ",
     val allLibraryWorks: List<Work> = emptyList(),
     val searchResults: List<Work> = emptyList(),
     val homeShelfItems: List<LibraryShelfItem> = emptyList(),
@@ -46,7 +45,6 @@ internal fun buildLibraryUiState(
     libraryWorks: List<Work>,
     allWorks: List<Work>,
     wishlistCount: Int,
-    continueFormatLabel: String,
     shelves: List<ReadingCollection>,
     entries: List<CollectionEntry>,
     control: LibraryControlState,
@@ -84,7 +82,6 @@ internal fun buildLibraryUiState(
         searchQuery = control.searchQuery,
         wishlistCount = wishlistCount,
         continueWork = selectContinueWork(libraryWorks),
-        continueFormatLabel = continueFormatLabel,
         allLibraryWorks = libraryWorks,
         searchResults = if (query.isEmpty()) {
             libraryWorks
