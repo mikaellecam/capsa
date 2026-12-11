@@ -14,7 +14,6 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,10 +60,9 @@ internal fun LibraryImportMenuButton(
             )
         }
 
-        DropdownMenu(
+        PopMenu(
             expanded = expanded,
             onDismissRequest = { onExpandChange(false) },
-            containerColor = colors.surface,
         ) {
             if (inCollection) {
                 CollectionMenuItems(

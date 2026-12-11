@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -229,10 +228,10 @@ private fun CollectionOptionsButton(
                 modifier = Modifier.size(18.dp),
             )
         }
-        DropdownMenu(
+        PopMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = colors.surface,
+            alignEnd = false,
         ) {
             DropdownMenuItem(
                 text = { Text(text = "Edit collection", color = colors.onSurface) },
