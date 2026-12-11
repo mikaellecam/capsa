@@ -1,8 +1,9 @@
 package app.capsa.feature.library.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -66,8 +67,8 @@ internal fun PopMenu(
             exit = scaleOut(
                 targetScale = 0.6f,
                 transformOrigin = origin,
-                animationSpec = tween(durationMillis = 160, easing = EaseInCubic),
-            ) + fadeOut(tween(durationMillis = 130)),
+                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+            ) + fadeOut(tween(durationMillis = 100, delayMillis = 40, easing = LinearEasing)),
         ) {
             Surface(
                 modifier = modifier
