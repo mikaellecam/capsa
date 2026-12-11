@@ -27,14 +27,23 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +100,8 @@ internal fun LibraryStickyHeader(
                 CollectionTitleBlock(
                     collection = activeCollection,
                     onNavigateUp = onNavigateUp,
+                    onEdit = onEditCollection,
+                    onDelete = onDeleteCollection,
                     modifier = Modifier.weight(1f),
                 )
             } else {
@@ -133,8 +144,6 @@ internal fun LibraryStickyHeader(
                     onOpenSecurityGate = onOpenSecurityGate,
                     inCollection = inCollection,
                     onAddBooksToCollection = onAddBooksToCollection,
-                    onEditCollection = onEditCollection,
-                    onDeleteCollection = onDeleteCollection,
                 )
             }
         }
@@ -161,6 +170,8 @@ internal fun LibraryStickyHeader(
 private fun CollectionTitleBlock(
     collection: ReadingCollection,
     onNavigateUp: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -176,7 +187,7 @@ private fun CollectionTitleBlock(
                 modifier = Modifier.size(24.dp),
             )
         }
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(
                 text = collection.name,
                 color = colors.onBackground,
@@ -196,6 +207,53 @@ private fun CollectionTitleBlock(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+        }
+        CollectionOptionsButton(onEdit = onEdit, onDelete = onDelete)
+    }
+}
+
+@Composable
+private fun CollectionOptionsButton(
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(32.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = "Collection options",
+                tint = colors.muted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = colors.surface,
+        ) {
+            DropdownMenuItem(
+                text = { Text(text = "Edit collection", color = colors.onSurface) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = colors.muted)
+                },
+                onClick = {
+                    expanded = false
+                    onEdit()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(text = "Delete collection", color = colors.blocked) },
+                leadingIcon = {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.blocked)
+                },
+                onClick = {
+                    expanded = false
+                    onDelete()
+                },
+            )
         }
     }
 }

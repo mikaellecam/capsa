@@ -11,8 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
@@ -43,8 +41,6 @@ internal fun LibraryImportMenuButton(
     modifier: Modifier = Modifier,
     inCollection: Boolean = false,
     onAddBooksToCollection: () -> Unit = {},
-    onEditCollection: () -> Unit = {},
-    onDeleteCollection: () -> Unit = {},
 ) {
     val colors = LocalCapsaColors.current
     Box(modifier = modifier) {
@@ -74,8 +70,6 @@ internal fun LibraryImportMenuButton(
                 CollectionMenuItems(
                     onAddBooks = onAddBooksToCollection,
                     onCreateSubCollection = onCreateCollection,
-                    onEdit = onEditCollection,
-                    onDelete = onDeleteCollection,
                 )
                 HorizontalDivider(color = colors.border)
             }
@@ -185,8 +179,6 @@ internal fun LibraryImportMenuButton(
 private fun CollectionMenuItems(
     onAddBooks: () -> Unit,
     onCreateSubCollection: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
     CollectionMenuItem(Icons.Rounded.LibraryAdd, "Add Books", colors.accent, colors.onSurface, onAddBooks)
@@ -197,8 +189,6 @@ private fun CollectionMenuItems(
         colors.onSurface,
         onCreateSubCollection,
     )
-    CollectionMenuItem(Icons.Rounded.Edit, "Edit Collection", colors.muted, colors.onSurface, onEdit)
-    CollectionMenuItem(Icons.Rounded.DeleteOutline, "Delete Collection", colors.blocked, colors.blocked, onDelete)
 }
 
 @Composable
