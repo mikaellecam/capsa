@@ -2,14 +2,12 @@ package app.capsa.feature.library.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,7 +32,7 @@ import app.capsa.core.designsystem.LocalCapsaColors
 
 /**
  * Anchored dropdown menu that smoothly extends diagonally from the corner nearest its anchor
- * and retracts on dismiss. Place it inside the same `Box` as the anchor, like `DropdownMenu`.
+ * and fades out on dismiss. Place it inside the same `Box` as the anchor, like `DropdownMenu`.
  */
 @Composable
 internal fun PopMenu(
@@ -64,11 +62,7 @@ internal fun PopMenu(
                 transformOrigin = origin,
                 animationSpec = tween(durationMillis = 220, easing = EaseOutCubic),
             ) + fadeIn(tween(durationMillis = 160, easing = EaseOutCubic)),
-            exit = scaleOut(
-                targetScale = 0.6f,
-                transformOrigin = origin,
-                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-            ) + fadeOut(tween(durationMillis = 130, delayMillis = 60, easing = LinearEasing)),
+            exit = fadeOut(tween(durationMillis = 120, easing = LinearEasing)),
         ) {
             Surface(
                 modifier = modifier
