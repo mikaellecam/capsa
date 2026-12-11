@@ -36,7 +36,6 @@ import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 import app.capsa.feature.library.formatRatingCompact
-import app.capsa.feature.library.shortBadge
 
 @Composable
 internal fun LibraryCoverGridCard(
@@ -59,7 +58,7 @@ internal fun LibraryCoverGridCard(
                 author = work.authors.firstOrNull(),
                 coverLocalPath = work.coverLocalPath,
                 coverRemoteUrl = work.coverRemoteUrl,
-                formatBadge = work.mediaType.shortBadge(),
+                formatBadge = null,
                 modifier = Modifier.fillMaxWidth(),
             )
 

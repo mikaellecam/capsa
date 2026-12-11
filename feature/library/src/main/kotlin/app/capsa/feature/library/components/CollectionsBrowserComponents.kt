@@ -15,21 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CollectionsBookmark
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
-import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.Work
 import app.capsa.feature.library.CollectionNodeSummary
 
@@ -217,176 +207,6 @@ private fun MosaicTile(
             modifier = modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(6.dp)),
-        )
-    }
-}
-
-@Composable
-internal fun CollectionBrowserHeader(
-    breadcrumbs: List<ReadingCollection>,
-    activeCollection: ReadingCollection?,
-    rootLabel: String,
-    onNavigateToCollection: (String?) -> Unit,
-    onCreateSubCollection: () -> Unit,
-    onManageBooksInCollection: () -> Unit,
-    onEditCollection: () -> Unit,
-    onDeleteCollection: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalCapsaColors.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (activeCollection != null) {
-                IconButton(
-                    onClick = { onNavigateToCollection(activeCollection.parentCollectionId) },
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Parent collection",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-            LazyRow(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                item(key = "root_crumb") {
-                    Text(
-                        text = rootLabel,
-                        color = if (breadcrumbs.isEmpty()) colors.onSurface else colors.accent,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (breadcrumbs.isEmpty()) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onNavigateToCollection(null) }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
-                    )
-                }
-                items(breadcrumbs, key = { it.id }) { crumb ->
-                    val isLast = crumb.id == breadcrumbs.lastOrNull()?.id
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.muted,
-                            modifier = Modifier.size(15.dp),
-                        )
-                        Text(
-                            text = crumb.name,
-                            color = if (isLast) colors.onSurface else colors.accent,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onNavigateToCollection(crumb.id) }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        activeCollection?.description?.takeIf { it.isNotBlank() }?.let { desc ->
-            Text(
-                text = desc,
-                color = colors.muted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CollectionHeaderActionChip(
-                icon = Icons.Rounded.CreateNewFolder,
-                label = if (activeCollection == null) "New Collection" else "Sub-collection",
-                emphasized = activeCollection == null,
-                onClick = onCreateSubCollection,
-            )
-            if (activeCollection != null) {
-                CollectionHeaderActionChip(
-                    icon = Icons.Rounded.LibraryAdd,
-                    label = "Add Books",
-                    emphasized = true,
-                    onClick = onManageBooksInCollection,
-                )
-                IconButton(onClick = onEditCollection, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Edit collection",
-                        tint = colors.muted,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                IconButton(onClick = onDeleteCollection, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete collection",
-                        tint = colors.blocked,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CollectionHeaderActionChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    emphasized: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = LocalCapsaColors.current
-    Row(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(if (emphasized) colors.accent else colors.surfaceHigh)
-            .border(
-                width = 0.75.dp,
-                color = if (emphasized) colors.accent else colors.border,
-                shape = CircleShape,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (emphasized) colors.onAccent else colors.onSurface,
-            modifier = Modifier.size(15.dp),
-        )
-        Text(
-            text = label,
-            color = if (emphasized) colors.onAccent else colors.onSurface,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
         )
     }
 }

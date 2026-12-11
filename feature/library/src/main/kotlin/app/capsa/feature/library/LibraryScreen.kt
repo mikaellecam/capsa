@@ -29,9 +29,11 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +60,6 @@ import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.Work
-import app.capsa.feature.library.components.CollectionBrowserHeader
 import app.capsa.feature.library.components.CollectionFolderCard
 import app.capsa.feature.library.components.ContinueReadingHeroCard
 import app.capsa.feature.library.components.DraggableShelfCardSlot
@@ -109,6 +110,7 @@ fun LibraryScreen(
     var createParentId by remember { mutableStateOf<String?>(null) }
     var pendingDragCollection by remember { mutableStateOf<PendingDragCollection?>(null) }
     var showAddWorksDialog by remember { mutableStateOf(false) }
+    var showDeleteCollectionConfirm by remember { mutableStateOf(false) }
 
     BackHandler(enabled = uiState.activeCollectionId != null) {
         viewModel.navigateUpCollection()
@@ -159,6 +161,25 @@ fun LibraryScreen(
                 importMenuExpanded = false
                 onOpenSecurityGate()
             },
+            activeCollection = uiState.activeCollection,
+            onNavigateUp = viewModel::navigateUpCollection,
+            onAddBooksToCollection = {
+                importMenuExpanded = false
+                showAddWorksDialog = true
+            },
+            onEditCollection = {
+                importMenuExpanded = false
+                uiState.activeCollection?.let { active ->
+                    editingCollection = active
+                    pendingDragCollection = null
+                    createParentId = active.parentCollectionId
+                    showCreateCollectionDialog = true
+                }
+            },
+            onDeleteCollection = {
+                importMenuExpanded = false
+                showDeleteCollectionConfirm = true
+            },
         )
 
         Box(modifier = Modifier.weight(1f)) {
@@ -166,23 +187,6 @@ fun LibraryScreen(
                 uiState = uiState,
                 onClearSearch = viewModel::clearSearch,
                 onOpenCollection = viewModel::openCollection,
-                onCreateCollection = { parentId ->
-                    editingCollection = null
-                    pendingDragCollection = null
-                    createParentId = parentId
-                    showCreateCollectionDialog = true
-                },
-                onEditActiveCollection = {
-                    val active = uiState.activeCollection ?: return@LibraryContentGrid
-                    editingCollection = active
-                    pendingDragCollection = null
-                    createParentId = active.parentCollectionId
-                    showCreateCollectionDialog = true
-                },
-                onDeleteActiveCollection = {
-                    uiState.activeCollection?.let(viewModel::deleteCollection)
-                },
-                onAddWorksToActiveCollection = { showAddWorksDialog = true },
                 onCommitDrop = { result ->
                     handleLibraryDrop(
                         result = result,
@@ -273,6 +277,33 @@ fun LibraryScreen(
             onDismiss = { showAddWorksDialog = false },
         )
     }
+
+    if (showDeleteCollectionConfirm && activeCol != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteCollectionConfirm = false },
+            containerColor = colors.surface,
+            title = { Text(text = "Delete \"${activeCol.name}\"?", color = colors.onSurface) },
+            text = {
+                Text(
+                    text = "The collection is removed. Books inside stay in your library.",
+                    color = colors.muted,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteCollectionConfirm = false
+                        viewModel.deleteCollection(activeCol)
+                    },
+                ) { Text(text = "Delete", color = colors.blocked) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteCollectionConfirm = false }) {
+                    Text(text = "Cancel", color = colors.onSurface)
+                }
+            },
+        )
+    }
 }
 
 private fun handleLibraryDrop(
@@ -330,10 +361,6 @@ private fun LibraryContentGrid(
     uiState: LibraryUiState,
     onClearSearch: () -> Unit,
     onOpenCollection: (String?) -> Unit,
-    onCreateCollection: (String?) -> Unit,
-    onEditActiveCollection: () -> Unit,
-    onDeleteActiveCollection: () -> Unit,
-    onAddWorksToActiveCollection: () -> Unit,
     onCommitDrop: (LibraryDragResult) -> Unit,
     onOpenWork: (String) -> Unit,
     onOpenReader: (Work) -> Unit,
@@ -417,10 +444,6 @@ private fun LibraryContentGrid(
                     displayedItems = displayedDraggableItems,
                     dragState = dragState,
                     onOpenCollection = onOpenCollection,
-                    onCreateCollection = onCreateCollection,
-                    onEditActiveCollection = onEditActiveCollection,
-                    onDeleteActiveCollection = onDeleteActiveCollection,
-                    onAddWorksToActiveCollection = onAddWorksToActiveCollection,
                     onOpenWork = onOpenWork,
                 )
             } else {
@@ -487,27 +510,8 @@ private fun LazyGridScope.libraryCollectionSection(
     displayedItems: List<LibraryShelfItem>,
     dragState: LibraryDragDropState,
     onOpenCollection: (String?) -> Unit,
-    onCreateCollection: (String?) -> Unit,
-    onEditActiveCollection: () -> Unit,
-    onDeleteActiveCollection: () -> Unit,
-    onAddWorksToActiveCollection: () -> Unit,
     onOpenWork: (String) -> Unit,
 ) {
-    item(
-        key = "collection_browser_header",
-        span = { GridItemSpan(maxLineSpan) },
-    ) {
-        CollectionBrowserHeader(
-            breadcrumbs = uiState.collectionBreadcrumbs,
-            activeCollection = uiState.activeCollection,
-            rootLabel = "Library",
-            onNavigateToCollection = onOpenCollection,
-            onCreateSubCollection = { onCreateCollection(uiState.activeCollectionId) },
-            onManageBooksInCollection = onAddWorksToActiveCollection,
-            onEditCollection = onEditActiveCollection,
-            onDeleteCollection = onDeleteActiveCollection,
-        )
-    }
     if (displayedItems.isEmpty()) {
         item(
             key = "collections_empty_hint",

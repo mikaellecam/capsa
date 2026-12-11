@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Close
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.Work
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -63,8 +65,14 @@ internal fun LibraryStickyHeader(
     onCreateCollection: () -> Unit,
     onOpenSecurityGate: () -> Unit,
     modifier: Modifier = Modifier,
+    activeCollection: ReadingCollection? = null,
+    onNavigateUp: () -> Unit = {},
+    onAddBooksToCollection: () -> Unit = {},
+    onEditCollection: () -> Unit = {},
+    onDeleteCollection: () -> Unit = {},
 ) {
     val colors = LocalCapsaColors.current
+    val inCollection = activeCollection != null
 
     Column(
         modifier = modifier
@@ -75,30 +83,40 @@ internal fun LibraryStickyHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+                .padding(start = if (inCollection) 6.dp else 18.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "Capsa",
-                color = colors.onBackground,
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.8).sp,
-                ),
-            )
+            if (activeCollection != null) {
+                CollectionTitleBlock(
+                    collection = activeCollection,
+                    onNavigateUp = onNavigateUp,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Text(
+                    text = "Capsa",
+                    color = colors.onBackground,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.8).sp,
+                    ),
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                IconButton(onClick = onToggleSearch) {
-                    Icon(
-                        imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = if (searchExpanded) "Close search" else "Search library",
-                        tint = if (searchExpanded) colors.accent else colors.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+                if (!inCollection) {
+                    IconButton(onClick = onToggleSearch) {
+                        Icon(
+                            imageVector = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                            contentDescription = if (searchExpanded) "Close search" else "Search library",
+                            tint = if (searchExpanded) colors.accent else colors.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
 
                 WishlistBadgeButton(
@@ -113,12 +131,16 @@ internal fun LibraryStickyHeader(
                     onWatchSafFolder = onWatchSafFolder,
                     onCreateCollection = onCreateCollection,
                     onOpenSecurityGate = onOpenSecurityGate,
+                    inCollection = inCollection,
+                    onAddBooksToCollection = onAddBooksToCollection,
+                    onEditCollection = onEditCollection,
+                    onDeleteCollection = onDeleteCollection,
                 )
             }
         }
 
         AnimatedVisibility(
-            visible = searchExpanded,
+            visible = searchExpanded && !inCollection,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
@@ -132,6 +154,49 @@ internal fun LibraryStickyHeader(
             thickness = 0.75.dp,
             color = colors.border.copy(alpha = 0.7f),
         )
+    }
+}
+
+@Composable
+private fun CollectionTitleBlock(
+    collection: ReadingCollection,
+    onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onNavigateUp) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Back",
+                tint = colors.onBackground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = collection.name,
+                color = colors.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.4).sp,
+                ),
+            )
+            collection.description?.takeIf { it.isNotBlank() }?.let { description ->
+                Text(
+                    text = description,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
     }
 }
 

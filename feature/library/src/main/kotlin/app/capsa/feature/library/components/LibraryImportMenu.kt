@@ -11,6 +11,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.DropdownMenu
@@ -23,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
@@ -36,6 +41,10 @@ internal fun LibraryImportMenuButton(
     onCreateCollection: () -> Unit,
     onOpenSecurityGate: () -> Unit,
     modifier: Modifier = Modifier,
+    inCollection: Boolean = false,
+    onAddBooksToCollection: () -> Unit = {},
+    onEditCollection: () -> Unit = {},
+    onDeleteCollection: () -> Unit = {},
 ) {
     val colors = LocalCapsaColors.current
     Box(modifier = modifier) {
@@ -61,6 +70,15 @@ internal fun LibraryImportMenuButton(
             onDismissRequest = { onExpandChange(false) },
             containerColor = colors.surface,
         ) {
+            if (inCollection) {
+                CollectionMenuItems(
+                    onAddBooks = onAddBooksToCollection,
+                    onCreateSubCollection = onCreateCollection,
+                    onEdit = onEditCollection,
+                    onDelete = onDeleteCollection,
+                )
+                HorizontalDivider(color = colors.border)
+            }
             DropdownMenuItem(
                 text = {
                     Column {
@@ -113,32 +131,34 @@ internal fun LibraryImportMenuButton(
                 },
                 onClick = onWatchSafFolder,
             )
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(
-                            text = "New Collection",
-                            color = colors.onSurface,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
+            if (!inCollection) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                text = "New Collection",
+                                color = colors.onSurface,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                            )
+                            Text(
+                                text = "Group sagas, genres & nested collections",
+                                color = colors.muted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.CollectionsBookmark,
+                            contentDescription = null,
+                            tint = colors.accent,
                         )
-                        Text(
-                            text = "Group sagas, genres & nested collections",
-                            color = colors.muted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.CollectionsBookmark,
-                        contentDescription = null,
-                        tint = colors.accent,
-                    )
-                },
-                onClick = onCreateCollection,
-            )
+                    },
+                    onClick = onCreateCollection,
+                )
+            }
             HorizontalDivider(color = colors.border)
             DropdownMenuItem(
                 text = {
@@ -159,4 +179,45 @@ internal fun LibraryImportMenuButton(
             )
         }
     }
+}
+
+@Composable
+private fun CollectionMenuItems(
+    onAddBooks: () -> Unit,
+    onCreateSubCollection: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    CollectionMenuItem(Icons.Rounded.LibraryAdd, "Add Books", colors.accent, colors.onSurface, onAddBooks)
+    CollectionMenuItem(
+        Icons.Rounded.CreateNewFolder,
+        "New Sub-collection",
+        colors.accent,
+        colors.onSurface,
+        onCreateSubCollection,
+    )
+    CollectionMenuItem(Icons.Rounded.Edit, "Edit Collection", colors.muted, colors.onSurface, onEdit)
+    CollectionMenuItem(Icons.Rounded.DeleteOutline, "Delete Collection", colors.blocked, colors.blocked, onDelete)
+}
+
+@Composable
+private fun CollectionMenuItem(
+    icon: ImageVector,
+    label: String,
+    iconTint: Color,
+    textColor: Color,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = {
+            Text(
+                text = label,
+                color = textColor,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        },
+        leadingIcon = { Icon(imageVector = icon, contentDescription = null, tint = iconTint) },
+        onClick = onClick,
+    )
 }
