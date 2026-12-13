@@ -4,27 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +51,6 @@ import app.capsa.core.model.WorkSource
 import app.capsa.feature.library.displayLabel
 import app.capsa.feature.library.formatRatingCompact
 import app.capsa.feature.library.shortBadge
-import kotlin.math.roundToInt
 
 @Composable
 internal fun WorkDetailsTopBar(
@@ -135,7 +128,6 @@ internal fun WorkDetailsTopBar(
 }
 
 private val HeroCoverWidth = 122.dp
-private val HeroCoverHeight = 183.dp
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -148,7 +140,6 @@ internal fun WorkDetailsHeroSection(
     onCoverClick: () -> Unit,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
-    onOpenProgressDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -183,55 +174,43 @@ internal fun WorkDetailsHeroSection(
         )
 
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = HeroCoverHeight),
-            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = work.title,
-                    color = colors.onBackground,
-                    style = MaterialTheme.typography.headlineMedium,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Text(
-                    text = authorLine,
-                    color = colors.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    MetadataPill(
-                        label = work.status.displayLabel(),
-                        containerColor = colors.surfaceHigh,
-                        contentColor = colors.accent,
-                        borderColor = colors.borderStrong,
-                        trailingIcon = Icons.Rounded.KeyboardArrowDown,
-                        onClick = onOpenStatusPicker,
-                    )
-
-                    RatingMetadataPill(
-                        personalRating = work.personalRating,
-                        onClick = onOpenRatingDialog,
-                    )
-                }
-            }
-
-            WorkHeroProgress(
-                work = work,
-                onClick = onOpenProgressDialog,
+            Text(
+                text = work.title,
+                color = colors.onBackground,
+                style = MaterialTheme.typography.headlineMedium,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
+
+            Text(
+                text = authorLine,
+                color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MetadataPill(
+                    label = work.status.displayLabel(),
+                    containerColor = colors.surfaceHigh,
+                    contentColor = colors.accent,
+                    borderColor = colors.borderStrong,
+                    trailingIcon = Icons.Rounded.KeyboardArrowDown,
+                    onClick = onOpenStatusPicker,
+                )
+
+                RatingMetadataPill(
+                    personalRating = work.personalRating,
+                    onClick = onOpenRatingDialog,
+                )
+            }
         }
     }
 }
@@ -251,87 +230,6 @@ private fun RatingMetadataPill(
         leadingIcon = if (hasRating) Icons.Rounded.Star else Icons.Outlined.StarOutline,
         onClick = onClick,
     )
-}
-
-@Composable
-private fun WorkHeroProgress(
-    work: Work,
-    onClick: () -> Unit,
-) {
-    val colors = LocalCapsaColors.current
-    val progress = work.progressPercent.coerceIn(0f, 1f)
-    val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f
-    val barColor = if (isCompleted) colors.verified else colors.accent
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(colors.surfaceLow)
-            .border(
-                width = 0.75.dp,
-                color = if (isCompleted) colors.verified.copy(alpha = 0.35f) else colors.border,
-                shape = RoundedCornerShape(10.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = when {
-                    isCompleted -> "Completed"
-                    !work.currentChapterLabel.isNullOrBlank() -> work.currentChapterLabel!!
-                    progress > 0f -> "In progress"
-                    else -> "Not started"
-                },
-                color = if (isCompleted) colors.verified else colors.muted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "${(progress * 100f).roundToInt()}%",
-                    color = if (isCompleted) colors.verified else colors.onSurface,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
-                Icon(
-                    imageVector = Icons.Rounded.Edit,
-                    contentDescription = "Edit progress",
-                    tint = colors.muted,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceHighest),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction = progress)
-                    .height(5.dp)
-                    .clip(CircleShape)
-                    .background(barColor),
-            )
-        }
-    }
 }
 
 @Composable

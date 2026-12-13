@@ -362,7 +362,6 @@ private fun WorkDetailsBody(
                 onCoverClick = onOpenCoverZoom,
                 onOpenStatusPicker = onOpenStatusPicker,
                 onOpenRatingDialog = onOpenRatingDialog,
-                onOpenProgressDialog = onOpenProgressDialog,
             )
         }
 
@@ -371,6 +370,7 @@ private fun WorkDetailsBody(
 
         item(key = "actions_section") {
             WorkDetailsActionsSection(
+                work = work,
                 hasStarted = uiState.hasStarted,
                 onPrimaryAction = {
                     if (uiState.sources.isNotEmpty()) {
@@ -379,6 +379,7 @@ private fun WorkDetailsBody(
                         onImportFile()
                     }
                 },
+                onOpenProgressDialog = onOpenProgressDialog,
             )
         }
 
