@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -126,17 +127,22 @@ internal fun WorkDetailsTopBar(
 }
 
 private val HeroCoverWidth = 122.dp
+private val HeroCoverHeight = 183.dp
 
 @Composable
 internal fun WorkDetailsHeroSection(
     work: Work,
     primarySource: WorkSource?,
+    hasStarted: Boolean,
+    showActions: Boolean,
     hideCoverForZoom: Boolean,
     showFormatBadge: Boolean,
     onCoverBoundsChanged: (Rect) -> Unit,
     onCoverClick: () -> Unit,
+    onPrimaryAction: () -> Unit,
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
+    onOpenProgressDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -171,28 +177,31 @@ internal fun WorkDetailsHeroSection(
         )
 
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = HeroCoverHeight),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = work.title,
-                color = colors.onBackground,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Text(
-                text = authorLine,
-                color = colors.muted,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
             Column(
+                modifier = Modifier.padding(bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Text(
+                    text = work.title,
+                    color = colors.onBackground,
+                    style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Text(
+                    text = authorLine,
+                    color = colors.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
                 RatingMetadataPill(
                     personalRating = work.personalRating,
                     onClick = onOpenRatingDialog,
@@ -205,6 +214,15 @@ internal fun WorkDetailsHeroSection(
                     borderColor = colors.borderStrong,
                     trailingIcon = Icons.Rounded.KeyboardArrowDown,
                     onClick = onOpenStatusPicker,
+                )
+            }
+
+            if (showActions) {
+                WorkDetailsActionsSection(
+                    work = work,
+                    hasStarted = hasStarted,
+                    onPrimaryAction = onPrimaryAction,
+                    onOpenProgressDialog = onOpenProgressDialog,
                 )
             }
         }

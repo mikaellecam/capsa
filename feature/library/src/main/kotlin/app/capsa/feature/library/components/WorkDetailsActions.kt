@@ -45,7 +45,7 @@ internal fun WorkDetailsActionsSection(
 
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WorkProgressCard(
@@ -56,7 +56,7 @@ internal fun WorkDetailsActionsSection(
 
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(46.dp)
                 .clip(CircleShape)
                 .background(colors.accent)
                 .clickable(onClick = onPrimaryAction),
@@ -66,7 +66,7 @@ internal fun WorkDetailsActionsSection(
                 imageVector = Icons.Rounded.PlayArrow,
                 contentDescription = if (hasStarted) "Continue Reading" else "Start Reading",
                 tint = colors.onAccent,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(22.dp),
             )
         }
     }
@@ -82,11 +82,11 @@ private fun WorkProgressCard(
     val progress = work.progressPercent.coerceIn(0f, 1f)
     val isCompleted = work.status == ReadingStatus.COMPLETED || progress >= 0.999f
     val barColor = if (isCompleted) colors.verified else colors.accent
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
 
     Column(
         modifier = modifier
-            .height(52.dp)
+            .height(46.dp)
             .clip(shape)
             .background(colors.surfaceLow)
             .border(
@@ -95,7 +95,7 @@ private fun WorkProgressCard(
                 shape = shape,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
