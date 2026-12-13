@@ -108,6 +108,7 @@ internal class BookReaderViewModel(
 
     private var initialProgressCaptured = preloadedSession != null
     private var initialProgressFraction = preloadedSession?.work?.progressPercent ?: 0f
+    private var highWaterProgress = initialProgressFraction
     private var latestWork: Work? = preloadedSession?.work
     private var latestDbChapters: List<Chapter> = preloadedSession?.dbChapters.orEmpty()
     private var latestAnnotations: List<Annotation> = preloadedSession?.annotations.orEmpty()
@@ -249,8 +250,10 @@ internal class BookReaderViewModel(
         }
         val state = _uiState.value
         if (state.activeContent !is ActiveBookContent.Loading && latestWork != null) {
+            val prevHighWater = highWaterProgress
+            highWaterProgress = maxOf(highWaterProgress, state.overallProgressFraction)
             viewModelScope.launch {
-                BookReaderPersistence.saveLightweightProgress(
+                val updated = BookReaderPersistence.saveLightweightProgress(
                     repository = repository,
                     workId = workId,
                     chapter = latestDbChapters.getOrNull(state.currentIndex),
@@ -258,8 +261,10 @@ internal class BookReaderViewModel(
                     virtualPageIndex = safePage,
                     totalVirtualPages = safeTotal,
                     progress = state.overallProgressFraction,
+                    currentWorkProgress = prevHighWater,
                     unitLabel = state.unitLabel,
                 )
+                if (updated != null) updateCachedChapter(updated)
             }
         }
     }
@@ -327,6 +332,7 @@ internal class BookReaderViewModel(
             workId = workId,
             sessionStartMs = sessionStartMs,
             initialProgressFraction = initialProgressFraction,
+            currentWorkProgress = highWaterProgress,
             mediaType = latestWork?.mediaType ?: MediaType.BOOK,
             matchingChapter = latestDbChapters.getOrNull(state.currentIndex),
             state = state,
@@ -447,6 +453,7 @@ internal class BookReaderViewModel(
         latestDbChapters = input.dbChapters
         if (!initialProgressCaptured && input.work != null) {
             initialProgressFraction = input.work.progressPercent
+            highWaterProgress = maxOf(highWaterProgress, input.work.progressPercent)
             initialProgressCaptured = true
         }
 
@@ -565,9 +572,11 @@ internal class BookReaderViewModel(
     ) {
         if (content !is ActiveBookContent.Loading && latestWork != null) {
             val progress = computeOverallProgress(safeIndex, totalUnits, 0f, content)
+            val prevHighWater = highWaterProgress
+            highWaterProgress = maxOf(highWaterProgress, progress)
             viewModelScope.launch {
                 if (content is ActiveBookContent.Pdf) {
-                    BookReaderPersistence.saveLightweightProgress(
+                    val updated = BookReaderPersistence.saveLightweightProgress(
                         repository = repository,
                         workId = workId,
                         chapter = latestDbChapters.getOrNull(safeIndex),
@@ -575,9 +584,11 @@ internal class BookReaderViewModel(
                         virtualPageIndex = 0,
                         totalVirtualPages = totalUnits.coerceAtLeast(1),
                         progress = progress,
+                        currentWorkProgress = prevHighWater,
                         unitLabel = unitLabel,
                     )
-                } else {
+                    if (updated != null) updateCachedChapter(updated)
+                } else if (progress > prevHighWater) {
                     repository.updateWorkProgress(workId, progress, unitLabel)
                 }
             }
@@ -611,6 +622,12 @@ internal class BookReaderViewModel(
             latestHighlights = bundle.highlights
             skipNextHighlightHtmlRebuild = false
             _uiState.update { it.copy(styledHtml = bundle.styledHtml) }
+        }
+    }
+
+    private fun updateCachedChapter(updated: Chapter) {
+        latestDbChapters = latestDbChapters.map { existing ->
+            if (existing.id == updated.id) updated else existing
         }
     }
 

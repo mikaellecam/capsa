@@ -46,6 +46,7 @@ class MangaReaderViewModel(
     private var pagesTurnedInSession: Int = 0
     private var lastTrackedPage: Int = 0
     private val sessionRecorded = AtomicBoolean(false)
+    private var highWaterProgress: Float = 0f
 
     init {
         observeWorkAndChapters()
@@ -57,6 +58,9 @@ class MangaReaderViewModel(
         viewModelScope.launch {
             repository.observeWork(workId).collect { work ->
                 latestWork = work
+                if (work != null) {
+                    highWaterProgress = maxOf(highWaterProgress, work.progressPercent)
+                }
                 recomputeDerivedState(syncPager = false)
             }
         }
@@ -180,9 +184,17 @@ class MangaReaderViewModel(
             chapterFraction.coerceIn(0f, 1f)
         }
         val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Chapter 1"
+        val shouldUpdateChapter = chapter != null &&
+            !chapter.isRead &&
+            (pageNumber > chapter.currentPage || pageNumber >= totalPages || chapter.lastReadAt == null)
+        val shouldUpdateWork = overallFraction > highWaterProgress
+        if (shouldUpdateWork) {
+            highWaterProgress = overallFraction
+        }
+        if (!shouldUpdateChapter && !shouldUpdateWork) return
 
         viewModelScope.launch {
-            if (chapter != null) {
+            if (shouldUpdateChapter && chapter != null) {
                 repository.updateChapterProgress(
                     chapterId = chapter.id,
                     currentPage = pageNumber,
@@ -190,11 +202,13 @@ class MangaReaderViewModel(
                     progressLocator = "page:$pageNumber/$totalPages",
                 )
             }
-            repository.updateWorkProgress(
-                workId = workId,
-                progressPercent = overallFraction,
-                chapterLabel = chapterLabel,
-            )
+            if (shouldUpdateWork) {
+                repository.updateWorkProgress(
+                    workId = workId,
+                    progressPercent = overallFraction,
+                    chapterLabel = chapterLabel,
+                )
+            }
         }
     }
 

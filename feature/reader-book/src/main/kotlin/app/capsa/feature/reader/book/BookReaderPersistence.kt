@@ -76,6 +76,31 @@ internal object BookReaderPersistence {
         repository.upsertAnnotation(record)
     }
 
+    internal fun resolveAdvancedChapter(
+        chapter: Chapter,
+        unitLabel: String,
+        safeIndex: Int,
+        safePageNum: Int,
+        safeTotal: Int,
+        progress: Float,
+        now: Long,
+    ): Chapter? {
+        if (chapter.isRead) return null
+        val advancing = safePageNum > chapter.currentPage ||
+            safePageNum >= safeTotal ||
+            chapter.lastReadAt == null
+        if (!advancing) return null
+        return chapter.copy(
+            title = unitLabel.ifBlank { chapter.title },
+            pageCount = safeTotal,
+            currentPage = safePageNum.coerceAtLeast(chapter.currentPage),
+            isRead = safePageNum >= safeTotal,
+            progressLocator = buildLocatorJson(safeIndex + 1, progress),
+            lastReadAt = now,
+            updatedAt = now,
+        )
+    }
+
     internal suspend fun saveLightweightProgress(
         repository: CapsaRepository,
         workId: String,
@@ -84,27 +109,26 @@ internal object BookReaderPersistence {
         virtualPageIndex: Int,
         totalVirtualPages: Int,
         progress: Float,
+        currentWorkProgress: Float,
         unitLabel: String,
-    ) {
-        repository.updateWorkProgress(workId, progress, unitLabel)
-        if (chapter != null) {
-            val safeTotal = totalVirtualPages.coerceAtLeast(1)
-            val safePageNum = (virtualPageIndex + 1).coerceIn(1, safeTotal)
-            val now = System.currentTimeMillis()
-            repository.upsertChapters(
-                listOf(
-                    chapter.copy(
-                        title = unitLabel.ifBlank { chapter.title },
-                        pageCount = safeTotal,
-                        currentPage = safePageNum,
-                        isRead = safePageNum >= safeTotal,
-                        progressLocator = buildLocatorJson(safeIndex + 1, progress),
-                        lastReadAt = now,
-                        updatedAt = now,
-                    ),
-                ),
-            )
+    ): Chapter? {
+        if (progress > currentWorkProgress) {
+            repository.updateWorkProgress(workId, progress, unitLabel)
         }
+        if (chapter == null) return null
+        val safeTotal = totalVirtualPages.coerceAtLeast(1)
+        val safePageNum = (virtualPageIndex + 1).coerceIn(1, safeTotal)
+        val updated = resolveAdvancedChapter(
+            chapter = chapter,
+            unitLabel = unitLabel,
+            safeIndex = safeIndex,
+            safePageNum = safePageNum,
+            safeTotal = safeTotal,
+            progress = progress,
+            now = System.currentTimeMillis(),
+        ) ?: return null
+        repository.upsertChapters(listOf(updated))
+        return updated
     }
 
     internal suspend fun syncEpubChaptersMetadata(
@@ -145,6 +169,7 @@ internal object BookReaderPersistence {
         workId: String,
         sessionStartMs: Long,
         initialProgressFraction: Float,
+        currentWorkProgress: Float,
         mediaType: MediaType,
         matchingChapter: Chapter?,
         state: BookReaderUiState,
@@ -159,20 +184,22 @@ internal object BookReaderPersistence {
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
-                repository.updateWorkProgress(workId, progressToSave, state.unitLabel)
-                if (matchingChapter != null) {
-                    repository.upsertChapters(
-                        listOf(
-                            matchingChapter.copy(
-                                pageCount = safeTotalPages,
-                                currentPage = safePageNum,
-                                isRead = safePageNum >= safeTotalPages,
-                                progressLocator = buildLocatorJson(indexToSave + 1, progressToSave),
-                                lastReadAt = endedAt,
-                                updatedAt = endedAt,
-                            ),
-                        ),
+                if (progressToSave > currentWorkProgress) {
+                    repository.updateWorkProgress(workId, progressToSave, state.unitLabel)
+                }
+                val updatedChapter = matchingChapter?.let {
+                    resolveAdvancedChapter(
+                        chapter = it,
+                        unitLabel = state.unitLabel.ifBlank { it.title },
+                        safeIndex = indexToSave,
+                        safePageNum = safePageNum,
+                        safeTotal = safeTotalPages,
+                        progress = progressToSave,
+                        now = endedAt,
                     )
+                }
+                if (updatedChapter != null) {
+                    repository.upsertChapters(listOf(updatedChapter))
                 }
                 repository.recordSession(
                     ReadingSession(

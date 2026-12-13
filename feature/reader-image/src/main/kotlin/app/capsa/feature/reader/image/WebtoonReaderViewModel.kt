@@ -44,6 +44,7 @@ class WebtoonReaderViewModel(
     private var initialProgressSnapshot: Float? = null
     private var maxProgressReached: Float = 0f
     private val sessionRecorded = AtomicBoolean(false)
+    private var highWaterProgress: Float = 0f
 
     init {
         observeWorkAndChapters()
@@ -55,6 +56,9 @@ class WebtoonReaderViewModel(
         viewModelScope.launch {
             repository.observeWork(workId).collect { work ->
                 latestWork = work
+                if (work != null) {
+                    highWaterProgress = maxOf(highWaterProgress, work.progressPercent)
+                }
                 recomputeDerivedState(forceScrollSync = false)
             }
         }
@@ -182,9 +186,17 @@ class WebtoonReaderViewModel(
             episodeProgress.coerceIn(0f, 1f)
         }
         val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Episode 1"
+        val shouldUpdateChapter = chapter != null &&
+            !chapter.isRead &&
+            (currentStripNumber > chapter.currentPage || reachedEnd || chapter.lastReadAt == null)
+        val shouldUpdateWork = overallFraction > highWaterProgress
+        if (shouldUpdateWork) {
+            highWaterProgress = overallFraction
+        }
+        if (!shouldUpdateChapter && !shouldUpdateWork) return
 
         viewModelScope.launch {
-            if (chapter != null) {
+            if (shouldUpdateChapter && chapter != null) {
                 repository.updateChapterProgress(
                     chapterId = chapter.id,
                     currentPage = currentStripNumber,
@@ -192,11 +204,13 @@ class WebtoonReaderViewModel(
                     progressLocator = "strip:$currentStripNumber/$stripCount",
                 )
             }
-            repository.updateWorkProgress(
-                workId = workId,
-                progressPercent = overallFraction,
-                chapterLabel = chapterLabel,
-            )
+            if (shouldUpdateWork) {
+                repository.updateWorkProgress(
+                    workId = workId,
+                    progressPercent = overallFraction,
+                    chapterLabel = chapterLabel,
+                )
+            }
         }
     }
 
