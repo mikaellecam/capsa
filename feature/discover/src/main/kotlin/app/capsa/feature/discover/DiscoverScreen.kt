@@ -48,8 +48,7 @@ fun DiscoverScreen(
     val colors = LocalCapsaColors.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var skippedOnboarding by rememberSaveable { mutableStateOf(false) }
-    val showGuidedChooser = uiState.existingWorkByKey.isEmpty() &&
-        !skippedOnboarding &&
+    val showGuidedChooser = !skippedOnboarding &&
         !searchExpanded &&
         uiState.searchQuery.isBlank()
 
