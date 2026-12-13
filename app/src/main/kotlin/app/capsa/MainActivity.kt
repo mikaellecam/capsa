@@ -250,7 +250,7 @@ private fun CapsaAppRoot(
                 enterTransition = { fadeIn(animationSpec = tween(durationMillis = 160)) },
                 exitTransition = { ExitTransition.None },
                 popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 160)) },
-                popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
+                popExitTransition = { ExitTransition.None },
                 modifier = Modifier.fillMaxSize(),
             ) {
                 composable(CapsaTab.LIBRARY.route) {
