@@ -1,7 +1,6 @@
 package app.capsa.feature.library
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import app.capsa.core.database.CapsaRepository
@@ -25,7 +24,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
-import kotlin.math.roundToInt
 
 internal suspend fun linkLocalFileToWork(
     context: Context,
@@ -87,32 +85,6 @@ internal suspend fun linkLocalFileToWork(
         existingChapterCount = existingChapterCount,
     )
     gateReport.copy(outputFilePath = finalFile.absolutePath)
-}
-
-internal fun shareWorkSummary(context: Context, work: Work) {
-    val shareText = buildString {
-        append(work.title)
-        if (work.authors.isNotEmpty()) {
-            append(" by ")
-            append(work.authors.joinToString(", "))
-        }
-        append("\nStatus: ")
-        append(work.status.displayLabel())
-        if (work.progressPercent > 0f) {
-            append(" (${(work.progressPercent * 100f).roundToInt()}%)")
-        }
-        work.personalRating?.let { rating ->
-            append("\nRating: ${formatRatingCompact(rating)}/10")
-        }
-    }
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, work.title)
-        putExtra(Intent.EXTRA_TEXT, shareText)
-    }
-    runCatching {
-        context.startActivity(Intent.createChooser(intent, "Share ${work.title}"))
-    }
 }
 
 private suspend fun persistLinkedSource(

@@ -116,9 +116,11 @@ fun WorkDetailsScreen(
         ) {
             WorkDetailsTopBar(
                 work = uiState.work,
+                sources = uiState.sources,
                 onBack = onBack,
                 onToggleNextReads = viewModel::toggleNextReads,
-                onShare = { uiState.work?.let { shareWorkSummary(context, it) } },
+                onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
+                onInspectSecurity = { showSecurityDialog = true },
             )
 
             val previewWork = LocalCoverTransitionHolder.current.previewWork?.takeIf { it.id == workId }
@@ -141,7 +143,6 @@ fun WorkDetailsScreen(
                         onOpenProgressDialog = { showProgressDialog = true },
                         onOpenCollectionsDialog = { showCollectionsDialog = true },
                         onOpenSecurityDialog = { showSecurityDialog = true },
-                        onToggleNextReads = viewModel::toggleNextReads,
                         onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
                         onOpenReader = onOpenReader,
                     )
@@ -311,7 +312,6 @@ private fun WorkDetailsBody(
     onOpenProgressDialog: () -> Unit,
     onOpenCollectionsDialog: () -> Unit,
     onOpenSecurityDialog: () -> Unit,
-    onToggleNextReads: () -> Unit,
     onImportFile: () -> Unit,
     onOpenReader: (Work, Int) -> Unit,
 ) {
@@ -369,8 +369,6 @@ private fun WorkDetailsBody(
 
         item(key = "actions_section") {
             WorkDetailsActionsSection(
-                work = work,
-                primarySource = uiState.primarySource,
                 hasStarted = uiState.hasStarted,
                 onPrimaryAction = {
                     if (uiState.sources.isNotEmpty()) {
@@ -379,10 +377,6 @@ private fun WorkDetailsBody(
                         onImportFile()
                     }
                 },
-                onToggleNextReads = onToggleNextReads,
-                onOpenRating = onOpenRatingDialog,
-                onImportFile = onImportFile,
-                onInspectSecurity = onOpenSecurityDialog,
             )
         }
 

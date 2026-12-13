@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,9 +61,11 @@ import kotlin.math.roundToInt
 @Composable
 internal fun WorkDetailsTopBar(
     work: Work?,
+    sources: List<WorkSource>,
     onBack: () -> Unit,
     onToggleNextReads: () -> Unit,
-    onShare: () -> Unit,
+    onImportFile: () -> Unit,
+    onInspectSecurity: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -110,16 +111,12 @@ internal fun WorkDetailsTopBar(
                         tint = if (isWishlisted) colors.accent else colors.onSurface,
                     )
                 }
-                IconButton(
-                    onClick = onShare,
+                WorkDetailsSourceMenuButton(
+                    sources = sources,
                     enabled = work != null,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Share,
-                        contentDescription = "Share work",
-                        tint = colors.onSurface,
-                    )
-                }
+                    onImportFile = onImportFile,
+                    onInspectSecurity = onInspectSecurity,
+                )
             }
         }
         HorizontalDivider(

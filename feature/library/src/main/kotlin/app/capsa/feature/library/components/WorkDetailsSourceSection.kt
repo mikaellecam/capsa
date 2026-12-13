@@ -294,13 +294,13 @@ private fun LinkedSourceCard(
     }
 }
 
-private data class SecurityBadgeVisual(
+internal data class SecurityBadgeVisual(
     val color: Color,
     val label: String,
     val icon: ImageVector,
 )
 
-private fun resolveSecurityBadge(
+internal fun resolveSecurityBadge(
     status: SecurityStatus,
     colors: CapsaExtendedColors,
 ): SecurityBadgeVisual = when (status) {
