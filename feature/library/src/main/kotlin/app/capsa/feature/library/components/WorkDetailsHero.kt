@@ -5,8 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -129,7 +127,6 @@ internal fun WorkDetailsTopBar(
 
 private val HeroCoverWidth = 122.dp
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkDetailsHeroSection(
     work: Work,
@@ -193,10 +190,14 @@ internal fun WorkDetailsHeroSection(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                RatingMetadataPill(
+                    personalRating = work.personalRating,
+                    onClick = onOpenRatingDialog,
+                )
+
                 MetadataPill(
                     label = work.status.displayLabel(),
                     containerColor = colors.surfaceHigh,
@@ -204,11 +205,6 @@ internal fun WorkDetailsHeroSection(
                     borderColor = colors.borderStrong,
                     trailingIcon = Icons.Rounded.KeyboardArrowDown,
                     onClick = onOpenStatusPicker,
-                )
-
-                RatingMetadataPill(
-                    personalRating = work.personalRating,
-                    onClick = onOpenRatingDialog,
                 )
             }
         }

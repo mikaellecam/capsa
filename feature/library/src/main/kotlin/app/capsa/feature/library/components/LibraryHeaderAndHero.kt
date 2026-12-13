@@ -381,20 +381,25 @@ internal fun ContinueReadingHeroCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CapsaCoverArtwork(
-            title = work.title,
-            author = work.authors.firstOrNull(),
-            coverLocalPath = work.coverLocalPath,
-            coverRemoteUrl = work.coverRemoteUrl,
-            formatBadge = null,
+        Box(
             modifier = Modifier
-                .coverSharedElement(work.id, CoverSlot.HERO)
-                .width(62.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .clickable {
                     transitionHolder.claim(work, CoverSlot.HERO)
                     onOpenDetails()
                 },
-        )
+        ) {
+            CapsaCoverArtwork(
+                title = work.title,
+                author = work.authors.firstOrNull(),
+                coverLocalPath = work.coverLocalPath,
+                coverRemoteUrl = work.coverRemoteUrl,
+                formatBadge = null,
+                modifier = Modifier
+                    .coverSharedElement(work.id, CoverSlot.HERO)
+                    .width(62.dp),
+            )
+        }
 
         Column(
             modifier = Modifier.weight(1f),

@@ -7,6 +7,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.capsa.core.model.Work
 
 /** Which on-screen cover started a library -> details navigation. */
@@ -77,6 +79,7 @@ fun Modifier.coverSharedElement(workId: String, slot: CoverSlot): Modifier {
             sharedContentState = rememberSharedContentState(key = "cover-$workId"),
             animatedVisibilityScope = contentScope,
             boundsTransform = CoverBoundsTransform,
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(12.dp)),
         )
     }
 }
