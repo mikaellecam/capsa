@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -100,8 +99,8 @@ internal fun LibraryStickyHeader(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(start = 6.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
+                    .height(56.dp)
+                    .padding(start = 6.dp, end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -133,35 +132,35 @@ internal fun LibraryStickyHeader(
                 }
             }
         } else {
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 6.dp),
-                contentAlignment = Alignment.CenterEnd,
+                    .height(56.dp)
+                    .padding(start = 18.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !searchExpanded,
-                    enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
-                    exit = fadeOut(animationSpec = tween(durationMillis = 110)),
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !searchExpanded,
+                        enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
+                        exit = fadeOut(animationSpec = tween(durationMillis = 110)),
                     ) {
-                        Text(
-                            text = "Capsa",
-                            color = colors.onBackground,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = (-0.8).sp,
-                            ),
-                        )
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            Text(
+                                text = "Capsa",
+                                color = colors.onBackground,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = (-0.8).sp,
+                                ),
+                            )
                             IconButton(onClick = onToggleSearch) {
                                 Icon(
                                     imageVector = Icons.Rounded.Search,
@@ -170,39 +169,45 @@ internal fun LibraryStickyHeader(
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
-                            WishlistBadgeButton(
-                                wishlistCount = wishlistCount,
-                                onClick = onOpenNextReads,
-                            )
-                            LibraryImportMenuButton(
-                                expanded = importMenuExpanded,
-                                onExpandChange = onImportMenuExpandChange,
-                                onImportSingleFile = onImportSingleFile,
-                                onWatchSafFolder = onWatchSafFolder,
-                                onCreateCollection = onCreateCollection,
-                                onOpenSecurityGate = onOpenSecurityGate,
-                                inCollection = false,
-                                onAddBooksToCollection = onAddBooksToCollection,
-                            )
                         }
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = searchExpanded,
+                        enter = expandHorizontally(
+                            expandFrom = Alignment.End,
+                            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                        ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                        exit = shrinkHorizontally(
+                            shrinkTowards = Alignment.End,
+                            animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                        ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
+                    ) {
+                        LibraryInlineSearchBar(
+                            searchQuery = searchQuery,
+                            onSearchQueryChange = onSearchQueryChange,
+                            onClose = onToggleSearch,
+                        )
                     }
                 }
 
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = searchExpanded,
-                    enter = expandHorizontally(
-                        expandFrom = Alignment.End,
-                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                    ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-                    exit = shrinkHorizontally(
-                        shrinkTowards = Alignment.End,
-                        animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
-                    ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    LibraryInlineSearchBar(
-                        searchQuery = searchQuery,
-                        onSearchQueryChange = onSearchQueryChange,
-                        onClose = onToggleSearch,
+                    WishlistBadgeButton(
+                        wishlistCount = wishlistCount,
+                        onClick = onOpenNextReads,
+                    )
+                    LibraryImportMenuButton(
+                        expanded = importMenuExpanded,
+                        onExpandChange = onImportMenuExpandChange,
+                        onImportSingleFile = onImportSingleFile,
+                        onWatchSafFolder = onWatchSafFolder,
+                        onCreateCollection = onCreateCollection,
+                        onOpenSecurityGate = onOpenSecurityGate,
+                        inCollection = false,
+                        onAddBooksToCollection = onAddBooksToCollection,
                     )
                 }
             }
@@ -365,11 +370,12 @@ private fun LibraryInlineSearchBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(end = 4.dp)
+            .height(42.dp)
+            .padding(end = 2.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(colors.surfaceHigh)
             .border(1.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
