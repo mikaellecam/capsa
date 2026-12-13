@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -64,22 +64,23 @@ internal fun RankingsTopHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            Text(
+                text = "Rankings",
+                color = colors.onBackground,
+                style = MaterialTheme.typography.headlineLarge,
+            )
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = "Rankings",
-                    color = colors.onBackground,
-                    style = MaterialTheme.typography.headlineLarge,
-                )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
+                        .clip(CircleShape)
                         .background(colors.surfaceHigh)
-                        .border(1.dp, colors.border, RoundedCornerShape(999.dp))
+                        .border(1.dp, colors.border, CircleShape)
                         .clickable(onClick = onToggleScale)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = if (useFiveStarScale) "5-★" else "10-pt",
@@ -89,29 +90,22 @@ internal fun RankingsTopHeader(
                         ),
                     )
                 }
-            }
 
-            Row(
-                modifier = Modifier
-                    .heightIn(min = 38.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(colors.accent)
-                    .clickable(onClick = onNewList)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "New List",
-                    tint = colors.onAccent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "New List",
-                    color = colors.onAccent,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colors.accent)
+                        .clickable(onClick = onNewList),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "New List",
+                        tint = colors.onAccent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 

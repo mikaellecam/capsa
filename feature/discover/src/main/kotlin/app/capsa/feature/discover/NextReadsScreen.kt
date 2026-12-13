@@ -1,5 +1,11 @@
 package app.capsa.feature.discover
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,20 +24,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
@@ -54,6 +65,7 @@ fun NextReadsScreen(
     val viewModel: NextReadsViewModel = viewModel(factory = NextReadsViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -61,10 +73,14 @@ fun NextReadsScreen(
             .background(colors.background),
     ) {
         NextReadsTopHeader(
-            queuedCount = uiState.totalWishlistCount,
+            searchExpanded = searchExpanded,
             searchQuery = uiState.searchQuery,
             isSearching = uiState.isSearching,
             onBack = onBack,
+            onToggleSearch = {
+                searchExpanded = !searchExpanded
+                if (!searchExpanded) viewModel.onSearchQueryChange("")
+            },
             onQueryChange = viewModel::onSearchQueryChange,
         )
 
@@ -124,75 +140,89 @@ fun NextReadsScreen(
 
 @Composable
 private fun NextReadsTopHeader(
-    queuedCount: Int,
+    searchExpanded: Boolean,
     searchQuery: String,
     isSearching: Boolean,
     onBack: () -> Unit,
+    onToggleSearch: () -> Unit,
     onQueryChange: (String) -> Unit,
 ) {
     val colors = LocalCapsaColors.current
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(colors.background)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .height(56.dp)
+            .padding(start = 6.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceHigh)
-                        .border(0.75.dp, colors.border, CircleShape),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+        IconButton(onClick = if (searchExpanded) onToggleSearch else onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = if (searchExpanded) "Close search" else "Back",
+                tint = colors.onSurface,
+            )
+        }
 
-                Text(
-                    text = "Next Reads",
-                    color = colors.onBackground,
-                    style = MaterialTheme.typography.headlineLarge,
-                )
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !searchExpanded,
+                enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 110)),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Next Reads",
+                        color = colors.onBackground,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.4).sp,
+                        ),
+                    )
+                    IconButton(
+                        onClick = onToggleSearch,
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search catalog to wishlist",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(colors.surfaceHigh)
-                    .border(1.dp, colors.border, CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            androidx.compose.animation.AnimatedVisibility(
+                visible = searchExpanded,
+                enter = expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                exit = shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
             ) {
-                Text(
-                    text = "$queuedCount queued",
-                    color = colors.onSurface,
-                    style = MaterialTheme.typography.labelLarge,
+                DiscoverSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onQueryChange,
+                    placeholder = "Search catalog to wishlist…",
+                    isLoading = isSearching,
+                    autoFocus = true,
+                    onClose = onToggleSearch,
                 )
             }
         }
-
-        DiscoverSearchBar(
-            query = searchQuery,
-            onQueryChange = onQueryChange,
-            placeholder = "Search Open Library & AniList to wishlist…",
-            isLoading = isSearching,
-        )
     }
 }
 

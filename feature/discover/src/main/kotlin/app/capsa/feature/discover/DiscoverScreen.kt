@@ -15,6 +15,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,6 +47,7 @@ fun DiscoverScreen(
     val viewModel: DiscoverViewModel = viewModel(factory = DiscoverViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -52,8 +56,13 @@ fun DiscoverScreen(
     ) {
         DiscoverStickyHeader(
             wishlistCount = uiState.wishlistCount,
+            searchExpanded = searchExpanded,
             searchQuery = uiState.searchQuery,
             isSearching = uiState.isSearching,
+            onToggleSearch = {
+                searchExpanded = !searchExpanded
+                if (!searchExpanded) viewModel.onSearchQueryChange("")
+            },
             onQueryChange = viewModel::onSearchQueryChange,
             onOpenNextReads = onOpenNextReads,
             onOpenSources = onOpenSources,
@@ -72,7 +81,6 @@ fun DiscoverScreen(
             onSelectFilter = viewModel::onSelectFilter,
             onOpenSmartBrowser = onOpenSmartBrowser,
             onOpenSources = onOpenSources,
-            onOpenNextReads = onOpenNextReads,
             onSelectCatalogItem = viewModel::onSelectCatalogItem,
             onOpenWork = onOpenWork,
             onAddToWishlist = { item -> viewModel.addToWishlist(item) },
@@ -113,12 +121,11 @@ private fun DiscoverContentList(
     onSelectFilter: (String) -> Unit,
     onOpenSmartBrowser: (String?) -> Unit,
     onOpenSources: () -> Unit,
-    onOpenNextReads: () -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
 ) {
-    val showHero = uiState.selectedFilter == "All" || uiState.selectedFilter == "Smart Browser"
+    val showHero = uiState.selectedFilter == "Smart Browser"
     val showSources = uiState.selectedFilter != "Smart Browser" && uiState.filteredSources.isNotEmpty()
 
     LazyColumn(
@@ -164,7 +171,6 @@ private fun DiscoverContentList(
                 isSearchActive = uiState.searchQuery.isNotBlank(),
                 resultCount = uiState.catalogItems.size,
                 statusNote = uiState.statusNote,
-                onOpenNextReads = onOpenNextReads,
             )
         }
 

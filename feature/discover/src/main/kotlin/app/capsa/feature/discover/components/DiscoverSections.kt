@@ -1,5 +1,11 @@
 package app.capsa.feature.discover.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -17,16 +24,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
@@ -35,8 +47,10 @@ import app.capsa.feature.discover.SourceStripCard
 @Composable
 internal fun DiscoverStickyHeader(
     wishlistCount: Int,
+    searchExpanded: Boolean,
     searchQuery: String,
     isSearching: Boolean,
+    onToggleSearch: () -> Unit,
     onQueryChange: (String) -> Unit,
     onOpenNextReads: () -> Unit,
     onOpenSources: () -> Unit,
@@ -44,82 +58,134 @@ internal fun DiscoverStickyHeader(
 ) {
     val colors = LocalCapsaColors.current
 
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.background)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .height(56.dp)
+            .padding(start = 18.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd,
         ) {
-            Text(
-                text = "Discover",
-                color = colors.onBackground,
-                style = MaterialTheme.typography.displayLarge,
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !searchExpanded,
+                enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
+                exit = fadeOut(animationSpec = tween(durationMillis = 110)),
             ) {
                 Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.surfaceHigh)
-                        .border(1.dp, colors.border, CircleShape)
-                        .clickable(onClick = onOpenNextReads)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bookmarks,
-                        contentDescription = "Next Reads",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(15.dp),
-                    )
                     Text(
-                        text = "$wishlistCount",
-                        color = colors.onSurface,
-                        style = MaterialTheme.typography.labelLarge,
+                        text = "Discover",
+                        color = colors.onBackground,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.8).sp,
+                        ),
                     )
+                    IconButton(
+                        onClick = onToggleSearch,
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search catalog",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
+            }
 
-                Row(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.accent)
-                        .clickable(onClick = onOpenSources)
-                        .padding(horizontal = 13.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = "Add Source",
-                        color = colors.onAccent,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = searchExpanded,
+                enter = expandHorizontally(
+                    expandFrom = Alignment.End,
+                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                exit = shrinkHorizontally(
+                    shrinkTowards = Alignment.End,
+                    animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
+                ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
+            ) {
+                DiscoverSearchBar(
+                    query = searchQuery,
+                    onQueryChange = onQueryChange,
+                    placeholder = "Search catalog or sources…",
+                    isLoading = isSearching,
+                    autoFocus = true,
+                    onClose = onToggleSearch,
+                    modifier = Modifier.padding(end = 4.dp),
+                )
             }
         }
 
-        DiscoverSearchBar(
-            query = searchQuery,
-            onQueryChange = onQueryChange,
-            placeholder = "Search Open Library, AniList, or sources…",
-            isLoading = isSearching,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                IconButton(
+                    onClick = onOpenNextReads,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Icon(
+                        imageVector = if (wishlistCount > 0) {
+                            Icons.Rounded.Bookmarks
+                        } else {
+                            Icons.Outlined.Bookmarks
+                        },
+                        contentDescription = "Next Reads",
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                if (wishlistCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 4.dp, end = 3.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent)
+                            .padding(horizontal = 4.5.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = wishlistCount.coerceAtMost(99).toString(),
+                            color = colors.onAccent,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .padding(start = 2.dp, end = 6.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+                    .clickable(onClick = onOpenSources),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "Add Source",
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
@@ -179,7 +245,6 @@ internal fun CatalogSectionHeader(
     isSearchActive: Boolean,
     resultCount: Int,
     statusNote: String?,
-    onOpenNextReads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -188,30 +253,15 @@ internal fun CatalogSectionHeader(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = if (isSearchActive) {
-                    "CATALOG RESULTS ($resultCount)"
-                } else {
-                    "FROM YOUR SOURCES & CATALOG"
-                },
-                color = colors.muted,
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Text(
-                text = "Next Reads →",
-                color = colors.accent,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onOpenNextReads)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        }
+        Text(
+            text = if (isSearchActive) {
+                "CATALOG RESULTS ($resultCount)"
+            } else {
+                "FROM YOUR SOURCES & CATALOG"
+            },
+            color = colors.muted,
+            style = MaterialTheme.typography.labelMedium,
+        )
         if (statusNote != null) {
             Text(
                 text = statusNote,

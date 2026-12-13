@@ -3,7 +3,6 @@ package app.capsa.feature.rankings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -24,7 +22,6 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,12 +37,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.feature.rankings.components.AboutCapsaDialog
-import app.capsa.feature.rankings.components.MaterialYouToggleRow
 import app.capsa.feature.rankings.components.ProfileHeaderRow
 import app.capsa.feature.rankings.components.ProfileMetricCell
 import app.capsa.feature.rankings.components.SettingsNavRow
 import app.capsa.feature.rankings.components.SettingsRowDivider
-import app.capsa.feature.rankings.components.StatusPillChip
 import app.capsa.feature.rankings.components.WeeklyActivitySummaryCard
 
 @Composable
@@ -129,34 +124,6 @@ fun ProfileSettingsScreen(
             )
         }
 
-        item(key = "trackers_backup_pills") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                StatusPillChip(
-                    title = "AniList",
-                    status = "Ready",
-                    dotColor = colors.accent,
-                    onClick = onOpenDataBackup,
-                )
-                StatusPillChip(
-                    title = "Hardcover",
-                    status = "Ready",
-                    dotColor = colors.accent.copy(alpha = 0.7f),
-                    onClick = onOpenDataBackup,
-                )
-                StatusPillChip(
-                    title = ".capsa.zip",
-                    status = "Local Export",
-                    dotColor = colors.verified,
-                    onClick = onOpenDataBackup,
-                )
-            }
-        }
-
         item(key = "settings_header") {
             Text(
                 text = "SETTINGS",
@@ -180,23 +147,12 @@ fun ProfileSettingsScreen(
                     subtitle = uiState.themeSubtitle,
                     onClick = onOpenThemeStudio,
                 )
-                MaterialYouToggleRow(
-                    checked = uiState.useMaterialYou,
-                    onCheckedChange = viewModel::setMaterialYouEnabled,
-                )
                 SettingsRowDivider()
                 SettingsNavRow(
                     icon = Icons.AutoMirrored.Rounded.MenuBook,
                     title = "Ebook Reading",
                     subtitle = "Dictionaries, translation, volume keys & page turn",
                     onClick = onOpenEbookReadingSettings,
-                )
-                SettingsRowDivider()
-                SettingsNavRow(
-                    icon = Icons.Rounded.QueryStats,
-                    title = "Reading Stats & Heatmap",
-                    subtitle = uiState.statsSubtitle,
-                    onClick = onOpenStats,
                 )
                 SettingsRowDivider()
                 SettingsNavRow(

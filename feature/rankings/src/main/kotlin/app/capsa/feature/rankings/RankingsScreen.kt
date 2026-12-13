@@ -28,7 +28,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.feature.rankings.components.CustomListsSection
-import app.capsa.feature.rankings.components.NextReadsWishlistCard
 import app.capsa.feature.rankings.components.RankedWorkRowCard
 import app.capsa.feature.rankings.components.RankingsTopHeader
 import app.capsa.feature.rankings.components.TierListFavoritesCard
@@ -40,7 +39,7 @@ import app.capsa.feature.rankings.dialogs.QuickRatingDialog
 fun RankingsScreen(
     repository: CapsaRepository,
     onOpenWork: (String) -> Unit,
-    onOpenNextReads: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenNextReads: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
     val viewModel: RankingsViewModel = viewModel(
@@ -82,18 +81,11 @@ fun RankingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Top Ranked Works",
-                            color = colors.onBackground,
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = "Tap score to rate · use arrows to reorder",
-                            color = colors.muted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                    Text(
+                        text = "Top Ranked Works",
+                        color = colors.onBackground,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
                     Text(
                         text = "${uiState.rankedVisibleWorks.size} works",
                         color = colors.muted,
@@ -144,13 +136,6 @@ fun RankingsScreen(
                     collections = uiState.collections,
                     onSelectCollection = viewModel::openCollection,
                     onNewList = viewModel::openNewListDialog,
-                )
-            }
-
-            item(key = "next_reads_link") {
-                NextReadsWishlistCard(
-                    wishlistWorks = uiState.wishlistWorks,
-                    onClick = onOpenNextReads,
                 )
             }
         }
