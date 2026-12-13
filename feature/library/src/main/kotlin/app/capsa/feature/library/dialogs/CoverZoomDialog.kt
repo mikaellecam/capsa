@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -88,8 +86,8 @@ internal fun CoverZoomOverlay(
         triggerClose()
     }
 
-    val horizontalPadPx = with(density) { 20.dp.toPx() }
-    val verticalPadPx = with(density) { 72.dp.toPx() }
+    val horizontalPadPx = with(density) { 36.dp.toPx() }
+    val verticalPadPx = with(density) { 84.dp.toPx() }
     val targetRect = computeFittedCoverRect(
         viewportSize = viewportSize,
         horizontalPadPx = horizontalPadPx,
@@ -204,10 +202,7 @@ internal fun CoverZoomOverlay(
                     alpha = buttonAlpha
                     scaleX = lerp(0.8f, 1f, buttonAlpha)
                     scaleY = lerp(0.8f, 1f, buttonAlpha)
-                }
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.6f))
-                .border(0.75.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                },
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
