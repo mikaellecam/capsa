@@ -113,7 +113,7 @@ internal fun LibraryStickyHeader(
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     WishlistBadgeButton(
                         wishlistCount = wishlistCount,
@@ -161,7 +161,10 @@ internal fun LibraryStickyHeader(
                                     letterSpacing = (-0.8).sp,
                                 ),
                             )
-                            IconButton(onClick = onToggleSearch) {
+                            IconButton(
+                                onClick = onToggleSearch,
+                                modifier = Modifier.size(38.dp),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Search,
                                     contentDescription = "Search library",
@@ -193,7 +196,7 @@ internal fun LibraryStickyHeader(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     WishlistBadgeButton(
                         wishlistCount = wishlistCount,
@@ -319,7 +322,10 @@ private fun WishlistBadgeButton(
 ) {
     val colors = LocalCapsaColors.current
     Box {
-        IconButton(onClick = onClick) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(38.dp),
+        ) {
             Icon(
                 imageVector = if (wishlistCount > 0) {
                     Icons.Rounded.Bookmarks
@@ -335,7 +341,7 @@ private fun WishlistBadgeButton(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 7.dp)
+                    .padding(top = 4.dp, end = 3.dp)
                     .clip(CircleShape)
                     .background(colors.accent)
                     .padding(horizontal = 4.5.dp, vertical = 1.dp),
