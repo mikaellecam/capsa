@@ -47,6 +47,7 @@ import app.capsa.feature.library.components.ChapterListRow
 import app.capsa.feature.library.components.ChapterPartRow
 import app.capsa.feature.library.components.WorkChaptersEmptyCard
 import app.capsa.feature.library.components.WorkChaptersHeader
+import app.capsa.feature.library.components.WorkDetailsActionsSection
 import app.capsa.feature.library.components.WorkDetailsHeroSection
 import app.capsa.feature.library.components.WorkDetailsTopBar
 import app.capsa.feature.library.components.WorkSynopsisAndTagsSection
@@ -355,12 +356,22 @@ private fun WorkDetailsBody(
             WorkDetailsHeroSection(
                 work = work,
                 primarySource = uiState.primarySource,
-                hasStarted = uiState.hasStarted,
-                showActions = isLoaded,
                 hideCoverForZoom = hideCoverForZoom,
                 showFormatBadge = isLoaded,
                 onCoverBoundsChanged = onCoverBoundsChanged,
                 onCoverClick = onOpenCoverZoom,
+                onOpenStatusPicker = onOpenStatusPicker,
+                onOpenRatingDialog = onOpenRatingDialog,
+            )
+        }
+
+        // Only the hero is known while the rest of the screen's data is still loading.
+        if (!isLoaded) return@LazyColumn
+
+        item(key = "actions_section") {
+            WorkDetailsActionsSection(
+                work = work,
+                hasStarted = uiState.hasStarted,
                 onPrimaryAction = {
                     if (uiState.sources.isNotEmpty()) {
                         onOpenReader(work, uiState.resumeChapterIndex)
@@ -368,14 +379,9 @@ private fun WorkDetailsBody(
                         onImportFile()
                     }
                 },
-                onOpenStatusPicker = onOpenStatusPicker,
-                onOpenRatingDialog = onOpenRatingDialog,
                 onOpenProgressDialog = onOpenProgressDialog,
             )
         }
-
-        // Only the hero is known while the rest of the screen's data is still loading.
-        if (!isLoaded) return@LazyColumn
 
         if (!work.description.isNullOrBlank() || work.tags.isNotEmpty()) {
             item(key = "synopsis_and_tags") {
