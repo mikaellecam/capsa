@@ -27,6 +27,7 @@ import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
 import app.capsa.feature.discover.components.CatalogGridRow
 import app.capsa.feature.discover.components.CatalogSectionHeader
+import app.capsa.feature.discover.components.DiscoverGuidedChooser
 import app.capsa.feature.discover.components.DiscoverStickyHeader
 import app.capsa.feature.discover.components.EmptyCatalogCard
 import app.capsa.feature.discover.components.SmartBrowserHeroCard
@@ -46,6 +47,11 @@ fun DiscoverScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
+    var skippedOnboarding by rememberSaveable { mutableStateOf(false) }
+    val showGuidedChooser = uiState.existingWorkByKey.isEmpty() &&
+        !skippedOnboarding &&
+        !searchExpanded &&
+        uiState.searchQuery.isBlank()
 
     Column(
         modifier = Modifier
@@ -71,16 +77,28 @@ fun DiscoverScreen(
             color = colors.border.copy(alpha = 0.7f),
         )
 
-        DiscoverContentList(
-            uiState = uiState,
-            findExistingWork = viewModel::findExistingWork,
-            onSelectFilter = viewModel::onSelectFilter,
-            onOpenSmartBrowser = onOpenSmartBrowser,
-            onOpenSources = onOpenSources,
-            onSelectCatalogItem = viewModel::onSelectCatalogItem,
-            onOpenWork = onOpenWork,
-            onAddToWishlist = { item -> viewModel.addToWishlist(item) },
-        )
+        if (showGuidedChooser) {
+            DiscoverGuidedChooser(
+                onTrackBook = {
+                    skippedOnboarding = true
+                    searchExpanded = true
+                },
+                onConnectSource = onOpenSources,
+                onBrowseImport = { onOpenSmartBrowser(null) },
+                onSkipToCatalog = { skippedOnboarding = true },
+            )
+        } else {
+            DiscoverContentList(
+                uiState = uiState,
+                findExistingWork = viewModel::findExistingWork,
+                onSelectFilter = viewModel::onSelectFilter,
+                onOpenSmartBrowser = onOpenSmartBrowser,
+                onOpenSources = onOpenSources,
+                onSelectCatalogItem = viewModel::onSelectCatalogItem,
+                onOpenWork = onOpenWork,
+                onAddToWishlist = { item -> viewModel.addToWishlist(item) },
+            )
+        }
     }
 
     uiState.selectedCatalogItem?.let { item ->

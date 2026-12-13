@@ -20,32 +20,55 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
-import app.capsa.feature.discover.components.CleanCoreBannerCard
 import app.capsa.feature.discover.components.QuickJsSandboxSection
-import app.capsa.feature.discover.components.SafStorageSectionCard
 import app.capsa.feature.discover.components.ServerConnectionCard
 import app.capsa.feature.discover.dialogs.ServerConfigDialog
+
+private val ImportableMimeTypes = arrayOf(
+    "application/epub+zip",
+    "application/pdf",
+    "application/vnd.comicbook+zip",
+    "application/x-cbz",
+    "application/zip",
+)
+
+private enum class SourceStep {
+    PICKER,
+    SERVERS,
+    PLUGINS,
+}
 
 @Composable
 fun SourcesPluginsScreen(
@@ -58,21 +81,18 @@ fun SourcesPluginsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     val context = LocalContext.current
+    var step by rememberSaveable { mutableStateOf(SourceStep.PICKER) }
 
     val singleFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) {
-            viewModel.importSingleFile(context, uri)
-        }
+        if (uri != null) viewModel.importSingleFile(context, uri)
     }
 
     val folderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri ->
-        if (treeUri != null) {
-            viewModel.importSafFolder(context, treeUri)
-        }
+        if (treeUri != null) viewModel.importSafFolder(context, treeUri)
     }
 
     Column(
@@ -80,68 +100,59 @@ fun SourcesPluginsScreen(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        SourcesPluginsTopHeader(onBack = onBack)
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.75.dp)
-                .background(colors.border),
+        SourcesPluginsTopHeader(
+            title = when (step) {
+                SourceStep.PICKER -> "Sources"
+                SourceStep.SERVERS -> "Servers & OPDS"
+                SourceStep.PLUGINS -> "JS Plugins"
+            },
+            onBack = {
+                if (step == SourceStep.PICKER) {
+                    onBack()
+                } else {
+                    step = SourceStep.PICKER
+                }
+            },
         )
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item(key = "clean_core_banner") {
-                CleanCoreBannerCard()
-            }
+        HorizontalDivider(thickness = 0.75.dp, color = colors.border.copy(alpha = 0.7f))
 
-            uiState.activeSecurityReport?.let { report ->
-                item(key = "saf_security_report") {
-                    SecurityGateBannerCard(
-                        report = report,
-                        onDismiss = viewModel::dismissSecurityReport,
+        when (step) {
+            SourceStep.PICKER -> SourceTypePickerContent(
+                uiState = uiState,
+                onDismissReport = viewModel::dismissSecurityReport,
+                onImportFile = { singleFileLauncher.launch(ImportableMimeTypes) },
+                onMountFolder = { folderLauncher.launch(null) },
+                onOpenServers = { step = SourceStep.SERVERS },
+                onOpenPlugins = { step = SourceStep.PLUGINS },
+            )
+            SourceStep.SERVERS -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "opds_header") {
+                    OpdsSectionHeader(onAddOpds = viewModel::openAddCustomOpdsDialog)
+                }
+                items(uiState.serverConnections, key = { it.id }) { server ->
+                    ServerConnectionCard(
+                        server = server,
+                        onConfigure = { viewModel.openConfigureServerDialog(server) },
                     )
                 }
             }
-
-            item(key = "saf_section") {
-                SafStorageSectionCard(
-                    mountedFolderLabel = uiState.mountedFolderLabel,
-                    libraryWorkCount = uiState.libraryWorkCount,
-                    isImporting = uiState.isImporting,
-                    onMountFolder = { folderLauncher.launch(null) },
-                    onImportFile = {
-                        singleFileLauncher.launch(
-                            arrayOf(
-                                "application/epub+zip",
-                                "application/pdf",
-                                "application/vnd.comicbook+zip",
-                                "application/x-cbz",
-                                "application/zip",
-                            ),
-                        )
-                    },
-                )
-            }
-
-            item(key = "opds_header") {
-                OpdsSectionHeader(onAddOpds = viewModel::openAddCustomOpdsDialog)
-            }
-
-            items(uiState.serverConnections, key = { it.id }) { server ->
-                ServerConnectionCard(
-                    server = server,
-                    onConfigure = { viewModel.openConfigureServerDialog(server) },
-                )
-            }
-
-            item(key = "quickjs_section") {
-                QuickJsSandboxSection()
+            SourceStep.PLUGINS -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "quickjs_section") {
+                    QuickJsSandboxSection()
+                }
             }
         }
     }
@@ -160,7 +171,145 @@ fun SourcesPluginsScreen(
 }
 
 @Composable
-private fun SourcesPluginsTopHeader(onBack: () -> Unit) {
+private fun SourceTypePickerContent(
+    uiState: SourcesPluginsUiState,
+    onDismissReport: () -> Unit,
+    onImportFile: () -> Unit,
+    onMountFolder: () -> Unit,
+    onOpenServers: () -> Unit,
+    onOpenPlugins: () -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        uiState.activeSecurityReport?.let { report ->
+            item(key = "saf_security_report") {
+                SecurityGateBannerCard(
+                    report = report,
+                    onDismiss = onDismissReport,
+                )
+            }
+        }
+
+        item(key = "picker_prompt") {
+            Text(
+                text = "ADD A SOURCE",
+                color = colors.muted,
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
+            )
+        }
+
+        item(key = "type_file") {
+            SourceTypeRow(
+                icon = Icons.Rounded.UploadFile,
+                title = "Local File",
+                subtitle = "Import an EPUB, CBZ, or PDF via Security Gate",
+                onClick = onImportFile,
+            )
+        }
+
+        item(key = "type_folder") {
+            SourceTypeRow(
+                icon = Icons.Rounded.FolderOpen,
+                title = "Local Folder",
+                subtitle = uiState.mountedFolderLabel?.let { "Watching: $it" }
+                    ?: "Watch a device folder for new books & comics",
+                onClick = onMountFolder,
+            )
+        }
+
+        item(key = "type_server") {
+            SourceTypeRow(
+                icon = Icons.Rounded.Dns,
+                title = "Server or OPDS Feed",
+                subtitle = "Connect Kavita, Komga, or a custom feed",
+                onClick = onOpenServers,
+            )
+        }
+
+        item(key = "type_plugins") {
+            SourceTypeRow(
+                icon = Icons.Rounded.Extension,
+                title = "JS Plugins",
+                subtitle = "Sandboxed, allowlisted extensions",
+                onClick = onOpenPlugins,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SourceTypeRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    val shape = RoundedCornerShape(16.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .border(1.dp, colors.border, shape)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(21.dp),
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                color = colors.onSurface,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            )
+            Text(
+                text = subtitle,
+                color = colors.muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = colors.muted,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun SourcesPluginsTopHeader(
+    title: String,
+    onBack: () -> Unit,
+) {
     val colors = LocalCapsaColors.current
 
     Row(
@@ -168,53 +317,27 @@ private fun SourcesPluginsTopHeader(onBack: () -> Unit) {
             .fillMaxWidth()
             .background(colors.background)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .height(56.dp)
+            .padding(start = 6.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceHigh)
-                    .border(0.75.dp, colors.border, CircleShape),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-
-            Text(
-                text = "Sources & Plugins",
-                color = colors.onBackground,
-                style = MaterialTheme.typography.headlineMedium,
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "Back",
+                tint = colors.onSurface,
             )
         }
 
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.verified.copy(alpha = 0.14f))
-                .border(0.75.dp, colors.verified.copy(alpha = 0.35f), CircleShape)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        ) {
-            Text(
-                text = "CLEAN CORE",
-                color = colors.verified,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
-        }
+        Text(
+            text = title,
+            color = colors.onBackground,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.4).sp,
+            ),
+        )
     }
 }
 
@@ -251,10 +374,7 @@ private fun OpdsSectionHeader(onAddOpds: () -> Unit) {
             Text(
                 text = "Add OPDS",
                 color = colors.onSurface,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.SemiBold,
-                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
             )
         }
     }
