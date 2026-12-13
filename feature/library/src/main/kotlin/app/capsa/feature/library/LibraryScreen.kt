@@ -540,13 +540,15 @@ private fun LazyGridScope.libraryHomeOrSearchSection(
 ) {
     if (uiState.searchQuery.isBlank()) {
         if (displayedHomeItems.isEmpty()) {
-            item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
-                LibraryEmptyStateCard(
-                    hasSearchQuery = false,
-                    onClearSearch = onClearSearch,
-                    onImportFile = onImportFile,
-                    onImportFolder = onImportFolder,
-                )
+            if (uiState.isLoaded) {
+                item(key = "empty_state", span = { GridItemSpan(maxLineSpan) }) {
+                    LibraryEmptyStateCard(
+                        hasSearchQuery = false,
+                        onClearSearch = onClearSearch,
+                        onImportFile = onImportFile,
+                        onImportFolder = onImportFolder,
+                    )
+                }
             }
         } else {
             draggableShelfItems(

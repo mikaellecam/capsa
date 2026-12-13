@@ -51,7 +51,6 @@ import app.capsa.core.designsystem.VolumeKeyInterceptorRegistry
 import app.capsa.core.model.BaseThemeMode
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.SecurityReport
-import app.capsa.core.model.ThemePreferences
 import app.capsa.core.model.Work
 import app.capsa.feature.discover.DiscoverScreen
 import app.capsa.feature.discover.NextReadsScreen
@@ -89,8 +88,9 @@ class MainActivity : ComponentActivity() {
         handleIncomingIntent(intent)
 
         setContent {
-            val themePrefs by repository.preferencesStore.themePreferences
-                .collectAsStateWithLifecycle(initialValue = ThemePreferences())
+            val loadedThemePrefs by repository.preferencesStore.themePreferences
+                .collectAsStateWithLifecycle(initialValue = null)
+            val themePrefs = loadedThemePrefs ?: return@setContent
 
             val isLight = themePrefs.baseMode == BaseThemeMode.LIGHT
             LaunchedEffect(isLight) {

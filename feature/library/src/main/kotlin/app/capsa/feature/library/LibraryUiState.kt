@@ -8,6 +8,7 @@ import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 
 data class LibraryUiState(
+    val isLoaded: Boolean = false,
     val searchExpanded: Boolean = false,
     val searchQuery: String = "",
     val wishlistCount: Int = 0,
@@ -78,6 +79,7 @@ internal fun buildLibraryUiState(
     val parentName = activeCollection?.parentCollectionId?.let { shelvesById[it]?.name }
 
     return LibraryUiState(
+        isLoaded = true,
         searchExpanded = control.searchExpanded,
         searchQuery = control.searchQuery,
         wishlistCount = wishlistCount,
