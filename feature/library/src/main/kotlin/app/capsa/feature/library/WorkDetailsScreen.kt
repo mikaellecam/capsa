@@ -47,7 +47,6 @@ import app.capsa.feature.library.components.ChapterListRow
 import app.capsa.feature.library.components.ChapterPartRow
 import app.capsa.feature.library.components.WorkChaptersEmptyCard
 import app.capsa.feature.library.components.WorkChaptersHeader
-import app.capsa.feature.library.components.WorkCollectionsSection
 import app.capsa.feature.library.components.WorkDetailsActionsSection
 import app.capsa.feature.library.components.WorkDetailsHeroSection
 import app.capsa.feature.library.components.WorkDetailsTopBar
@@ -116,8 +115,10 @@ fun WorkDetailsScreen(
             WorkDetailsTopBar(
                 work = uiState.work,
                 sources = uiState.sources,
+                collectionPaths = uiState.collectionPaths,
                 onBack = onBack,
                 onToggleNextReads = viewModel::toggleNextReads,
+                onManageCollections = { showCollectionsDialog = true },
                 onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
                 onInspectSecurity = { showSecurityDialog = true },
             )
@@ -140,7 +141,6 @@ fun WorkDetailsScreen(
                         onOpenStatusPicker = { showStatusDialog = true },
                         onOpenRatingDialog = { showRatingDialog = true },
                         onOpenProgressDialog = { showProgressDialog = true },
-                        onOpenCollectionsDialog = { showCollectionsDialog = true },
                         onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
                         onOpenReader = onOpenReader,
                     )
@@ -308,7 +308,6 @@ private fun WorkDetailsBody(
     onOpenStatusPicker: () -> Unit,
     onOpenRatingDialog: () -> Unit,
     onOpenProgressDialog: () -> Unit,
-    onOpenCollectionsDialog: () -> Unit,
     onImportFile: () -> Unit,
     onOpenReader: (Work, Int) -> Unit,
 ) {
@@ -374,13 +373,6 @@ private fun WorkDetailsBody(
                         onImportFile()
                     }
                 },
-            )
-        }
-
-        item(key = "collections_section") {
-            WorkCollectionsSection(
-                collectionPaths = uiState.collectionPaths,
-                onManageCollections = onOpenCollectionsDialog,
             )
         }
 

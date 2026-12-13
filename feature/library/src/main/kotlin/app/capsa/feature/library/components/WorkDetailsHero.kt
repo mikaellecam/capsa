@@ -63,8 +63,10 @@ import kotlin.math.roundToInt
 internal fun WorkDetailsTopBar(
     work: Work?,
     sources: List<WorkSource>,
+    collectionPaths: List<String>,
     onBack: () -> Unit,
     onToggleNextReads: () -> Unit,
+    onManageCollections: () -> Unit,
     onImportFile: () -> Unit,
     onInspectSecurity: () -> Unit,
     modifier: Modifier = Modifier,
@@ -112,6 +114,11 @@ internal fun WorkDetailsTopBar(
                         tint = if (isWishlisted) colors.accent else colors.onSurface,
                     )
                 }
+                WorkDetailsCollectionsMenuButton(
+                    collectionPaths = collectionPaths,
+                    enabled = work != null,
+                    onManageCollections = onManageCollections,
+                )
                 WorkDetailsSourceMenuButton(
                     sources = sources,
                     enabled = work != null,

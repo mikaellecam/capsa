@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,10 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -208,87 +204,6 @@ private fun MosaicTile(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(6.dp)),
         )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun WorkCollectionsSection(
-    collectionPaths: List<String>,
-    onManageCollections: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalCapsaColors.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CollectionsBookmark,
-                    contentDescription = null,
-                    tint = colors.muted,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = "COLLECTIONS",
-                    color = colors.muted,
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
-            Text(
-                text = if (collectionPaths.isEmpty()) "+ Add" else "Manage",
-                color = colors.accent,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onManageCollections)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
-
-        if (collectionPaths.isEmpty()) {
-            Text(
-                text = "Group this work into a saga or genre collection (e.g. Sci-Fi › Red Rising).",
-                color = colors.muted,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                collectionPaths.forEach { path ->
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(colors.surfaceHigh)
-                            .border(0.75.dp, colors.borderStrong, CircleShape)
-                            .clickable(onClick = onManageCollections)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = path,
-                            color = colors.onSurface,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
