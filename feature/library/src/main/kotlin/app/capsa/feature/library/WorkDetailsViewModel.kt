@@ -16,6 +16,7 @@ import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
+import app.capsa.core.model.computeResumeChapterIndex
 import app.capsa.source.local.EpubMetadataExtractor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -310,10 +311,4 @@ private fun chaptersNeedEpubBackfill(chapters: List<Chapter>): Boolean =
 private fun computeHasStarted(work: Work?, chapters: List<Chapter>): Boolean {
     if (work == null) return false
     return work.progressPercent > 0f || chapters.any { it.isRead || it.currentPage > 0 }
-}
-
-private fun computeResumeChapterIndex(chapters: List<Chapter>): Int {
-    val inProgress = chapters.indexOfFirst { !it.isRead && it.currentPage > 0 }
-    if (inProgress >= 0) return inProgress
-    return chapters.indexOfFirst { !it.isRead }.takeIf { it >= 0 } ?: 0
 }
