@@ -171,7 +171,7 @@ internal fun DiscoverStickyHeader(
 
             Box(
                 modifier = Modifier
-                    .padding(start = 2.dp, end = 6.dp)
+                    .padding(start = 4.dp, end = 6.dp)
                     .size(36.dp)
                     .clip(CircleShape)
                     .background(colors.accent)

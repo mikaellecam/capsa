@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.designsystem.CapsaFilterChipRow
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.feature.rankings.components.CustomListsSection
 import app.capsa.feature.rankings.components.RankedWorkRowCard
@@ -53,20 +54,26 @@ fun RankingsScreen(
             .background(colors.background),
     ) {
         RankingsTopHeader(
-            selectedFormat = uiState.selectedFormat,
             useFiveStarScale = uiState.useFiveStarScale,
-            onSelectFormat = viewModel::selectFormat,
             onToggleScale = viewModel::toggleScoreScale,
             onNewList = viewModel::openNewListDialog,
         )
 
-        HorizontalDivider(color = colors.border.copy(alpha = 0.7f), thickness = 1.dp)
+        HorizontalDivider(thickness = 0.75.dp, color = colors.border.copy(alpha = 0.7f))
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            item(key = "format_chips") {
+                CapsaFilterChipRow(
+                    options = RankingsFormatFilters,
+                    selected = uiState.selectedFormat,
+                    onSelect = viewModel::selectFormat,
+                )
+            }
+
             item(key = "tier_card") {
                 TierListFavoritesCard(
                     buckets = uiState.tierBuckets,

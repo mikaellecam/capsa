@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,86 +35,76 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
-import app.capsa.core.designsystem.CapsaFilterChipRow
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.Work
-import app.capsa.feature.rankings.RankingsFormatFilters
 import app.capsa.feature.rankings.formatScore
 
 @Composable
 internal fun RankingsTopHeader(
-    selectedFormat: String,
     useFiveStarScale: Boolean,
-    onSelectFormat: (String) -> Unit,
     onToggleScale: () -> Unit,
     onNewList: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.background)
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .height(56.dp)
+            .padding(start = 18.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        Text(
+            text = "Rankings",
+            color = colors.onBackground,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.8).sp,
+            ),
+        )
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = "Rankings",
-                color = colors.onBackground,
-                style = MaterialTheme.typography.headlineLarge,
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.surfaceHigh)
+                    .border(1.dp, colors.border, CircleShape)
+                    .clickable(onClick = onToggleScale)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(colors.surfaceHigh)
-                        .border(1.dp, colors.border, CircleShape)
-                        .clickable(onClick = onToggleScale)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                ) {
-                    Text(
-                        text = if (useFiveStarScale) "5-★" else "10-pt",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
-                }
+                Text(
+                    text = if (useFiveStarScale) "5-★" else "10-pt",
+                    color = colors.muted,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
 
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent)
-                        .clickable(onClick = onNewList),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "New List",
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .padding(start = 4.dp, end = 6.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+                    .clickable(onClick = onNewList),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = "New List",
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
-
-        CapsaFilterChipRow(
-            options = RankingsFormatFilters,
-            selected = selectedFormat,
-            onSelect = onSelectFormat,
-        )
     }
 }
 
