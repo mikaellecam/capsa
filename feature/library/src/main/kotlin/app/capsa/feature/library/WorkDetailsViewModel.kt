@@ -18,6 +18,7 @@ import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.source.local.EpubMetadataExtractor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -223,6 +224,7 @@ class WorkDetailsViewModel(
                 } ?: return@collect
                 if (chapters.isEmpty() || !syncedEpubSources.add(epubSource.id)) return@collect
                 val localPath = epubSource.localCachePath ?: return@collect
+                delay(EPUB_BACKFILL_DELAY_MS)
                 syncEpubStructureAndBackfill(localPath, chapters)
             }
         }
@@ -264,6 +266,8 @@ class WorkDetailsViewModel(
     }
 
     companion object {
+        private const val EPUB_BACKFILL_DELAY_MS = 400L
+
         fun factory(
             workId: String,
             repository: CapsaRepository,

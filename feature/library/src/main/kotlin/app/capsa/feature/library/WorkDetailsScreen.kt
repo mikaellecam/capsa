@@ -93,8 +93,7 @@ fun WorkDetailsScreen(
     var showCollectionsDialog by remember { mutableStateOf(false) }
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
     var showCoverZoomOverlay by remember { mutableStateOf(false) }
-    var rootTopLeft by remember { mutableStateOf(Offset.Zero) }
-    var heroCoverBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
+    val boundsHolder = remember { CoverBoundsHolder() }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -105,7 +104,7 @@ fun WorkDetailsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { coords -> rootTopLeft = coords.positionInRoot() },
+            .onGloballyPositioned { coords -> boundsHolder.rootTopLeft = coords.positionInRoot() },
     ) {
         Column(
             modifier = Modifier
@@ -135,7 +134,7 @@ fun WorkDetailsScreen(
                         isLoaded = uiState.work != null,
                         synopsisExpanded = synopsisExpanded,
                         hideCoverForZoom = showCoverZoomOverlay,
-                        onCoverBoundsChanged = { heroCoverBoundsInRoot = it },
+                        onCoverBoundsChanged = { boundsHolder.heroCoverBoundsInRoot = it },
                         onToggleSynopsis = { synopsisExpanded = !synopsisExpanded },
                         onOpenCoverZoom = { showCoverZoomOverlay = true },
                         onOpenStatusPicker = { showStatusDialog = true },
@@ -274,11 +273,16 @@ fun WorkDetailsScreen(
         if (showCoverZoomOverlay && zoomWork != null) {
             CoverZoomOverlay(
                 work = zoomWork,
-                sourceBoundsInContainer = heroCoverBoundsInRoot?.translate(-rootTopLeft),
+                sourceBoundsInContainer = boundsHolder.heroCoverBoundsInRoot?.translate(-boundsHolder.rootTopLeft),
                 onDismissed = { showCoverZoomOverlay = false },
             )
         }
     }
+}
+
+private class CoverBoundsHolder {
+    var rootTopLeft: Offset = Offset.Zero
+    var heroCoverBoundsInRoot: Rect? = null
 }
 
 @Composable

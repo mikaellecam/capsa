@@ -1,9 +1,12 @@
 package app.capsa.core.designsystem
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -50,6 +53,14 @@ val LocalSharedContentScope = compositionLocalOf<AnimatedVisibilityScope?> { nul
 
 val LocalCoverTransitionHolder = compositionLocalOf { CoverTransitionHolder() }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
+private val CoverBoundsTransform = BoundsTransform { _, _ ->
+    spring(
+        dampingRatio = 0.88f,
+        stiffness = Spring.StiffnessMedium,
+    )
+}
+
 /**
  * Marks a cover as a shared element so it flies between the library and the details screen.
  * No-op when no shared transition scope is provided. Apply before any size modifiers.
@@ -65,6 +76,7 @@ fun Modifier.coverSharedElement(workId: String, slot: CoverSlot): Modifier {
         this@coverSharedElement.sharedElement(
             sharedContentState = rememberSharedContentState(key = "cover-$workId"),
             animatedVisibilityScope = contentScope,
+            boundsTransform = CoverBoundsTransform,
         )
     }
 }
