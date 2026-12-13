@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -126,6 +127,9 @@ internal fun WorkDetailsTopBar(
     }
 }
 
+private val HeroCoverWidth = 122.dp
+private val HeroCoverHeight = 183.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun WorkDetailsHeroSection(
@@ -164,7 +168,7 @@ internal fun WorkDetailsHeroSection(
             },
             modifier = Modifier
                 .coverSharedElement(work.id, CoverSlot.DETAILS)
-                .width(122.dp)
+                .width(HeroCoverWidth)
                 .onGloballyPositioned { coords -> onCoverBoundsChanged(coords.boundsInRoot()) }
                 .alpha(if (hideCoverForZoom) 0f else 1f)
                 .clip(RoundedCornerShape(12.dp))
@@ -172,49 +176,49 @@ internal fun WorkDetailsHeroSection(
         )
 
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = HeroCoverHeight),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = work.title,
-                color = colors.onBackground,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Text(
-                text = authorLine,
-                color = colors.muted,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
+                modifier = Modifier.padding(bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MetadataPill(
-                    label = work.mediaType.displayLabel(),
-                    containerColor = colors.surfaceHigh,
-                    contentColor = colors.onSurface,
-                    borderColor = colors.border,
+                Text(
+                    text = work.title,
+                    color = colors.onBackground,
+                    style = MaterialTheme.typography.headlineMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
-                MetadataPill(
-                    label = work.status.displayLabel(),
-                    containerColor = colors.surfaceHigh,
-                    contentColor = colors.accent,
-                    borderColor = colors.borderStrong,
-                    trailingIcon = Icons.Rounded.KeyboardArrowDown,
-                    onClick = onOpenStatusPicker,
+                Text(
+                    text = authorLine,
+                    color = colors.muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
-                RatingMetadataPill(
-                    personalRating = work.personalRating,
-                    onClick = onOpenRatingDialog,
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    MetadataPill(
+                        label = work.status.displayLabel(),
+                        containerColor = colors.surfaceHigh,
+                        contentColor = colors.accent,
+                        borderColor = colors.borderStrong,
+                        trailingIcon = Icons.Rounded.KeyboardArrowDown,
+                        onClick = onOpenStatusPicker,
+                    )
+
+                    RatingMetadataPill(
+                        personalRating = work.personalRating,
+                        onClick = onOpenRatingDialog,
+                    )
+                }
             }
 
             WorkHeroProgress(

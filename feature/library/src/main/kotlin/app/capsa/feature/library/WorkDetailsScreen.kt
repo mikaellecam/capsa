@@ -45,7 +45,6 @@ import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 import app.capsa.feature.library.components.ChapterListRow
 import app.capsa.feature.library.components.ChapterPartRow
-import app.capsa.feature.library.components.LinkedSourceSection
 import app.capsa.feature.library.components.WorkChaptersEmptyCard
 import app.capsa.feature.library.components.WorkChaptersHeader
 import app.capsa.feature.library.components.WorkCollectionsSection
@@ -142,7 +141,6 @@ fun WorkDetailsScreen(
                         onOpenRatingDialog = { showRatingDialog = true },
                         onOpenProgressDialog = { showProgressDialog = true },
                         onOpenCollectionsDialog = { showCollectionsDialog = true },
-                        onOpenSecurityDialog = { showSecurityDialog = true },
                         onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
                         onOpenReader = onOpenReader,
                     )
@@ -311,7 +309,6 @@ private fun WorkDetailsBody(
     onOpenRatingDialog: () -> Unit,
     onOpenProgressDialog: () -> Unit,
     onOpenCollectionsDialog: () -> Unit,
-    onOpenSecurityDialog: () -> Unit,
     onImportFile: () -> Unit,
     onOpenReader: (Work, Int) -> Unit,
 ) {
@@ -396,14 +393,6 @@ private fun WorkDetailsBody(
                     onToggleSynopsis = onToggleSynopsis,
                 )
             }
-        }
-
-        item(key = "linked_source_card") {
-            LinkedSourceSection(
-                sources = uiState.sources,
-                onImportFile = onImportFile,
-                onInspectSecurity = onOpenSecurityDialog,
-            )
         }
 
         item(key = "chapters_header") {
