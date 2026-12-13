@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -246,9 +247,9 @@ private fun CapsaAppRoot(
             NavHost(
                 navController = navController,
                 startDestination = CapsaTab.LIBRARY.route,
-                enterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
-                exitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
-                popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 180)) },
+                enterTransition = { fadeIn(animationSpec = tween(durationMillis = 160)) },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 160)) },
                 popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 150)) },
                 modifier = Modifier.fillMaxSize(),
             ) {
