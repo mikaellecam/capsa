@@ -15,6 +15,7 @@ interface ReaderContentRepository {
     fun observeAnnotationsForWork(workId: String): Flow<List<Annotation>>
     fun observeReadingSessions(): Flow<List<ReadingSession>>
     suspend fun upsertSource(source: WorkSource)
+    suspend fun softDeleteSource(sourceId: String)
     suspend fun upsertChapters(chapters: List<Chapter>)
     suspend fun upsertAnnotation(annotation: Annotation)
     suspend fun recordSession(session: ReadingSession)
@@ -55,6 +56,10 @@ internal class RoomReaderContentRepository(
 
     override suspend fun upsertSource(source: WorkSource) {
         sourceDao.upsertSource(source.copy(updatedAt = System.currentTimeMillis()).toEntity())
+    }
+
+    override suspend fun softDeleteSource(sourceId: String) {
+        sourceDao.softDeleteSource(sourceId, System.currentTimeMillis())
     }
 
     override suspend fun upsertChapters(chapters: List<Chapter>) {

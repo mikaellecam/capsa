@@ -262,6 +262,8 @@ fun WorkDetailsScreen(
                             showSecurityDialog = false
                             filePickerLauncher.launch(LinkableFileMimeTypes)
                         },
+                        onSetPrimarySource = viewModel::setPrimarySource,
+                        onRemoveSource = viewModel::removeSource,
                         onDismiss = { showSecurityDialog = false },
                     )
                 }

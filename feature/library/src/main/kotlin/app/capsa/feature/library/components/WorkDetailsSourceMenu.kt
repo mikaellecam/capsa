@@ -200,7 +200,7 @@ private fun LinkedSourceMenuContent(
     DropdownMenuItem(
         text = {
             Text(
-                text = "Security & Sources",
+                text = "Manage Sources & Security",
                 color = colors.onSurface,
                 style = MaterialTheme.typography.bodyMedium,
             )

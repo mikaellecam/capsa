@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,9 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.ReadingStatus
-import app.capsa.core.model.SecurityReport
-import app.capsa.core.model.SecurityStatus
-import app.capsa.core.model.WorkSource
 import app.capsa.feature.library.displayLabel
 import app.capsa.feature.library.formatRatingCompact
 import kotlin.math.roundToInt
@@ -240,135 +236,6 @@ private fun RatingStarRow(
                 modifier = Modifier
                     .size(30.dp)
                     .clickable { onSelectRating(threshold) },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun SourceSecurityDialog(
-    workTitle: String,
-    sources: List<WorkSource>,
-    latestReport: SecurityReport?,
-    onImportFile: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LocalCapsaColors.current
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.VerifiedUser,
-                    contentDescription = null,
-                    tint = colors.verified,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = "Security Gate Status",
-                    color = colors.onSurface,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = workTitle,
-                    color = colors.muted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-
-                if (sources.isEmpty()) {
-                    Text(
-                        text = "No local file is linked to this work yet. " +
-                            "Import an EPUB, CBZ, or PDF to run Capsa's local Pre-Import Security Gate.",
-                        color = colors.onSurface,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    sources.forEach { source ->
-                        SourceSecurityItemCard(source = source)
-                    }
-                }
-
-                if (latestReport != null && latestReport.findings.isNotEmpty()) {
-                    Text(
-                        text = "Last scan findings: ${latestReport.findings.size}",
-                        color = colors.muted,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onImportFile) {
-                Text("Import File", color = colors.muted)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done", color = colors.accent, fontWeight = FontWeight.SemiBold)
-            }
-        },
-    )
-}
-
-@Composable
-private fun SourceSecurityItemCard(source: WorkSource) {
-    val colors = LocalCapsaColors.current
-    val statusColor = when (source.securityStatus) {
-        SecurityStatus.VERIFIED -> colors.verified
-        SecurityStatus.SANITIZED -> colors.sanitized
-        SecurityStatus.REJECTED -> colors.blocked
-        else -> colors.muted
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.surfaceLow)
-            .border(0.75.dp, colors.border, RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = source.format.name,
-                color = colors.onSurface,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
-            Text(
-                text = source.securityStatus.name,
-                color = statusColor,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                ),
-            )
-        }
-        Text(
-            text = source.displayName,
-            color = colors.onSurface,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        source.securitySummary?.let { summary ->
-            Text(
-                text = summary,
-                color = colors.muted,
-                style = MaterialTheme.typography.bodySmall,
             )
         }
     }

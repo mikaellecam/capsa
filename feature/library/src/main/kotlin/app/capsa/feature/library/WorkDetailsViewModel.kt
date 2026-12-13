@@ -200,6 +200,18 @@ class WorkDetailsViewModel(
         linkSecurityReportFlow.value = null
     }
 
+    fun setPrimarySource(source: WorkSource) {
+        viewModelScope.launch {
+            repository.upsertSource(source)
+        }
+    }
+
+    fun removeSource(source: WorkSource) {
+        viewModelScope.launch {
+            repository.softDeleteSource(source.id)
+        }
+    }
+
     private fun observeAndBackfillStaleEpubChapters() {
         viewModelScope.launch {
             combine(
