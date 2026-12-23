@@ -161,7 +161,7 @@ internal fun CatalogGridCard(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
             .clickable(onClick = onCardClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
