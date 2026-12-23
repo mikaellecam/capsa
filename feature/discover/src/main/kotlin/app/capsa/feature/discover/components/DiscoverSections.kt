@@ -276,6 +276,7 @@ internal fun CatalogSectionHeader(
 internal fun EmptyCatalogCard(
     isSearchActive: Boolean,
     onSearchInBrowser: () -> Unit,
+    onReopenOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -291,7 +292,7 @@ internal fun EmptyCatalogCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = if (isSearchActive) "No matching titles found" else "Search Open Library & AniList",
+            text = if (isSearchActive) "No matching titles found" else "Nothing here yet",
             color = colors.onSurface,
             style = MaterialTheme.typography.titleMedium,
         )
@@ -299,8 +300,7 @@ internal fun EmptyCatalogCard(
             text = if (isSearchActive) {
                 "Try another title or search directly in the Hardened Smart Browser."
             } else {
-                "Type any book, manga, or webtoon above to search open metadata catalogs, " +
-                    "or open your configured sources."
+                "Find something to read or add your own files."
             },
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,
@@ -310,11 +310,11 @@ internal fun EmptyCatalogCard(
                 .padding(top = 4.dp)
                 .clip(CircleShape)
                 .background(colors.accent)
-                .clickable(onClick = onSearchInBrowser)
+                .clickable(onClick = if (isSearchActive) onSearchInBrowser else onReopenOnboarding)
                 .padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
             Text(
-                text = if (isSearchActive) "Search in Smart Browser" else "Open Smart Browser",
+                text = if (isSearchActive) "Search in Smart Browser" else "Get started",
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )

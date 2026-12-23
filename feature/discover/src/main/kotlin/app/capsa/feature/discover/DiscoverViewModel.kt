@@ -87,6 +87,8 @@ internal data class DiscoverUiState(
     val isSearching: Boolean = false,
     val statusNote: String? = null,
     val selectedCatalogItem: CatalogSearchItem? = null,
+    /** Null until the stored value has loaded. */
+    val onboardingSkipped: Boolean? = null,
 )
 
 internal class DiscoverViewModel(
@@ -100,6 +102,11 @@ internal class DiscoverViewModel(
     private var searchJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            repository.preferencesStore.discoverOnboardingSkipped.collect { skipped ->
+                _uiState.update { it.copy(onboardingSkipped = skipped) }
+            }
+        }
         viewModelScope.launch {
             repository.observeAllWorks().collect { works ->
                 val lookup = buildWorkLookupMap(works)
@@ -151,6 +158,13 @@ internal class DiscoverViewModel(
                     isSearching = false,
                 )
             }
+        }
+    }
+
+    fun setOnboardingSkipped(skipped: Boolean) {
+        _uiState.update { it.copy(onboardingSkipped = skipped) }
+        viewModelScope.launch {
+            repository.preferencesStore.setDiscoverOnboardingSkipped(skipped)
         }
     }
 

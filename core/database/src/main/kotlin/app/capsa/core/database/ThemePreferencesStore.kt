@@ -58,6 +58,14 @@ class ThemePreferencesStore(
         readImageReaderPreferences(prefs)
     }
 
+    val discoverOnboardingSkipped: Flow<Boolean> = safePreferences.map { prefs ->
+        prefs[KEY_DISCOVER_ONBOARDING_SKIPPED] ?: false
+    }
+
+    suspend fun setDiscoverOnboardingSkipped(skipped: Boolean) {
+        dataStore.edit { it[KEY_DISCOVER_ONBOARDING_SKIPPED] = skipped }
+    }
+
     suspend fun updateTheme(preferences: ThemePreferences) {
         dataStore.edit { mutable ->
             writeThemePreferences(mutable, preferences)
@@ -228,6 +236,7 @@ class ThemePreferencesStore(
         val KEY_USE_MATERIAL_YOU = booleanPreferencesKey("theme_use_material_you")
         val KEY_APP_FONT_ID = stringPreferencesKey("theme_app_font_id")
         val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
+        val KEY_DISCOVER_ONBOARDING_SKIPPED = booleanPreferencesKey("discover_onboarding_skipped")
 
         val KEY_BOOK_FONT_FAMILY = stringPreferencesKey("book_font_family")
         val KEY_BOOK_FONT_SIZE_SP = floatPreferencesKey("book_font_size_sp")

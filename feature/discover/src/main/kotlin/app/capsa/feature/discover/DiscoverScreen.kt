@@ -45,8 +45,8 @@ fun DiscoverScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    var skippedOnboarding by rememberSaveable { mutableStateOf(false) }
-    val showGuidedChooser = !skippedOnboarding &&
+    val onboardingSkipped = uiState.onboardingSkipped
+    val showGuidedChooser = onboardingSkipped == false &&
         !searchExpanded &&
         uiState.searchQuery.isBlank()
 
@@ -55,15 +55,17 @@ fun DiscoverScreen(
             .fillMaxSize()
             .background(colors.background),
     ) {
+        if (onboardingSkipped == null) return@Column
+
         if (showGuidedChooser) {
             DiscoverGuidedChooser(
                 onTrackBook = {
-                    skippedOnboarding = true
+                    viewModel.setOnboardingSkipped(true)
                     searchExpanded = true
                 },
                 onConnectSource = onOpenSources,
                 onBrowseImport = { onOpenSmartBrowser(null) },
-                onSkipToCatalog = { skippedOnboarding = true },
+                onSkipToCatalog = { viewModel.setOnboardingSkipped(true) },
             )
         } else {
             DiscoverStickyHeader(
@@ -90,6 +92,10 @@ fun DiscoverScreen(
                 findExistingWork = viewModel::findExistingWork,
                 onOpenSmartBrowser = onOpenSmartBrowser,
                 onOpenSources = onOpenSources,
+                onReopenOnboarding = {
+                    searchExpanded = false
+                    viewModel.setOnboardingSkipped(false)
+                },
                 onSelectCatalogItem = viewModel::onSelectCatalogItem,
                 onOpenWork = onOpenWork,
                 onAddToWishlist = { item -> viewModel.addToWishlist(item) },
@@ -130,6 +136,7 @@ private fun DiscoverContentList(
     findExistingWork: (CatalogSearchItem) -> Work?,
     onOpenSmartBrowser: (String?) -> Unit,
     onOpenSources: () -> Unit,
+    onReopenOnboarding: () -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
@@ -171,6 +178,7 @@ private fun DiscoverContentList(
                     onSearchInBrowser = {
                         onOpenSmartBrowser(buildSmartBrowserSearchUrl(uiState.searchQuery))
                     },
+                    onReopenOnboarding = onReopenOnboarding,
                 )
             }
         } else {
