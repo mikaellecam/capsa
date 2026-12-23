@@ -1,5 +1,6 @@
 package app.capsa.feature.discover.sheets
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,8 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.OpenInBrowser
@@ -24,6 +27,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +48,7 @@ import java.util.Locale
 @Composable
 internal fun CatalogItemDetailSheet(
     item: CatalogSearchItem,
+    isLoadingSummary: Boolean,
     existingWork: Work?,
     onAddToWishlist: () -> Unit,
     onOpenWork: (String) -> Unit,
@@ -48,25 +56,35 @@ internal fun CatalogItemDetailSheet(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
+    var summaryExpanded by remember(item.externalId) { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         CatalogItemSheetHeader(item = item)
 
-        if (!item.description.isNullOrBlank()) {
-            Text(
-                text = item.description.orEmpty(),
-                color = colors.muted,
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = when {
+                isLoadingSummary -> "Loading summary…"
+                item.description.isNullOrBlank() -> "No summary available."
+                else -> item.description.orEmpty()
+            },
+            color = colors.muted,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = if (summaryExpanded) Int.MAX_VALUE else 5,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+                .clickable(
+                    onClickLabel = if (summaryExpanded) "Show less" else "Show full summary",
+                ) { summaryExpanded = !summaryExpanded },
+        )
 
         if (item.tags.isNotEmpty()) {
             CatalogTagRow(tags = item.tags)

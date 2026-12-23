@@ -26,6 +26,7 @@ internal data class DiscoverUiState(
     val isSearching: Boolean = false,
     val statusNote: String? = null,
     val selectedCatalogItem: CatalogSearchItem? = null,
+    val isLoadingSummary: Boolean = false,
     /** Null until the stored value has loaded. */
     val onboardingSkipped: Boolean? = null,
 )
@@ -39,6 +40,7 @@ internal class DiscoverViewModel(
     val uiState: StateFlow<DiscoverUiState> = _uiState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var summaryJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -105,7 +107,20 @@ internal class DiscoverViewModel(
     }
 
     fun onSelectCatalogItem(item: CatalogSearchItem?) {
-        _uiState.update { it.copy(selectedCatalogItem = item) }
+        summaryJob?.cancel()
+        val needsSummary = item != null && item.description == null && item.provider == "Open Library"
+        _uiState.update { it.copy(selectedCatalogItem = item, isLoadingSummary = needsSummary) }
+        if (item == null || !needsSummary) return
+        summaryJob = viewModelScope.launch {
+            val summary = catalogClient.fetchOpenLibrarySummary(item.externalId)
+            _uiState.update {
+                if (it.selectedCatalogItem == item) {
+                    it.copy(selectedCatalogItem = item.copy(description = summary), isLoadingSummary = false)
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     fun addToWishlist(

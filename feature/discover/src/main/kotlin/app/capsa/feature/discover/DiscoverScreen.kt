@@ -113,6 +113,7 @@ fun DiscoverScreen(
         ) {
             CatalogItemDetailSheet(
                 item = item,
+                isLoadingSummary = uiState.isLoadingSummary,
                 existingWork = existingWork,
                 onAddToWishlist = { viewModel.addToWishlist(item, dismissSheet = true) },
                 onOpenWork = { workId ->

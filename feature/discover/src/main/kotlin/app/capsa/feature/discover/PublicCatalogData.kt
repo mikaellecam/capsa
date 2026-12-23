@@ -2,6 +2,11 @@ package app.capsa.feature.discover
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 
 @Serializable
 internal data class OpenLibrarySearchResponse(
@@ -128,3 +133,22 @@ internal const val ANILIST_MANGA_SEARCH_QUERY = """
       }
     }
 """
+
+/** Open Library sends the description either as a string or as `{"value": string}`, in light Markdown. */
+internal fun parseOpenLibrarySummary(body: String): String? {
+    val raw = when (val node = Json.parseToJsonElement(body).jsonObject["description"]) {
+        is JsonPrimitive -> node.contentOrNull
+        is JsonObject -> (node["value"] as? JsonPrimitive)?.contentOrNull
+        else -> null
+    } ?: return null
+    return raw
+        .replace("\r\n", "\n")
+        .replace(Regex("\\n\\s*-{4,}[\\s\\S]*"), "") // Editor notes follow a dashed rule.
+        .replace(Regex("\\(\\[[^\\]]*]\\[\\d+]\\)"), "") // ([source][1])
+        .replace(Regex("(?m)^\\s*\\[\\d+]:.*$"), "") // [1]: https://…
+        .replace(Regex("\\[([^\\]]+)](\\([^)]*\\)|\\[\\d+])"), "$1")
+        .replace("**", "")
+        .replace(Regex("\\n{3,}"), "\n\n")
+        .trim()
+        .takeIf { it.isNotEmpty() }
+}

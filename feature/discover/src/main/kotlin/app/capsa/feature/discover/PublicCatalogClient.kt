@@ -80,6 +80,20 @@ class PublicCatalogClient(
         }
     }
 
+    /** Null when the book has no summary or it could not be loaded. */
+    suspend fun fetchOpenLibrarySummary(workKey: String): String? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("https://openlibrary.org/works/$workKey.json")
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .build()
+        runCatching {
+            httpClient.newCall(request).execute().use { response ->
+                if (response.isSuccessful) parseOpenLibrarySummary(response.body?.string().orEmpty()) else null
+            }
+        }.getOrNull()
+    }
+
     suspend fun searchAniList(
         query: String,
         limit: Int = 10,
@@ -177,7 +191,7 @@ class PublicCatalogClient(
             title = title,
             authors = authors,
             coverUrl = coverUrl,
-            description = buildOpenLibraryDescription(doc.firstPublishYear, tags),
+            description = null, // Search omits it; see fetchOpenLibrarySummary.
             year = doc.firstPublishYear,
             communityScore = null,
             pageOrChapterHint = doc.medianPages?.takeIf { it > 0 }?.let { "$it pages" },
@@ -191,17 +205,6 @@ class PublicCatalogClient(
             .filter { it.length in 2..28 }
             .distinct()
             .take(4)
-
-    private fun buildOpenLibraryDescription(
-        firstPublishYear: Int?,
-        tags: List<String>,
-    ): String? = buildString {
-        firstPublishYear?.let { append("First published in $it.") }
-        if (tags.isNotEmpty()) {
-            if (isNotEmpty()) append(" ")
-            append("Subjects: ${tags.joinToString(", ")}.")
-        }
-    }.takeIf { it.isNotBlank() }
 
     private fun parseAniListResponse(body: String): List<CatalogSearchItem> {
         val parsed = json.decodeFromString<AniListGraphQlResponse>(body)
