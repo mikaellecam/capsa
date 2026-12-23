@@ -33,13 +33,14 @@ class LocalFileImporter(
         context: Context,
         uri: Uri,
         repository: CapsaRepository,
+        initialStatus: ReadingStatus = ReadingStatus.PLAN_TO_READ,
     ): SecurityReport = withContext(Dispatchers.IO) {
         importMutex.withLock {
             val startMs = System.currentTimeMillis()
             val displayName = LocalImportSupport.resolveDisplayName(context, uri)
             val workspace = prepareImportWorkspace(context, startMs)
             try {
-                importIntoLibrary(context, uri, displayName, workspace, repository, startMs)
+                importIntoLibrary(context, uri, displayName, workspace, repository, initialStatus, startMs)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -57,6 +58,7 @@ class LocalFileImporter(
         displayName: String,
         workspace: ImportWorkspace,
         repository: CapsaRepository,
+        initialStatus: ReadingStatus,
         startMs: Long,
     ): SecurityReport {
         val copiedBytes = LocalImportSupport.copyUriToFile(context, uri, workspace.tempFile)
@@ -83,6 +85,7 @@ class LocalFileImporter(
 
         persistWorkRecord(
             repository = repository,
+            initialStatus = initialStatus,
             workId = workspace.workId,
             uri = uri,
             displayName = displayName,
@@ -105,7 +108,8 @@ class LocalFileImporter(
 
         discovered
             .sortedWith(compareBy(LocalImportSupport.naturalComparator) { it.name.orEmpty() })
-            .map { doc -> importUri(context, doc.uri, repository) }
+            // A whole folder in Next Reads would bury the books picked for it.
+            .map { doc -> importUri(context, doc.uri, repository, ReadingStatus.UNTRACKED) }
     }
 
     internal fun parseComicFilename(fileName: String): ParsedComicFilename =
@@ -152,6 +156,7 @@ class LocalFileImporter(
 
     private suspend fun persistWorkRecord(
         repository: CapsaRepository,
+        initialStatus: ReadingStatus,
         workId: String,
         uri: Uri,
         displayName: String,
@@ -173,7 +178,7 @@ class LocalFileImporter(
             description = extracted.description,
             tags = extracted.tags,
             coverLocalPath = extracted.coverLocalPath,
-            status = ReadingStatus.PLAN_TO_READ,
+            status = initialStatus,
             progressPercent = 0f,
             currentChapterLabel = extracted.initialChapterLabel,
             externalSourceLabel = "Local Storage",

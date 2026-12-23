@@ -19,6 +19,9 @@ interface WorkRepository {
     suspend fun upsertWork(work: Work)
     suspend fun softDeleteWork(workId: String)
     suspend fun updateWorkProgress(workId: String, progressPercent: Float, chapterLabel: String?)
+
+    /** Moves a planned or untracked work to reading. Call it on a page turn: opening a book is not reading it. */
+    suspend fun markWorkStarted(workId: String)
     suspend fun setManualWorkProgress(
         workId: String,
         progressFraction: Float,
@@ -79,6 +82,10 @@ internal class RoomWorkRepository(
         )
     }
 
+    override suspend fun markWorkStarted(workId: String) {
+        workDao.markStarted(workId = workId, nowMs = System.currentTimeMillis())
+    }
+
     override suspend fun setManualWorkProgress(
         workId: String,
         progressFraction: Float,
@@ -107,6 +114,8 @@ internal class RoomWorkRepository(
             )
             if (statusOverride != null) {
                 workDao.updateStatus(workId = workId, status = statusOverride.name, updatedAt = now)
+            } else if (clamped > 0f) {
+                workDao.markStarted(workId = workId, nowMs = now)
             }
             if (syncChapters && chapters.isNotEmpty()) {
                 val readCount = when {

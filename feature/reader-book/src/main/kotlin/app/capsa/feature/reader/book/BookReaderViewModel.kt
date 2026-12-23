@@ -106,6 +106,7 @@ internal class BookReaderViewModel(
         onNavigateToChapter = { chapterIndex -> openUnit(index = chapterIndex, atEnd = false) },
     )
 
+    private var startedMarked = false
     private var initialProgressCaptured = preloadedSession != null
     private var initialProgressFraction = preloadedSession?.work?.progressPercent ?: 0f
     private var highWaterProgress = initialProgressFraction
@@ -231,7 +232,10 @@ internal class BookReaderViewModel(
         } else {
             (safePage.toFloat() / (safeTotal - 1).toFloat()).coerceIn(0f, 1f)
         }
-        val pageChanged = safePage != _uiState.value.currentVirtualPage
+        val before = _uiState.value
+        val pageChanged = safePage != before.currentVirtualPage
+        // A new page count means the text was laid out again, which moves the page without the reader turning it.
+        if (pageChanged && safeTotal == before.totalVirtualPages && before.hasReadableContent) markStarted()
         if (pageChanged) {
             translation.dismiss()
         }
@@ -267,6 +271,12 @@ internal class BookReaderViewModel(
                 if (updated != null) updateCachedChapter(updated)
             }
         }
+    }
+
+    private fun markStarted() {
+        if (startedMarked) return
+        startedMarked = true
+        viewModelScope.launch { repository.markWorkStarted(workId) }
     }
 
     fun changeChapter(chapterDelta: Int, pageOffset: Int = 0): Boolean {
@@ -526,6 +536,7 @@ internal class BookReaderViewModel(
         val state = _uiState.value
         val safeIndex = index.coerceIn(0, (state.totalUnits - 1).coerceAtLeast(0))
         val safeOffset = initialPageOffset.coerceAtLeast(0)
+        if (safeIndex != state.currentIndex && state.hasReadableContent) markStarted()
         openChapterAtEnd = atEnd
         openChapterInitialFraction = if (atEnd) 1f else initialFraction.coerceIn(0f, 1f)
         openChapterInitialPageOffset = safeOffset

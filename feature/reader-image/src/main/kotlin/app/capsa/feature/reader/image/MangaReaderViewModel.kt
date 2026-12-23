@@ -46,6 +46,7 @@ class MangaReaderViewModel(
     private var pagesTurnedInSession: Int = 0
     private var lastTrackedPage: Int = 0
     private val sessionRecorded = AtomicBoolean(false)
+    private var startedMarked = false
     private var highWaterProgress: Float = 0f
 
     init {
@@ -157,6 +158,7 @@ class MangaReaderViewModel(
         val state = _uiState.value
         val spread = state.spreads.getOrNull(spreadIndex) ?: return
         val newPageIdx = spread.firstPageIndex
+        if (spreadIndex > state.targetSpreadIndex) markStarted()
         if (newPageIdx != lastTrackedPage) {
             pagesTurnedInSession += abs(newPageIdx - lastTrackedPage).coerceAtLeast(1)
             lastTrackedPage = newPageIdx
@@ -170,6 +172,12 @@ class MangaReaderViewModel(
             )
         }
         persistProgress(state, spread)
+    }
+
+    private fun markStarted() {
+        if (startedMarked) return
+        startedMarked = true
+        viewModelScope.launch { repository.markWorkStarted(workId) }
     }
 
     private fun persistProgress(state: MangaReaderUiState, spread: MangaSpread) {

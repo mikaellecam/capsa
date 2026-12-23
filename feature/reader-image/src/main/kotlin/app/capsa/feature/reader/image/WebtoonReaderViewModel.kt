@@ -44,6 +44,7 @@ class WebtoonReaderViewModel(
     private var initialProgressSnapshot: Float? = null
     private var maxProgressReached: Float = 0f
     private val sessionRecorded = AtomicBoolean(false)
+    private var startedMarked = false
     private var highWaterProgress: Float = 0f
 
     init {
@@ -166,6 +167,12 @@ class WebtoonReaderViewModel(
         }
     }
 
+    private fun markStarted() {
+        if (startedMarked) return
+        startedMarked = true
+        viewModelScope.launch { repository.markWorkStarted(workId) }
+    }
+
     fun onProgressChanged(currentStripIndex: Int, episodeProgress: Float) {
         if (_uiState.value.stripCount <= 0) return
         if (initialProgressSnapshot == null) {
@@ -176,6 +183,7 @@ class WebtoonReaderViewModel(
         }
 
         val state = _uiState.value
+        if (currentStripIndex > state.targetStripIndex) markStarted()
         val stripCount = state.stripCount.coerceAtLeast(1)
         val currentStripNumber = (currentStripIndex + 1).coerceIn(1, stripCount)
         val reachedEnd = episodeProgress >= 0.96f || currentStripNumber >= stripCount
