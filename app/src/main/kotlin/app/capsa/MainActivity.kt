@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +49,7 @@ import app.capsa.core.designsystem.LocalVolumeKeyInterceptor
 import app.capsa.core.designsystem.ProvideCoverSharedContent
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.designsystem.VolumeKeyInterceptorRegistry
+import app.capsa.core.designsystem.glassBackdropSource
 import app.capsa.core.model.BaseThemeMode
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.SecurityReport
@@ -219,6 +221,7 @@ private fun CapsaAppRoot(
     val currentRoute = backStackEntry?.destination?.route
 
     val topLevelRoutes = remember { CapsaTab.entries.map { it.route }.toSet() }
+    val glassBackdrop = rememberGraphicsLayer()
     val showBottomPill = currentRoute in topLevelRoutes
     val selectedTab = CapsaTab.entries.firstOrNull { it.route == currentRoute } ?: CapsaTab.LIBRARY
 
@@ -243,7 +246,12 @@ private fun CapsaAppRoot(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        CoverSharedTransitionHost(modifier = Modifier.fillMaxSize()) {
+        CoverSharedTransitionHost(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (showBottomPill) Modifier.glassBackdropSource(glassBackdrop) else Modifier)
+                .background(colors.background),
+        ) {
             NavHost(
                 navController = navController,
                 startDestination = CapsaTab.LIBRARY.route,
@@ -499,6 +507,7 @@ private fun CapsaAppRoot(
         if (showBottomPill) {
             CapsaLiquidGlassBottomBar(
                 selectedTab = selectedTab,
+                backdrop = glassBackdrop,
                 onSelectTab = { tab ->
                     navController.navigate(tab.route) {
                         popUpTo(navController.graph.findStartDestination().id) {
