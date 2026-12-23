@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -42,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
-import app.capsa.feature.discover.SourceStripCard
 
 @Composable
 internal fun DiscoverStickyHeader(
@@ -117,7 +114,7 @@ internal fun DiscoverStickyHeader(
                 DiscoverSearchBar(
                     query = searchQuery,
                     onQueryChange = onQueryChange,
-                    placeholder = "Search catalog or sources…",
+                    placeholder = "Search catalog…",
                     isLoading = isSearching,
                     autoFocus = true,
                     onClose = onToggleSearch,
@@ -190,59 +187,7 @@ internal fun DiscoverStickyHeader(
 }
 
 @Composable
-internal fun YourSourcesSection(
-    sources: List<SourceStripCard>,
-    onOpenSources: () -> Unit,
-    onOpenSmartBrowser: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalCapsaColors.current
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "YOUR SOURCES",
-                color = colors.muted,
-                style = MaterialTheme.typography.labelMedium,
-            )
-            Text(
-                text = "Manage",
-                color = colors.accent,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onOpenSources)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-            )
-        }
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(sources, key = { it.id }) { source ->
-                SourceStripCardItem(
-                    source = source,
-                    onClick = {
-                        if (source.opensSources) {
-                            onOpenSources()
-                        } else {
-                            onOpenSmartBrowser(source.browserUrl)
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
 internal fun CatalogSectionHeader(
-    isSearchActive: Boolean,
     resultCount: Int,
     statusNote: String?,
     modifier: Modifier = Modifier,
@@ -254,11 +199,7 @@ internal fun CatalogSectionHeader(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            text = if (isSearchActive) {
-                "CATALOG RESULTS ($resultCount)"
-            } else {
-                "FROM YOUR SOURCES & CATALOG"
-            },
+            text = "CATALOG RESULTS ($resultCount)",
             color = colors.muted,
             style = MaterialTheme.typography.labelMedium,
         )

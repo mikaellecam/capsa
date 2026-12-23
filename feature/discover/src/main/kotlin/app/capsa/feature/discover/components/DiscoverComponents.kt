@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
-import app.capsa.feature.discover.SourceStripCard
 import app.capsa.feature.discover.shortBadge
 
 @Composable
@@ -146,79 +145,6 @@ internal fun DiscoverSearchBar(
                     modifier = Modifier.size(16.dp),
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun SourceStripCardItem(
-    source: SourceStripCard,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalCapsaColors.current
-    val shape = RoundedCornerShape(14.dp)
-
-    Column(
-        modifier = modifier
-            .width(172.dp)
-            .clip(shape)
-            .background(colors.surface)
-            .border(1.dp, colors.border, shape)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.surfaceHigh)
-                    .border(0.75.dp, colors.border, RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = source.icon,
-                    contentDescription = null,
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(colors.surfaceHigh)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = source.badge,
-                    color = colors.muted,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                )
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = source.title,
-                color = colors.onSurface,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = source.subtitle,
-                color = colors.muted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

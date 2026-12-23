@@ -29,7 +29,6 @@ import app.capsa.feature.discover.components.CatalogSectionHeader
 import app.capsa.feature.discover.components.DiscoverGuidedChooser
 import app.capsa.feature.discover.components.DiscoverStickyHeader
 import app.capsa.feature.discover.components.EmptyCatalogCard
-import app.capsa.feature.discover.components.YourSourcesSection
 import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,7 +90,6 @@ fun DiscoverScreen(
                 uiState = uiState,
                 findExistingWork = viewModel::findExistingWork,
                 onOpenSmartBrowser = onOpenSmartBrowser,
-                onOpenSources = onOpenSources,
                 onReopenOnboarding = {
                     searchExpanded = false
                     viewModel.setOnboardingSkipped(false)
@@ -135,14 +133,11 @@ private fun DiscoverContentList(
     uiState: DiscoverUiState,
     findExistingWork: (CatalogSearchItem) -> Work?,
     onOpenSmartBrowser: (String?) -> Unit,
-    onOpenSources: () -> Unit,
     onReopenOnboarding: () -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
 ) {
-    val showSources = uiState.filteredSources.isNotEmpty()
-
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -153,22 +148,13 @@ private fun DiscoverContentList(
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        if (showSources) {
-            item(key = "your_sources") {
-                YourSourcesSection(
-                    sources = uiState.filteredSources,
-                    onOpenSources = onOpenSources,
-                    onOpenSmartBrowser = onOpenSmartBrowser,
+        if (uiState.searchQuery.isNotBlank()) {
+            item(key = "catalog_header") {
+                CatalogSectionHeader(
+                    resultCount = uiState.catalogItems.size,
+                    statusNote = uiState.statusNote,
                 )
             }
-        }
-
-        item(key = "catalog_header") {
-            CatalogSectionHeader(
-                isSearchActive = uiState.searchQuery.isNotBlank(),
-                resultCount = uiState.catalogItems.size,
-                statusNote = uiState.statusNote,
-            )
         }
 
         if (uiState.catalogItems.isEmpty() && !uiState.isSearching) {
