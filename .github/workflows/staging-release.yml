@@ -53,8 +53,10 @@ jobs:
         run: |
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="0.1.0-staging.${GITHUB_RUN_NUMBER}+${SHORT_SHA}"
-          TAG="staging-${GITHUB_RUN_NUMBER}"
+          # Tag must equal versionName, in a shape Obtainium can sort. It reads "0.1.0-staging.N" as
+          # just "0.1.0", so all builds tie and it offers the oldest one.
+          VERSION_NAME="0.1.0-${GITHUB_RUN_NUMBER}"
+          TAG="$VERSION_NAME"
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -111,12 +113,16 @@ jobs:
             --title "Capsa Staging #${{ github.run_number }} (${{ steps.version.outputs.sha }})" \
             --notes "$NOTES"
 
+      # Legacy "staging-N" tags are all removed: Obtainium would rank them above "0.1.0-N".
       - name: Prune older staging pre-releases (keep latest 8)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           OLD_TAGS="$(gh release list --limit 50 --json tagName,isPrerelease \
-            --jq '[.[] | select(.isPrerelease and (.tagName | startswith("staging-")))] | .[8:] | .[].tagName')"
+            --jq '[.[] | select(.isPrerelease) | .tagName]
+              | (map(select(test("^[0-9]+[.][0-9]+[.][0-9]+-[0-9]+$"))) | .[8:])
+                + map(select(startswith("staging-")))
+              | .[]')"
           for old_tag in $OLD_TAGS; do
             gh release delete "$old_tag" --yes --cleanup-tag || true
           done

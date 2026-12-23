@@ -43,7 +43,7 @@ git push -u origin main
 
 Pushing to `main` automatically runs:
 - **`.github/workflows/ci.yml`** (Detekt + unit tests + debug build)
-- **`.github/workflows/staging-release.yml`** (signed **`Capsa Staging`** APK published as a GitHub Pre-release `staging-<run_number>`, pruning old staging pre-releases beyond the newest 8).
+- **`.github/workflows/staging-release.yml`** (signed **`Capsa Staging`** APK published as a GitHub Pre-release `0.1.0-<run_number>`, pruning old staging pre-releases beyond the newest 8).
 
 ---
 
@@ -55,7 +55,7 @@ Pushing to `main` automatically runs:
    - **Include prereleases:** **ON**
    - **Filter APKs by regular expression:** `capsa-staging-.*\.apk$`
    - **Fallback to older releases:** **ON**
-   - **Verify latest tag:** **OFF** *(lets Obtainium track every new `staging-<N>` pre-release smoothly)*
+   - Leave everything else at its default. Release tags (`0.1.0-<N>`) match the APK's version name, so version detection and sorting need no extra setup.
 3. Tap **Add** → **Install**!
 
 Because **Capsa Staging** uses package ID `app.capsa.staging` and label **Capsa Staging**, it installs cleanly side-by-side with stable **Capsa** (`app.capsa`) and updates automatically in 1 tap via Obtainium whenever you push to `main`.
@@ -80,13 +80,13 @@ git push origin v0.1.0
 `.github/workflows/release.yml` builds and publishes the signed, reproducible `capsa-v0.1.0.apk` (with `dependenciesInfo.includeInApk = false`) as an official GitHub Release.
 
 ### Submitting to IzzyOnDroid
-1. Make sure you have added a standard FOSS `LICENSE` file (e.g., GPL-3.0 or Apache-2.0) at the root of the GitHub repo and published at least one non-prerelease tag (`v0.1.0`).
+1. Make sure you have published at least one non-prerelease tag (`v0.1.0`).
 2. Open an app inclusion issue on `https://gitlab.com/IzzyOnDroid/repo/-/issues` with:
    - **App Name:** Capsa
    - **Package ID:** `app.capsa`
    - **Source Repository:** `https://github.com/<your-username>/capsa`
-   - **License:** *(your chosen OSI/FOSS license)*
-   - **APK Source:** GitHub Releases (`capsa-v*.apk`, ignoring `staging-*` prereleases)
+   - **License:** `GPL-3.0-or-later`
+   - **APK Source:** GitHub Releases (`capsa-v*.apk`, ignoring `capsa-staging-*` prereleases)
    - **Fastlane Metadata:** Included at `fastlane/metadata/android/en-US/`
    - **Reproducible Builds:** Compliant (`dependenciesInfo { includeInApk = false; includeInBundle = false }`, 100% FOSS dependencies, zero proprietary SDKs)
    - **Anti-Features:** None (100% Clean Core, offline-first, no trackers/ads)
