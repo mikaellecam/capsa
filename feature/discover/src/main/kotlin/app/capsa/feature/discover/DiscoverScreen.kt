@@ -55,25 +55,6 @@ fun DiscoverScreen(
             .fillMaxSize()
             .background(colors.background),
     ) {
-        DiscoverStickyHeader(
-            wishlistCount = uiState.wishlistCount,
-            searchExpanded = searchExpanded,
-            searchQuery = uiState.searchQuery,
-            isSearching = uiState.isSearching,
-            onToggleSearch = {
-                searchExpanded = !searchExpanded
-                if (!searchExpanded) viewModel.onSearchQueryChange("")
-            },
-            onQueryChange = viewModel::onSearchQueryChange,
-            onOpenNextReads = onOpenNextReads,
-            onOpenSources = onOpenSources,
-        )
-
-        HorizontalDivider(
-            thickness = 0.75.dp,
-            color = colors.border.copy(alpha = 0.7f),
-        )
-
         if (showGuidedChooser) {
             DiscoverGuidedChooser(
                 onTrackBook = {
@@ -85,6 +66,25 @@ fun DiscoverScreen(
                 onSkipToCatalog = { skippedOnboarding = true },
             )
         } else {
+            DiscoverStickyHeader(
+                wishlistCount = uiState.wishlistCount,
+                searchExpanded = searchExpanded,
+                searchQuery = uiState.searchQuery,
+                isSearching = uiState.isSearching,
+                onToggleSearch = {
+                    searchExpanded = !searchExpanded
+                    if (!searchExpanded) viewModel.onSearchQueryChange("")
+                },
+                onQueryChange = viewModel::onSearchQueryChange,
+                onOpenNextReads = onOpenNextReads,
+                onOpenSources = onOpenSources,
+            )
+
+            HorizontalDivider(
+                thickness = 0.75.dp,
+                color = colors.border.copy(alpha = 0.7f),
+            )
+
             DiscoverContentList(
                 uiState = uiState,
                 findExistingWork = viewModel::findExistingWork,
