@@ -32,6 +32,9 @@ interface WorkDao {
     @Query("SELECT * FROM works WHERE id = :workId AND deletedAt IS NULL LIMIT 1")
     suspend fun getWorkById(workId: String): WorkEntity?
 
+    @Query("SELECT * FROM works")
+    suspend fun getAllWorksIncludingDeleted(): List<WorkEntity>
+
     @Query("SELECT * FROM works WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun getAllWorksOnce(): List<WorkEntity>
 
@@ -138,6 +141,9 @@ interface WorkSourceDao {
     )
     suspend fun getRemovedFilePaths(): List<String>
 
+    @Query("SELECT * FROM work_sources")
+    suspend fun getAllSourcesIncludingDeleted(): List<WorkSourceEntity>
+
     @Query("SELECT * FROM work_sources WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun getAllSourcesOnce(): List<WorkSourceEntity>
 
@@ -211,6 +217,9 @@ interface AnnotationDao {
     @Query("SELECT * FROM annotations WHERE deletedAt IS NULL ORDER BY createdAt DESC")
     fun observeAllAnnotations(): Flow<List<AnnotationEntity>>
 
+    @Query("SELECT * FROM annotations")
+    suspend fun getAllAnnotationsIncludingDeleted(): List<AnnotationEntity>
+
     @Query("SELECT * FROM annotations WHERE deletedAt IS NULL ORDER BY createdAt DESC")
     suspend fun getAllAnnotationsOnce(): List<AnnotationEntity>
 
@@ -228,6 +237,9 @@ interface AnnotationDao {
 interface CollectionDao {
     @Query("SELECT * FROM collections WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     fun observeCollections(): Flow<List<CollectionEntity>>
+
+    @Query("SELECT * FROM collections")
+    suspend fun getAllCollectionsIncludingDeleted(): List<CollectionEntity>
 
     @Query("SELECT * FROM collections WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun getAllCollectionsOnce(): List<CollectionEntity>

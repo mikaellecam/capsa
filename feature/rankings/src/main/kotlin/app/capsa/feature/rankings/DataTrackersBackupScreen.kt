@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,7 +60,7 @@ fun DataTrackersBackupScreen(
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri: Uri? ->
-        if (uri != null) viewModel.restoreBackup(context.contentResolver, uri)
+        if (uri != null) viewModel.restoreBackup(context, uri)
     }
 
     val bulkImportLauncher = rememberLauncherForActivityResult(
@@ -83,7 +85,14 @@ fun DataTrackersBackupScreen(
 
         HorizontalDivider(color = colors.border.copy(alpha = 0.7f), thickness = 1.dp)
 
+        // The list keeps its position when an item is inserted above it, which would leave the result off-screen.
+        val listState = rememberLazyListState()
+        LaunchedEffect(uiState.bannerState) {
+            if (uiState.bannerState != null) listState.animateScrollToItem(0)
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

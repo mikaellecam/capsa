@@ -249,7 +249,7 @@ internal class BookReaderViewModel(
             )
         }
         val state = _uiState.value
-        if (state.activeContent !is ActiveBookContent.Loading && latestWork != null) {
+        if (state.hasReadableContent && latestWork != null) {
             val prevHighWater = highWaterProgress
             highWaterProgress = maxOf(highWaterProgress, state.overallProgressFraction)
             viewModelScope.launch {
@@ -325,8 +325,8 @@ internal class BookReaderViewModel(
     }
 
     fun persistSessionAndProgress() {
-        if (!sessionRecorded.compareAndSet(false, true)) return
         val state = _uiState.value
+        if (!state.hasReadableContent || !sessionRecorded.compareAndSet(false, true)) return
         BookReaderPersistence.persistSessionAsync(
             repository = repository,
             workId = workId,
@@ -570,7 +570,7 @@ internal class BookReaderViewModel(
         totalUnits: Int,
         unitLabel: String,
     ) {
-        if (content !is ActiveBookContent.Loading && latestWork != null) {
+        if (content.isReadable && latestWork != null) {
             val progress = computeOverallProgress(safeIndex, totalUnits, 0f, content)
             val prevHighWater = highWaterProgress
             highWaterProgress = maxOf(highWaterProgress, progress)

@@ -1,11 +1,13 @@
 package app.capsa.feature.rankings
 
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.database.RestoreSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -120,7 +122,7 @@ internal class DataBackupViewModel(
             block = {
                 val backupJson = repository.exportPortableBackupJson()
                 val manifestJson = buildManifestJson(snapshot.worksCount, snapshot.sessionsCount)
-                val outStream = contentResolver.openOutputStream(uri)
+                val outStream = contentResolver.openOutputStream(uri, TRUNCATE_MODE)
                     ?: error("Could not open destination file for writing.")
                 outStream.use { rawOut ->
                     ZipOutputStream(rawOut.buffered()).use { zip ->
@@ -152,7 +154,7 @@ internal class DataBackupViewModel(
             fallbackError = "Unable to write JSON file.",
             block = {
                 val backupJson = repository.exportPortableBackupJson()
-                val outStream = contentResolver.openOutputStream(uri)
+                val outStream = contentResolver.openOutputStream(uri, TRUNCATE_MODE)
                     ?: error("Could not open JSON destination.")
                 outStream.use { it.write(backupJson.toByteArray(Charsets.UTF_8)) }
                 val sizeKb = backupJson.length / 1024
@@ -165,21 +167,21 @@ internal class DataBackupViewModel(
         )
     }
 
-    fun restoreBackup(contentResolver: ContentResolver, uri: Uri) {
+    fun restoreBackup(context: Context, uri: Uri) {
+        val appContext = context.applicationContext
         runBackupTask(
             errorTitle = "Restore failed",
             fallbackError = "Selected file is not a valid Capsa backup.",
             block = {
-                val rawBytes = contentResolver.openInputStream(uri)?.use { input ->
+                val rawBytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
                     readBoundedBytes(input, MAX_RESTORE_BYTES)
                 } ?: error("Unable to open selected backup file.")
                 val jsonPayload = extractBackupJsonFromBytes(rawBytes)
-                val importedCount = repository.importPortableBackupJson(jsonPayload)
+                val summary = repository.importPortableBackupJson(jsonPayload, appContext.filesDir)
                 BackupBannerState(
                     isError = false,
-                    title = "Backup restored cleanly",
-                    detail = "Merged $importedCount works, collections, and sessions " +
-                        "into your local Capsa vault.",
+                    title = "Backup restored",
+                    detail = restoreDetail(summary),
                 )
             },
         )
@@ -289,6 +291,15 @@ internal class DataBackupViewModel(
             }
         }
 
+    private fun restoreDetail(summary: RestoreSummary): String = buildString {
+        append("Restored ${summary.booksRestored} of ${summary.booksInBackup} book(s).")
+        val keptCount = summary.booksInBackup - summary.booksRestored
+        if (keptCount > 0) append(" Kept $keptCount already up to date on this device.")
+        if (summary.booksMissingFile > 0) {
+            append(" ${summary.booksMissingFile} need their file imported again from the book's page.")
+        }
+    }
+
     private fun buildManifestJson(worksCount: Int, sessionsCount: Int): String =
         """
             {
@@ -301,6 +312,9 @@ internal class DataBackupViewModel(
         """.trimIndent()
 
     companion object {
+        /** Without truncation, overwriting a larger backup would leave its tail behind and corrupt the file. */
+        private const val TRUNCATE_MODE = "wt"
+
         fun factory(repository: CapsaRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

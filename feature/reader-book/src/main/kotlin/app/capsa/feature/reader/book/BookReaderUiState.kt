@@ -50,11 +50,14 @@ internal data class BookReaderUiState(
         get() = activeContent is ActiveBookContent.Pdf
 
     val hasReadableContent: Boolean
-        get() = activeContent !is ActiveBookContent.Loading &&
-            activeContent !is ActiveBookContent.Unavailable
+        get() = activeContent.isReadable
 }
 
 internal sealed interface ActiveBookContent {
+    /** False while there is nothing on screen to read, so no progress or session may be saved. */
+    val isReadable: Boolean
+        get() = this !is Loading && this !is Unavailable
+
     data object Loading : ActiveBookContent
 
     data class Unavailable(

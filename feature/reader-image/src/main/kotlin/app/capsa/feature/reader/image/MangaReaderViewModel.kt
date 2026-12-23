@@ -302,7 +302,7 @@ class MangaReaderViewModel(
     }
 
     private fun recordSessionOnce() {
-        if (!sessionRecorded.compareAndSet(false, true)) return
+        if (_uiState.value.totalPages <= 0 || !sessionRecorded.compareAndSet(false, true)) return
         val endMs = System.currentTimeMillis()
         val durationSec = ((endMs - sessionStartMs) / 1000L).coerceAtLeast(1L)
         if (durationSec < 2L && pagesTurnedInSession <= 0) return

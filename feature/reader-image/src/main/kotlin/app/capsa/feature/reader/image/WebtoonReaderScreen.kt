@@ -86,7 +86,13 @@ fun WebtoonReaderScreen(
         derivedStateOf { computeEpisodeProgress(listState, uiState.stripCount) }
     }
 
-    LaunchedEffect(currentStripIndex, episodeProgress >= 0.98f, uiState.activeChapterId, uiState.chapters.size) {
+    LaunchedEffect(
+        currentStripIndex,
+        episodeProgress >= 0.98f,
+        uiState.activeChapterId,
+        uiState.chapters.size,
+        uiState.stripCount,
+    ) {
         viewModel.onProgressChanged(currentStripIndex, episodeProgress)
     }
 

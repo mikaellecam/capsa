@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
 
 @Serializable
 data class CapsaPortableBackup(
@@ -25,6 +26,13 @@ data class CapsaPortableBackup(
     val collections: List<ReadingCollection> = emptyList(),
     val collectionEntries: List<CollectionEntry> = emptyList(),
     val readingSessions: List<ReadingSession> = emptyList(),
+)
+
+data class RestoreSummary(
+    val booksInBackup: Int,
+    val booksRestored: Int,
+    /** Restored books whose file is not on this device, so it has to be imported again. */
+    val booksMissingFile: Int,
 )
 
 enum class ShelfOrderKind {
@@ -70,7 +78,12 @@ interface CollectionRepository {
 
 interface PortableBackupRepository {
     suspend fun exportPortableBackupJson(): String
-    suspend fun importPortableBackupJson(json: String): Int
+
+    /**
+     * Merges a backup into the library: newer rows win, and deleted ones come back.
+     * [filesDir] is the app's private files folder, where stored books and covers are looked up.
+     */
+    suspend fun importPortableBackupJson(json: String, filesDir: File): RestoreSummary
 }
 
 interface CollectionBackupRepository : CollectionRepository, PortableBackupRepository
@@ -290,31 +303,102 @@ internal class RoomCollectionBackupRepository(
         return prettyBackupJson.encodeToString(CapsaPortableBackup.serializer(), backup)
     }
 
-    override suspend fun importPortableBackupJson(json: String): Int {
+    override suspend fun importPortableBackupJson(json: String, filesDir: File): RestoreSummary {
         val backup = CapsaJson.decodeFromString(CapsaPortableBackup.serializer(), json)
-        database.withTransaction {
-            if (backup.works.isNotEmpty()) {
-                workDao.upsertWorks(backup.works.map { it.toEntity() })
-            }
-            if (backup.sources.isNotEmpty()) {
-                sourceDao.upsertSources(backup.sources.map { it.toEntity() })
-            }
-            if (backup.chapters.isNotEmpty()) {
-                chapterDao.upsertChapters(backup.chapters.map { it.toEntity() })
-            }
-            if (backup.annotations.isNotEmpty()) {
-                annotationDao.upsertAnnotations(backup.annotations.map { it.toEntity() })
-            }
-            if (backup.collections.isNotEmpty()) {
-                collectionDao.upsertCollections(backup.collections.map { it.toEntity() })
-            }
-            if (backup.collectionEntries.isNotEmpty()) {
-                collectionEntryDao.upsertCollectionEntries(backup.collectionEntries.map { it.toEntity() })
-            }
-            if (backup.readingSessions.isNotEmpty()) {
-                sessionDao.insertSessions(backup.readingSessions.map { it.toEntity() })
-            }
+        return database.withTransaction {
+            val restoredWorkIds = restoreWorks(backup.works, File(filesDir, "covers"))
+            restoreSources(backup.sources, restoredWorkIds, File(filesDir, "library"))
+            restoreReadingData(backup)
+            restoreCollections(backup)
+
+            val workIdsWithSource = sourceDao.getAllSourcesOnce().mapTo(HashSet()) { it.workId }
+            val workIdsNeedingSource = backup.sources.mapTo(HashSet()) { it.workId } - workIdsWithSource
+            RestoreSummary(
+                booksInBackup = backup.works.count { it.deletedAt == null },
+                booksRestored = restoredWorkIds.size,
+                booksMissingFile = restoredWorkIds.count { it in workIdsNeedingSource },
+            )
         }
-        return backup.works.size
+    }
+
+    private suspend fun restoreWorks(works: List<Work>, coversDir: File): Set<String> {
+        val local = workDao.getAllWorksIncludingDeleted()
+        val localById = local.associateBy { it.id }
+        val restored = rowsToRestore(
+            backup = works.map { it.toEntity() },
+            local = local,
+            key = { it.id },
+            updatedAt = { it.updatedAt },
+            deletedAt = { it.deletedAt },
+        ).map { work ->
+            val cover = locateOwnedFile(coversDir, work.coverLocalPath)
+                ?: locateOwnedFile(coversDir, localById[work.id]?.coverLocalPath)
+            work.copy(coverLocalPath = cover)
+        }
+        workDao.upsertWorks(restored)
+        return restored.mapTo(HashSet()) { it.id }
+    }
+
+    /** Sources whose file is gone are left out, so the book offers "Import File" instead of failing to open. */
+    private suspend fun restoreSources(sources: List<WorkSource>, restoredWorkIds: Set<String>, libraryDir: File) {
+        val restored = rowsToRestore(
+            backup = sources.map { it.toEntity() },
+            local = sourceDao.getAllSourcesIncludingDeleted(),
+            key = { it.id },
+            updatedAt = { it.updatedAt },
+            deletedAt = { it.deletedAt },
+        ).mapNotNull { source ->
+            if (source.localCachePath == null) return@mapNotNull source
+            locateOwnedFile(libraryDir, source.localCachePath)?.let { source.copy(localCachePath = it) }
+        }
+        sourceDao.upsertSources(restored)
+
+        // A work that was deleted here comes back with its old source rows, but its files are already purged.
+        val now = System.currentTimeMillis()
+        sourceDao.getLiveFileSources()
+            .filter { it.workId in restoredWorkIds && locateOwnedFile(libraryDir, it.localCachePath) == null }
+            .forEach { sourceDao.softDeleteSource(it.id, now) }
+    }
+
+    private suspend fun restoreReadingData(backup: CapsaPortableBackup) {
+        chapterDao.upsertChapters(
+            rowsToRestore(
+                backup = backup.chapters.map { it.toEntity() },
+                local = chapterDao.getAllChaptersOnce(),
+                key = { it.id },
+                updatedAt = { it.updatedAt },
+            ),
+        )
+        annotationDao.upsertAnnotations(
+            rowsToRestore(
+                backup = backup.annotations.map { it.toEntity() },
+                local = annotationDao.getAllAnnotationsIncludingDeleted(),
+                key = { it.id },
+                updatedAt = { it.updatedAt },
+                deletedAt = { it.deletedAt },
+            ),
+        )
+        // Sessions never change once recorded, so writing one that already exists is harmless.
+        sessionDao.insertSessions(backup.readingSessions.map { it.toEntity() })
+    }
+
+    private suspend fun restoreCollections(backup: CapsaPortableBackup) {
+        collectionDao.upsertCollections(
+            rowsToRestore(
+                backup = backup.collections.map { it.toEntity() },
+                local = collectionDao.getAllCollectionsIncludingDeleted(),
+                key = { it.id },
+                updatedAt = { it.updatedAt },
+                deletedAt = { it.deletedAt },
+            ),
+        )
+        collectionEntryDao.upsertCollectionEntries(
+            rowsToRestore(
+                backup = backup.collectionEntries.map { it.toEntity() },
+                local = collectionEntryDao.getAllCollectionEntriesOnce(),
+                key = { it.collectionId to it.workId },
+                updatedAt = { it.updatedAt },
+            ),
+        )
     }
 }

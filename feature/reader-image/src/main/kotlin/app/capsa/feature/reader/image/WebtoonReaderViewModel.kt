@@ -167,6 +167,7 @@ class WebtoonReaderViewModel(
     }
 
     fun onProgressChanged(currentStripIndex: Int, episodeProgress: Float) {
+        if (_uiState.value.stripCount <= 0) return
         if (initialProgressSnapshot == null) {
             initialProgressSnapshot = episodeProgress
         }
@@ -311,7 +312,7 @@ class WebtoonReaderViewModel(
     }
 
     private fun recordSessionOnce() {
-        if (!sessionRecorded.compareAndSet(false, true)) return
+        if (_uiState.value.stripCount <= 0 || !sessionRecorded.compareAndSet(false, true)) return
         val endMs = System.currentTimeMillis()
         val durationSec = ((endMs - sessionStartMs) / 1000L).coerceAtLeast(1L)
         val initial = initialProgressSnapshot ?: 0f

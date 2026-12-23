@@ -47,6 +47,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Theme Studio (Dark / AMOLED / Light, monochrome & calibrated accents, custom hue, surface tint)
 - [x] Personal ratings (0–10), Next Reads wishlist, Reading Activity stats & heatmap, Ranked Lists / Tier Lists
 - [x] Portable JSON backup export/import
+- [x] Backup restore merges by newest change, brings back deleted books, and flags books whose file must be re-imported
 - [x] GitHub Actions CI + automated signed Staging APK pre-releases (`app.capsa.staging`) for Obtainium OTA updates
 - [x] Release workflow (`v*.*.*`) + IzzyOnDroid / F-Droid Fastlane metadata (`fastlane/metadata/android/en-US/`)
 - [x] Root FOSS `LICENSE` file (GPL-3.0-or-later)
