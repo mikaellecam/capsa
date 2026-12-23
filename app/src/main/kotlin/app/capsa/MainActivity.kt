@@ -372,10 +372,8 @@ private fun CapsaAppRoot(
                         repository = repository,
                         onBack = { navController.popBackStack() },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
-                        onFindInBrowser = { query ->
-                            val searchUrl = "https://standardebooks.org/ebooks?query=${Uri.encode(query)}"
-                            navController.navigate(CapsaRoutes.smartBrowser(searchUrl))
-                        },
+                        onReadWork = { work -> openReaderForWork(work) },
+                        onFindInBrowser = { query -> navController.navigate(CapsaRoutes.smartBrowser(query)) },
                     )
                 }
 

@@ -29,6 +29,7 @@ internal data class NextReadsUiState(
     val queuedRest: List<Work> = emptyList(),
     val canMoveUpNextDown: Boolean = false,
     val existingByKey: Map<String, Work> = emptyMap(),
+    val workIdsWithFile: Set<String> = emptySet(),
 )
 
 internal class NextReadsViewModel(
@@ -47,6 +48,11 @@ internal class NextReadsViewModel(
             repository.observeWishlistWorks().collect { works ->
                 allWishlistWorks = works
                 updateFilteredWishlist(works, _uiState.value.selectedFormat)
+            }
+        }
+        viewModelScope.launch {
+            repository.observeWorkIdsWithFile().collect { ids ->
+                _uiState.update { it.copy(workIdsWithFile = ids) }
             }
         }
         viewModelScope.launch {

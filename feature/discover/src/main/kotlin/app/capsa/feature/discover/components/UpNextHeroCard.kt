@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,9 @@ import app.capsa.core.model.Work
 @Composable
 internal fun UpNextHeroCard(
     work: Work,
+    hasFile: Boolean,
     canMoveDown: Boolean,
+    onRead: () -> Unit,
     onOpenWork: () -> Unit,
     onFindInBrowser: () -> Unit,
     onMoveDown: () -> Unit,
@@ -64,9 +67,11 @@ internal fun UpNextHeroCard(
             onRemove = onRemove,
         )
 
-        UpNextCardBody(work = work)
+        UpNextCardBody(work = work, hasFile = hasFile)
 
         UpNextCardActions(
+            hasFile = hasFile,
+            onRead = onRead,
             onFindInBrowser = onFindInBrowser,
             onOpenWork = onOpenWork,
         )
@@ -152,7 +157,7 @@ private fun UpNextCardTopBar(
 }
 
 @Composable
-private fun UpNextCardBody(work: Work) {
+private fun UpNextCardBody(work: Work, hasFile: Boolean) {
     val colors = LocalCapsaColors.current
 
     Row(
@@ -198,7 +203,7 @@ private fun UpNextCardBody(work: Work) {
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             ) {
                 Text(
-                    text = "Wishlist only · No file",
+                    text = if (hasFile) "Ready to read" else "No file yet",
                     color = colors.muted,
                     style = MaterialTheme.typography.labelSmall,
                 )
@@ -221,6 +226,8 @@ private fun UpNextCardBody(work: Work) {
 
 @Composable
 private fun UpNextCardActions(
+    hasFile: Boolean,
+    onRead: () -> Unit,
     onFindInBrowser: () -> Unit,
     onOpenWork: () -> Unit,
 ) {
@@ -235,20 +242,20 @@ private fun UpNextCardActions(
                 .weight(1f)
                 .clip(CircleShape)
                 .background(colors.accent)
-                .clickable(onClick = onFindInBrowser)
+                .clickable(onClick = if (hasFile) onRead else onFindInBrowser)
                 .padding(vertical = 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.OpenInBrowser,
+                imageVector = if (hasFile) Icons.Rounded.PlayArrow else Icons.Rounded.OpenInBrowser,
                 contentDescription = null,
                 tint = colors.onAccent,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = "Find in Browser",
+                text = if (hasFile) "Read" else "Find in Browser",
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )

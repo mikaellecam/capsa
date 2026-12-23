@@ -185,6 +185,7 @@ private fun QueueTogglePill(
 internal fun QueuedWishlistRow(
     rankNumber: Int,
     work: Work,
+    hasFile: Boolean,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onClick: () -> Unit,
@@ -255,7 +256,7 @@ internal fun QueuedWishlistRow(
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 )
                 Text(
-                    text = "· Wishlist only · No file",
+                    text = if (hasFile) "· Ready to read" else "· No file yet",
                     color = colors.muted.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = FontFamily.SansSerif,
@@ -272,7 +273,7 @@ internal fun QueuedWishlistRow(
             canMoveDown = canMoveDown,
             onMoveUp = onMoveUp,
             onMoveDown = onMoveDown,
-            onFindInBrowser = onFindInBrowser,
+            onFindInBrowser = onFindInBrowser.takeUnless { hasFile },
             onRemove = onRemove,
         )
     }
@@ -284,7 +285,7 @@ private fun QueuedWishlistRowControls(
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
-    onFindInBrowser: () -> Unit,
+    onFindInBrowser: (() -> Unit)?,
     onRemove: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
@@ -320,16 +321,18 @@ private fun QueuedWishlistRowControls(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            IconButton(
-                onClick = onFindInBrowser,
-                modifier = Modifier.size(30.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.OpenInBrowser,
-                    contentDescription = "Find in Browser",
-                    tint = colors.muted,
-                    modifier = Modifier.size(16.dp),
-                )
+            if (onFindInBrowser != null) {
+                IconButton(
+                    onClick = onFindInBrowser,
+                    modifier = Modifier.size(30.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.OpenInBrowser,
+                        contentDescription = "Find in Browser",
+                        tint = colors.muted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
             IconButton(
                 onClick = onRemove,

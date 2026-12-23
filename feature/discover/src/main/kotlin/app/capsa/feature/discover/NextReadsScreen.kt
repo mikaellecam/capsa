@@ -60,6 +60,7 @@ fun NextReadsScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
+    onReadWork: (Work) -> Unit,
     onFindInBrowser: (String) -> Unit,
 ) {
     val viewModel: NextReadsViewModel = viewModel(factory = NextReadsViewModel.factory(repository))
@@ -117,6 +118,8 @@ fun NextReadsScreen(
 
             nextReadsUpNextSection(
                 upNextWork = uiState.upNextWork,
+                hasFile = uiState.upNextWork?.id in uiState.workIdsWithFile,
+                onReadWork = onReadWork,
                 canMoveDown = uiState.canMoveUpNextDown,
                 onOpenWork = onOpenWork,
                 onFindInBrowser = onFindInBrowser,
@@ -127,6 +130,7 @@ fun NextReadsScreen(
             if (uiState.queuedRest.isNotEmpty()) {
                 nextReadsPriorityQueueSection(
                     queuedRest = uiState.queuedRest,
+                    workIdsWithFile = uiState.workIdsWithFile,
                     onOpenWork = onOpenWork,
                     onMoveUp = { workId -> viewModel.moveItemInWishlist(workId, -1) },
                     onMoveDown = { workId -> viewModel.moveItemInWishlist(workId, +1) },
@@ -292,6 +296,8 @@ private fun LazyListScope.nextReadsSearchSection(
 private fun LazyListScope.nextReadsUpNextSection(
     upNextWork: Work?,
     canMoveDown: Boolean,
+    hasFile: Boolean,
+    onReadWork: (Work) -> Unit,
     onOpenWork: (String) -> Unit,
     onFindInBrowser: (String) -> Unit,
     onMoveDown: (String) -> Unit,
@@ -301,6 +307,8 @@ private fun LazyListScope.nextReadsUpNextSection(
         item(key = "up_next_hero_${upNextWork.id}") {
             UpNextHeroCard(
                 work = upNextWork,
+                hasFile = hasFile,
+                onRead = { onReadWork(upNextWork) },
                 canMoveDown = canMoveDown,
                 onOpenWork = { onOpenWork(upNextWork.id) },
                 onFindInBrowser = {
@@ -324,6 +332,7 @@ private fun LazyListScope.nextReadsUpNextSection(
 
 private fun LazyListScope.nextReadsPriorityQueueSection(
     queuedRest: List<Work>,
+    workIdsWithFile: Set<String>,
     onOpenWork: (String) -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
@@ -349,6 +358,7 @@ private fun LazyListScope.nextReadsPriorityQueueSection(
         QueuedWishlistRow(
             rankNumber = displayRank,
             work = work,
+            hasFile = work.id in workIdsWithFile,
             canMoveUp = true,
             canMoveDown = !isLast,
             onClick = { onOpenWork(work.id) },
