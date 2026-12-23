@@ -43,11 +43,6 @@ internal enum class BulkImportKind(
         subtitle = "Import reading history & ratings from StoryGraph export",
         mimeTypes = arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"),
     ),
-    TACHIYOMI_BACKUP(
-        title = "Tachiyomi / Mihon .tachibk",
-        subtitle = "Inspect & migrate manga library from .tachibk / .proto.gz",
-        mimeTypes = arrayOf("*/*"),
-    ),
     MAL_XML(
         title = "MyAnimeList XML",
         subtitle = "Import manga list scores & reading statuses from MAL XML export",
@@ -227,13 +222,6 @@ internal class DataBackupViewModel(
                 val importedManga = parseMalXmlToWorks(bytes.toString(Charsets.UTF_8))
                 importedManga.forEach { repository.upsertWork(it) }
                 "Imported ${importedManga.size} manga title(s) from MAL XML."
-            }
-            BulkImportKind.TACHIYOMI_BACKUP -> {
-                if (!isGzipHeader(bytes)) {
-                    error("File does not have a valid gzip .tachibk header.")
-                }
-                val sizeKb = bytes.size / 1024
-                "Verified gzip .tachibk archive ($sizeKb KB). Protobuf schema mapping ready."
             }
         }
 

@@ -12,12 +12,6 @@ import java.util.zip.ZipInputStream
 internal const val MAX_RESTORE_BYTES = 64 * 1024 * 1024
 
 private val ZipMagicHeader = listOf<Byte>(0x50, 0x4B, 0x03, 0x04)
-private val GzipMagicHeader = listOf<Byte>(0x1F, 0x8B.toByte())
-
-internal fun isGzipHeader(bytes: ByteArray): Boolean =
-    bytes.size >= GzipMagicHeader.size &&
-        bytes[0] == GzipMagicHeader[0] &&
-        bytes[1] == GzipMagicHeader[1]
 
 internal fun readBoundedBytes(input: InputStream, maxBytes: Int): ByteArray {
     val buffer = ByteArrayOutputStream()
@@ -183,20 +177,17 @@ private fun parseCsvRating10(raw: String?): Float? {
     }
 }
 
+/** Goodreads shelves and StoryGraph read statuses. "Read" comes last because other names contain it too. */
 private fun parseCsvShelfStatus(raw: String?): ReadingStatus {
-    val shelf = raw?.trim()?.lowercase(Locale.ROOT).orEmpty()
+    val shelf = raw?.trim()?.lowercase(Locale.ROOT)?.replace('-', ' ').orEmpty()
     return when {
-        isCompletedShelf(shelf) -> ReadingStatus.COMPLETED
-        shelf.contains("currently") -> ReadingStatus.READING
-        shelf.contains("to-read") || shelf.contains("to read") -> ReadingStatus.PLAN_TO_READ
-        shelf.contains("dnf") || shelf.contains("drop") -> ReadingStatus.DROPPED
+        "to read" in shelf -> ReadingStatus.PLAN_TO_READ
+        "currently" in shelf -> ReadingStatus.READING
+        "did not finish" in shelf || "dnf" in shelf || "drop" in shelf -> ReadingStatus.DROPPED
+        "paused" in shelf || "hold" in shelf -> ReadingStatus.ON_HOLD
+        "read" in shelf -> ReadingStatus.COMPLETED
         else -> ReadingStatus.PLAN_TO_READ
     }
-}
-
-private fun isCompletedShelf(shelf: String): Boolean {
-    val excluded = shelf.contains("to-read") || shelf.contains("currently")
-    return shelf.contains("read") && !excluded
 }
 
 private fun parseMalStatus(statusText: String): ReadingStatus =

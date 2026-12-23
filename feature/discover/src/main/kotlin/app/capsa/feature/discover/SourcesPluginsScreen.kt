@@ -50,7 +50,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
-import app.capsa.feature.discover.components.QuickJsSandboxSection
 import app.capsa.feature.discover.components.SearchSitesContent
 
 private val ImportableMimeTypes = arrayOf(
@@ -63,7 +62,6 @@ private val ImportableMimeTypes = arrayOf(
 
 private enum class SourceStep {
     PICKER,
-    PLUGINS,
     SEARCH_SITES,
 }
 
@@ -100,7 +98,6 @@ fun SourcesPluginsScreen(
         SourcesPluginsTopHeader(
             title = when (step) {
                 SourceStep.PICKER -> "Sources"
-                SourceStep.PLUGINS -> "JS Plugins"
                 SourceStep.SEARCH_SITES -> "Search sites"
             },
             onBack = {
@@ -120,7 +117,6 @@ fun SourcesPluginsScreen(
                 onDismissReport = viewModel::dismissSecurityReport,
                 onImportFile = { singleFileLauncher.launch(ImportableMimeTypes) },
                 onMountFolder = { folderLauncher.launch(null) },
-                onOpenPlugins = { step = SourceStep.PLUGINS },
                 onOpenSearchSites = { step = SourceStep.SEARCH_SITES },
             )
             SourceStep.SEARCH_SITES -> SearchSitesContent(
@@ -129,17 +125,6 @@ fun SourcesPluginsScreen(
                 onAdd = viewModel::addSearchSite,
                 onRemove = viewModel::removeSearchSite,
             )
-            SourceStep.PLUGINS -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "quickjs_section") {
-                    QuickJsSandboxSection()
-                }
-            }
         }
     }
 }
@@ -150,7 +135,6 @@ private fun SourceTypePickerContent(
     onDismissReport: () -> Unit,
     onImportFile: () -> Unit,
     onMountFolder: () -> Unit,
-    onOpenPlugins: () -> Unit,
     onOpenSearchSites: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
@@ -220,8 +204,8 @@ private fun SourceTypePickerContent(
             SourceTypeRow(
                 icon = Icons.Rounded.Extension,
                 title = "JS Plugins",
-                subtitle = "Sandboxed, allowlisted extensions",
-                onClick = onOpenPlugins,
+                subtitle = "Sandboxed extensions for more sources",
+                onClick = null,
             )
         }
     }

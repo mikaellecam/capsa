@@ -200,8 +200,8 @@ fun ProfileSettingsScreen(
                     SettingsRowDivider()
                     SettingsNavRow(
                         icon = Icons.Rounded.Extension,
-                        title = "Sources, OPDS & JS Plugins",
-                        subtitle = "Local storage, Kavita, Komga & custom feeds",
+                        title = "Sources",
+                        subtitle = "Local files, folders & search sites",
                         onClick = onOpenSources,
                     )
                     SettingsRowDivider()

@@ -88,7 +88,7 @@ internal fun BulkImportersSectionCard(
                 .background(colors.surface)
                 .border(1.dp, colors.border, RoundedCornerShape(16.dp)),
         ) {
-            BulkImportKind.entries.forEachIndexed { idx, kind ->
+            BulkImportKind.entries.forEach { kind ->
                 ProviderRow(
                     icon = Icons.Rounded.Download,
                     title = kind.title,
@@ -97,14 +97,20 @@ internal fun BulkImportersSectionCard(
                     isActive = false,
                     onClick = { onSelectImportKind(kind) },
                 )
-                if (idx < BulkImportKind.entries.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 58.dp),
-                        color = colors.border,
-                        thickness = 1.dp,
-                    )
-                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 58.dp),
+                    color = colors.border,
+                    thickness = 1.dp,
+                )
             }
+            ProviderRow(
+                icon = Icons.Rounded.Download,
+                title = "Tachiyomi / Mihon",
+                subtitle = "Move your manga library from a .tachibk backup.",
+                statusLabel = "Coming soon",
+                isActive = false,
+                onClick = null,
+            )
         }
     }
 }
