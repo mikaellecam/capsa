@@ -153,7 +153,7 @@ private fun ConfirmRemoveSourceDialog(
         },
         text = {
             Text(
-                text = "\"${source.displayName}\" will be unlinked from this work. " +
+                text = "\"${source.displayName}\" will be unlinked and Capsa's copy of the file deleted. " +
                     "Your chapters and reading progress will be kept.",
                 color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium,

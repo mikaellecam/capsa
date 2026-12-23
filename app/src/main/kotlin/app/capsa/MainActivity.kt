@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -23,15 +24,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -80,14 +81,19 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
     private val repository: CapsaRepository by inject()
     private val localFileImporter: LocalFileImporter by inject()
+    private val incomingImports: IncomingImportViewModel by viewModels {
+        viewModelFactory {
+            initializer { IncomingImportViewModel(applicationContext, localFileImporter, repository) }
+        }
+    }
     private val volumeKeyInterceptor = VolumeKeyInterceptorRegistry()
     private var volumeKeyHandledDown = false
 
-    private val incomingFileUriState = mutableStateOf<Uri?>(null)
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleIncomingIntent(intent)
+        // A recreated activity, or one reopened from Recents, still carries the intent it already handled.
+        val isFromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !isFromHistory) handleIncomingIntent(intent)
 
         setContent {
             val loadedThemePrefs by repository.preferencesStore.themePreferences
@@ -110,19 +116,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Handle "Open with Capsa" file intents through the Pre-Import Security Gate
-            var intentImportReport by remember { mutableStateOf<SecurityReport?>(null) }
-            val incomingUri = incomingFileUriState.value
-            LaunchedEffect(incomingUri) {
-                if (incomingUri != null) {
-                    intentImportReport = localFileImporter.importUri(
-                        context = this@MainActivity,
-                        uri = incomingUri,
-                        repository = repository,
-                    )
-                    incomingFileUriState.value = null
-                }
-            }
+            val incomingImportReport by incomingImports.report.collectAsStateWithLifecycle()
 
             CapsaTheme(preferences = themePrefs) {
                 CompositionLocalProvider(LocalVolumeKeyInterceptor provides volumeKeyInterceptor) {
@@ -135,8 +129,8 @@ class MainActivity : ComponentActivity() {
                     } else {
                         CapsaAppRoot(
                             repository = repository,
-                            incomingImportReport = intentImportReport,
-                            onDismissImportReport = { intentImportReport = null },
+                            incomingImportReport = incomingImportReport,
+                            onDismissImportReport = incomingImports::dismissReport,
                         )
                     }
                 }
@@ -175,9 +169,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW) {
-            intent.data?.let { uri ->
-                incomingFileUriState.value = uri
-            }
+            intent.data?.let(incomingImports::importFile)
         }
     }
 }

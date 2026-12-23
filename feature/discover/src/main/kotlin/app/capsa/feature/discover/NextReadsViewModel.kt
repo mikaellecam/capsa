@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.MediaType
+import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.Work
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -78,7 +79,12 @@ internal class NextReadsViewModel(
 
     fun removeWork(workId: String) {
         viewModelScope.launch {
-            repository.softDeleteWork(workId)
+            // A book that has a file goes back to the library: this list must not be a one-tap way to delete it.
+            if (repository.getSourcesForWork(workId).isEmpty()) {
+                repository.softDeleteWork(workId)
+            } else {
+                repository.updateWorkStatus(workId, ReadingStatus.READING)
+            }
         }
     }
 

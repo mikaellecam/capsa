@@ -248,8 +248,7 @@ internal class SmartBrowserViewModel(
                 uri = Uri.fromFile(tempFile),
                 repository = repository,
             )
-            val resolvedWorkId = resolveImportedWorkId(report.outputFilePath)
-            BrowserImportToast(report = report, importedWorkId = resolvedWorkId)
+            BrowserImportToast(report = report, importedWorkId = report.workId)
         } catch (e: Exception) {
             buildAbortedToast(fileName, e.message, startMs)
         } finally {
@@ -302,14 +301,6 @@ internal class SmartBrowserViewModel(
             }
             output.flush()
         }
-    }
-
-    private suspend fun resolveImportedWorkId(outputFilePath: String?): String? {
-        val candidateWorkId = outputFilePath
-            ?.let { path -> File(path).nameWithoutExtension }
-            ?.takeIf { it.isNotBlank() }
-            ?: return null
-        return repository.getWork(candidateWorkId)?.id
     }
 
     companion object {

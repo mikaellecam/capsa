@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +37,7 @@ internal fun WorkDetailsSourceMenuButton(
     enabled: Boolean,
     onImportFile: () -> Unit,
     onInspectSecurity: () -> Unit,
+    onDeleteWork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -85,6 +87,27 @@ internal fun WorkDetailsSourceMenuButton(
                     },
                 )
             }
+            HorizontalDivider(color = colors.border)
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "Delete from Library",
+                        color = colors.blocked,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = colors.blocked,
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onDeleteWork()
+                },
+            )
         }
     }
 }

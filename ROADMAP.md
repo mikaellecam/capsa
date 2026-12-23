@@ -43,6 +43,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 ### Security, Stats, Rankings & Distribution
 - [x] Pre-Import Security Gate v1 (magic bytes, Zip Slip/Bomb protection, EPUB script/tracker sanitization, live verification banner)
 - [x] Non-destructive EPUB sanitization (original file kept byte for byte; active content stripped in memory at display time) & crash-safe imports
+- [x] Duplicate-import detection and "Delete from Library" (removing a book or source also frees its stored files)
 - [x] Theme Studio (Dark / AMOLED / Light, monochrome & calibrated accents, custom hue, surface tint)
 - [x] Personal ratings (0–10), Next Reads wishlist, Reading Activity stats & heatmap, Ranked Lists / Tier Lists
 - [x] Portable JSON backup export/import

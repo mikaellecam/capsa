@@ -107,6 +107,37 @@ interface WorkSourceDao {
     @Query("SELECT * FROM work_sources WHERE workId = :workId AND deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun getSourcesForWorkOnce(workId: String): List<WorkSourceEntity>
 
+    @Query(
+        """
+        SELECT s.* FROM work_sources s
+        JOIN works w ON w.id = s.workId
+        WHERE s.localCachePath IS NOT NULL AND s.deletedAt IS NULL AND w.deletedAt IS NULL
+        """,
+    )
+    suspend fun getLiveFileSources(): List<WorkSourceEntity>
+
+    @Query(
+        """
+        SELECT s.localCachePath FROM work_sources s
+        JOIN works w ON w.id = s.workId
+        WHERE s.localCachePath IS NOT NULL AND s.deletedAt IS NULL AND w.deletedAt IS NULL
+        UNION
+        SELECT coverLocalPath FROM works WHERE coverLocalPath IS NOT NULL AND deletedAt IS NULL
+        """,
+    )
+    suspend fun getLiveFilePaths(): List<String>
+
+    @Query(
+        """
+        SELECT s.localCachePath FROM work_sources s
+        JOIN works w ON w.id = s.workId
+        WHERE s.localCachePath IS NOT NULL AND (s.deletedAt IS NOT NULL OR w.deletedAt IS NOT NULL)
+        UNION
+        SELECT coverLocalPath FROM works WHERE coverLocalPath IS NOT NULL AND deletedAt IS NOT NULL
+        """,
+    )
+    suspend fun getRemovedFilePaths(): List<String>
+
     @Query("SELECT * FROM work_sources WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun getAllSourcesOnce(): List<WorkSourceEntity>
 

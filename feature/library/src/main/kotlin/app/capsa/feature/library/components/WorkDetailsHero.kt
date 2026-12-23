@@ -60,6 +60,7 @@ internal fun WorkDetailsTopBar(
     onManageCollections: () -> Unit,
     onImportFile: () -> Unit,
     onInspectSecurity: () -> Unit,
+    onDeleteWork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -115,6 +116,7 @@ internal fun WorkDetailsTopBar(
                     enabled = work != null,
                     onImportFile = onImportFile,
                     onInspectSecurity = onInspectSecurity,
+                    onDeleteWork = onDeleteWork,
                 )
             }
         }

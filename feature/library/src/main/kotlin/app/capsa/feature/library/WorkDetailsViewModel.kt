@@ -18,11 +18,13 @@ import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
 import app.capsa.source.local.EpubMetadataExtractor
+import app.capsa.source.local.LibraryFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,6 +38,8 @@ class WorkDetailsViewModel(
 
     private val linkSecurityReportFlow = MutableStateFlow<SecurityReport?>(null)
     private val chapterParentMapFlow = MutableStateFlow<Map<Int, Int>>(emptyMap())
+    private val _isDeleted = MutableStateFlow(false)
+    val isDeleted: StateFlow<Boolean> = _isDeleted.asStateFlow()
     private val syncedEpubSources = mutableSetOf<String>()
 
     init {
@@ -208,9 +212,20 @@ class WorkDetailsViewModel(
         }
     }
 
-    fun removeSource(source: WorkSource) {
+    fun removeSource(context: Context, source: WorkSource) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             repository.softDeleteSource(source.id)
+            LibraryFiles.purgeRemoved(appContext, repository)
+        }
+    }
+
+    fun deleteWork(context: Context) {
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            repository.softDeleteWork(workId)
+            LibraryFiles.purgeRemoved(appContext, repository)
+            _isDeleted.value = true
         }
     }
 

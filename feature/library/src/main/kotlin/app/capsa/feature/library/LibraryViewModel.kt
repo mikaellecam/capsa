@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
@@ -248,10 +247,9 @@ class LibraryViewModel(
                 uri = uri,
                 repository = repository,
             )
-            val resolvedWorkId = resolveImportedWorkId(report)
             controls.update {
                 it.copy(
-                    lastImportedWorkId = resolvedWorkId,
+                    lastImportedWorkId = report.workId,
                     activeSecurityReport = report,
                 )
             }
@@ -287,8 +285,7 @@ class LibraryViewModel(
                 repository = repository,
             )
             val elapsedMs = System.currentTimeMillis() - startMs
-            val firstImportedReport = reports.firstOrNull { isImportedReport(it) }
-            val firstImportedId = firstImportedReport?.let { resolveImportedWorkId(it) }
+            val firstImportedId = reports.firstOrNull { isImportedReport(it) }?.workId
             val displayFolderName = treeUri.lastPathSegment?.substringAfterLast('/') ?: "Watched Folder"
             controls.update {
                 it.copy(
@@ -302,11 +299,6 @@ class LibraryViewModel(
             }
         }
     }
-
-    private suspend fun resolveImportedWorkId(report: SecurityReport): String? =
-        report.outputFilePath
-            ?.let { File(it).nameWithoutExtension }
-            ?.takeIf { candidateId -> repository.getWork(candidateId) != null }
 
     companion object {
         fun factory(repository: CapsaRepository): ViewModelProvider.Factory =

@@ -85,6 +85,44 @@ internal fun ReadingStatusPickerDialog(
 }
 
 @Composable
+internal fun ConfirmDeleteWorkDialog(
+    workTitle: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = "Delete from library?",
+                color = colors.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
+        text = {
+            Text(
+                text = "\"$workTitle\", its progress and highlights, and Capsa's copy of the file will be deleted. " +
+                    "This can't be undone. Files elsewhere on your device aren't touched.",
+                color = colors.muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = colors.muted)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Delete", color = colors.blocked, fontWeight = FontWeight.SemiBold)
+            }
+        },
+    )
+}
+
+@Composable
 private fun StatusOptionRow(
     status: ReadingStatus,
     selected: Boolean,

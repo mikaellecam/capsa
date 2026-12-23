@@ -17,6 +17,7 @@ import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.security.PreImportSecurityGate
 import app.capsa.source.local.EpubMetadataExtractor
+import app.capsa.source.local.LibraryFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,6 +67,10 @@ private suspend fun linkVerifiedFile(
 ): SecurityReport {
     if (copyUriBytes(context, uri, tempFile) <= 0L) return buildUnreadableUriReport(displayName, startMs)
 
+    LibraryFiles.findIdentical(tempFile, repository.getSourcesForWork(work.id))?.let { existing ->
+        return LibraryFiles.duplicateReport(displayName, existing, startMs)
+    }
+
     val gateReport = PreImportSecurityGate().verify(inputFile = tempFile, displayName = displayName)
     if (gateReport.status == SecurityStatus.REJECTED) return gateReport
 
@@ -84,7 +89,7 @@ private suspend fun linkVerifiedFile(
         gateReport = gateReport,
         existingChapterCount = existingChapterCount,
     )
-    return gateReport.copy(outputFilePath = finalFile.absolutePath)
+    return gateReport.copy(outputFilePath = finalFile.absolutePath, workId = work.id)
 }
 
 private suspend fun persistLinkedSource(

@@ -301,27 +301,30 @@ internal fun aggregateFolderReports(
         )
     }
 
-    val verifiedCount = reports.count { it.status == SecurityStatus.VERIFIED }
-    val sanitizedCount = reports.count { it.status == SecurityStatus.SANITIZED }
+    val duplicateCount = reports.count { it.isDuplicate }
+    val newReports = reports.filterNot { it.isDuplicate }
+    val verifiedCount = newReports.count { it.status == SecurityStatus.VERIFIED }
+    val sanitizedCount = newReports.count { it.status == SecurityStatus.SANITIZED }
     val rejectedCount = reports.count { it.status == SecurityStatus.REJECTED }
     val importedCount = verifiedCount + sanitizedCount
 
     val overallStatus = when {
-        importedCount == 0 && rejectedCount > 0 -> SecurityStatus.REJECTED
+        rejectedCount == reports.size -> SecurityStatus.REJECTED
         sanitizedCount > 0 || rejectedCount > 0 -> SecurityStatus.SANITIZED
         else -> SecurityStatus.VERIFIED
     }
 
-    val headline = when (overallStatus) {
-        SecurityStatus.VERIFIED -> "Imported $verifiedCount clean file(s)"
-        SecurityStatus.SANITIZED -> "Imported $importedCount file(s) · $sanitizedCount sanitized"
-        SecurityStatus.REJECTED -> "Quarantined $rejectedCount file(s)"
-        else -> "Folder scan complete"
+    val headline = when {
+        duplicateCount > 0 && importedCount == 0 && rejectedCount == 0 -> "Already in your library"
+        overallStatus == SecurityStatus.VERIFIED -> "Imported $verifiedCount clean file(s)"
+        overallStatus == SecurityStatus.SANITIZED -> "Imported $importedCount file(s) · $sanitizedCount sanitized"
+        else -> "Quarantined $rejectedCount file(s)"
     }
 
     val summary = buildString {
         append("$verifiedCount verified")
         if (sanitizedCount > 0) append(" · $sanitizedCount sanitized")
+        if (duplicateCount > 0) append(" · $duplicateCount already in library")
         if (rejectedCount > 0) append(" · $rejectedCount quarantined")
         append(" from $folderName.")
     }

@@ -195,6 +195,8 @@ data class SecurityReport(
     val summary: String,
     val findings: List<SecurityFinding> = emptyList(),
     val outputFilePath: String? = null,
+    val workId: String? = null,
+    val isDuplicate: Boolean = false,
     val durationMs: Long = 0L,
     val timestampMs: Long = System.currentTimeMillis(),
 )

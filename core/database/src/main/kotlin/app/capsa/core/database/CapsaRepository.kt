@@ -10,6 +10,7 @@ class CapsaRepository(
     val preferencesStore: ThemePreferencesStore,
 ) : WorkRepository by RoomWorkRepository(database),
     ReaderContentRepository by RoomReaderContentRepository(database),
+    StoredFileRepository by RoomStoredFileRepository(database),
     CollectionBackupRepository by RoomCollectionBackupRepository(database) {
 
     val themePreferences: Flow<ThemePreferences>

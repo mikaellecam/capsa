@@ -2,10 +2,6 @@ package app.capsa.feature.library
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,10 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.LocalCoverTransitionHolder
-import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.model.ReadingStatus
-import app.capsa.core.model.SecurityReport
-import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 import app.capsa.feature.library.components.ChapterListRow
 import app.capsa.feature.library.components.ChapterPartRow
@@ -49,9 +43,11 @@ import app.capsa.feature.library.components.WorkChaptersEmptyCard
 import app.capsa.feature.library.components.WorkChaptersHeader
 import app.capsa.feature.library.components.WorkDetailsActionsSection
 import app.capsa.feature.library.components.WorkDetailsHeroSection
+import app.capsa.feature.library.components.WorkDetailsSecurityOverlay
 import app.capsa.feature.library.components.WorkDetailsTopBar
 import app.capsa.feature.library.components.WorkSynopsisAndTagsSection
 import app.capsa.feature.library.dialogs.CompleteWorkPromptDialog
+import app.capsa.feature.library.dialogs.ConfirmDeleteWorkDialog
 import app.capsa.feature.library.dialogs.CoverZoomOverlay
 import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
 import app.capsa.feature.library.dialogs.EditProgressDialog
@@ -83,6 +79,10 @@ fun WorkDetailsScreen(
         factory = WorkDetailsViewModel.factory(workId = workId, repository = repository),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isDeleted by viewModel.isDeleted.collectAsStateWithLifecycle()
+    LaunchedEffect(isDeleted) {
+        if (isDeleted) onBack()
+    }
 
     var synopsisExpanded by rememberSaveable(workId) { mutableStateOf(false) }
     var showStatusDialog by remember { mutableStateOf(false) }
@@ -90,6 +90,7 @@ fun WorkDetailsScreen(
     var showProgressDialog by remember { mutableStateOf(false) }
     var showRatingDialog by remember { mutableStateOf(false) }
     var showSecurityDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
     var showCollectionsDialog by remember { mutableStateOf(false) }
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
     var showCoverZoomOverlay by remember { mutableStateOf(false) }
@@ -120,6 +121,7 @@ fun WorkDetailsScreen(
                 onManageCollections = { showCollectionsDialog = true },
                 onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
                 onInspectSecurity = { showSecurityDialog = true },
+                onDeleteWork = { showDeleteDialog = true },
             )
 
             val previewWork = LocalCoverTransitionHolder.current.previewWork?.takeIf { it.id == workId }
@@ -252,6 +254,17 @@ fun WorkDetailsScreen(
                     )
                 }
 
+                if (showDeleteDialog) {
+                    ConfirmDeleteWorkDialog(
+                        workTitle = currentWork.title,
+                        onConfirm = {
+                            showDeleteDialog = false
+                            viewModel.deleteWork(context)
+                        },
+                        onDismiss = { showDeleteDialog = false },
+                    )
+                }
+
                 if (showSecurityDialog) {
                     SourceSecurityDialog(
                         workTitle = currentWork.title,
@@ -262,7 +275,7 @@ fun WorkDetailsScreen(
                             filePickerLauncher.launch(LinkableFileMimeTypes)
                         },
                         onSetPrimarySource = viewModel::setPrimarySource,
-                        onRemoveSource = viewModel::removeSource,
+                        onRemoveSource = { source -> viewModel.removeSource(context, source) },
                         onDismiss = { showSecurityDialog = false },
                     )
                 }
@@ -468,31 +481,6 @@ private fun buildVisibleWorkChapterRows(
             childrenByParent[idx].orEmpty().forEach { childIdx ->
                 add(WorkChapterRow(index = childIdx, isChild = true))
             }
-        }
-    }
-}
-
-@Composable
-private fun WorkDetailsSecurityOverlay(
-    report: SecurityReport?,
-    onDismiss: () -> Unit,
-    onOpenReader: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    androidx.compose.animation.AnimatedVisibility(
-        visible = report != null,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
-        modifier = modifier,
-    ) {
-        if (report != null) {
-            val canOpenWork = report.status == SecurityStatus.VERIFIED ||
-                report.status == SecurityStatus.SANITIZED
-            SecurityGateBannerCard(
-                report = report,
-                onDismiss = onDismiss,
-                onOpenWork = if (canOpenWork) onOpenReader else null,
-            )
         }
     }
 }

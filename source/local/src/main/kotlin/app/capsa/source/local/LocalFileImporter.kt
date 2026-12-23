@@ -19,6 +19,8 @@ import app.capsa.core.model.WorkSource
 import app.capsa.core.security.PreImportSecurityGate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -26,23 +28,26 @@ import java.util.Locale
 class LocalFileImporter(
     private val securityGate: PreImportSecurityGate = PreImportSecurityGate(),
 ) {
+    /** Imports run one at a time, so opening the same file twice in a row cannot store it twice. */
     suspend fun importUri(
         context: Context,
         uri: Uri,
         repository: CapsaRepository,
     ): SecurityReport = withContext(Dispatchers.IO) {
-        val startMs = System.currentTimeMillis()
-        val displayName = LocalImportSupport.resolveDisplayName(context, uri)
-        val workspace = prepareImportWorkspace(context, startMs)
-        try {
-            importIntoLibrary(context, uri, displayName, workspace, repository, startMs)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            workspace.deleteStoredFiles()
-            buildStorageErrorReport(displayName, e.message, startMs)
-        } finally {
-            workspace.tempFile.delete()
+        importMutex.withLock {
+            val startMs = System.currentTimeMillis()
+            val displayName = LocalImportSupport.resolveDisplayName(context, uri)
+            val workspace = prepareImportWorkspace(context, startMs)
+            try {
+                importIntoLibrary(context, uri, displayName, workspace, repository, startMs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                workspace.deleteStoredFiles()
+                buildStorageErrorReport(displayName, e.message, startMs)
+            } finally {
+                workspace.tempFile.delete()
+            }
         }
     }
 
@@ -57,6 +62,10 @@ class LocalFileImporter(
         val copiedBytes = LocalImportSupport.copyUriToFile(context, uri, workspace.tempFile)
         if (copiedBytes <= 0L) return buildUnreadableReport(displayName, startMs)
 
+        LibraryFiles.findIdentical(workspace.tempFile, repository.getLiveFileSources())?.let { existing ->
+            return LibraryFiles.duplicateReport(displayName, existing, startMs)
+        }
+
         val gateReport = securityGate.verify(inputFile = workspace.tempFile, displayName = displayName)
         if (gateReport.status == SecurityStatus.REJECTED) return gateReport
 
@@ -65,7 +74,10 @@ class LocalFileImporter(
         val finalLibraryFile = File(workspace.libraryDir, "${workspace.workId}.$extension")
         LocalImportSupport.moveFileReplacing(workspace.tempFile, finalLibraryFile)
 
-        val finalReport = gateReport.copy(outputFilePath = finalLibraryFile.absolutePath)
+        val finalReport = gateReport.copy(
+            outputFilePath = finalLibraryFile.absolutePath,
+            workId = workspace.workId,
+        )
         val coverTargetFile = File(workspace.coversDir, "${workspace.workId}.jpg")
         val extracted = extractMetadata(format, finalLibraryFile, displayName, coverTargetFile)
 
@@ -101,6 +113,8 @@ class LocalFileImporter(
 
     private fun prepareImportWorkspace(context: Context, startMs: Long): ImportWorkspace {
         val stagingDir = File(context.cacheDir, "import_staging").apply { mkdirs() }
+        // Imports are serialized, so anything still staged was left by a process that died mid-import.
+        stagingDir.listFiles { file -> file.name.startsWith("stage_") }?.forEach { it.delete() }
         val libraryDir = File(context.filesDir, "library").apply { mkdirs() }
         val coversDir = File(context.filesDir, "covers").apply { mkdirs() }
         val workId = UuidV7.generate(startMs)
@@ -305,6 +319,7 @@ class LocalFileImporter(
     }
 
     companion object {
+        private val importMutex = Mutex()
         private val SUPPORTED_FOLDER_EXTENSIONS = setOf("epub", "cbz", "pdf")
         private const val MAX_FOLDER_SCAN_DEPTH = 6
         private const val MAX_FOLDER_SCAN_FILES = 500

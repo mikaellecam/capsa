@@ -287,21 +287,22 @@ private fun buildSafFolderSummaryReport(
     folderLabel: String,
     reports: List<SecurityReport>,
 ): SecurityReport {
+    val duplicateCount = reports.count { it.isDuplicate }
     val verifiedCount = reports.count {
-        it.status == SecurityStatus.VERIFIED || it.status == SecurityStatus.SANITIZED
+        !it.isDuplicate && (it.status == SecurityStatus.VERIFIED || it.status == SecurityStatus.SANITIZED)
     }
     val rejectedCount = reports.count { it.status == SecurityStatus.REJECTED }
 
     val status = when {
         reports.isEmpty() -> SecurityStatus.UNVERIFIED
-        rejectedCount > 0 && verifiedCount == 0 -> SecurityStatus.REJECTED
+        rejectedCount == reports.size -> SecurityStatus.REJECTED
         rejectedCount > 0 -> SecurityStatus.SANITIZED
         else -> SecurityStatus.VERIFIED
     }
     val headline = if (reports.isEmpty()) {
         "No supported reading files found"
     } else {
-        "Imported $verifiedCount file(s) · $rejectedCount blocked"
+        "Imported $verifiedCount file(s) · $duplicateCount already in library · $rejectedCount blocked"
     }
     val summary = if (reports.isEmpty()) {
         "Folder contained no EPUB, CBZ, CBR, CB7, or PDF files."
