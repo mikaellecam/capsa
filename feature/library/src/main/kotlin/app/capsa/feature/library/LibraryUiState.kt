@@ -43,13 +43,12 @@ internal data class LibraryControlState(
 )
 
 internal fun buildLibraryUiState(
-    libraryWorks: List<Work>,
     allWorks: List<Work>,
-    wishlistCount: Int,
     shelves: List<ReadingCollection>,
     entries: List<CollectionEntry>,
     control: LibraryControlState,
 ): LibraryUiState {
+    val libraryWorks = allWorks.filter { it.status != ReadingStatus.PLAN_TO_READ }
     val worksById = allWorks.associateBy { it.id }
     val shelvesById = shelves.associateBy { it.id }
     val validActiveId = control.activeCollectionId?.takeIf { it in shelvesById }
@@ -82,7 +81,7 @@ internal fun buildLibraryUiState(
         isLoaded = true,
         searchExpanded = control.searchExpanded,
         searchQuery = control.searchQuery,
-        wishlistCount = wishlistCount,
+        wishlistCount = allWorks.size - libraryWorks.size,
         continueWork = selectContinueWork(libraryWorks),
         allLibraryWorks = libraryWorks,
         searchResults = if (query.isEmpty()) {

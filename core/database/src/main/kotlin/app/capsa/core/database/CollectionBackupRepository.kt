@@ -10,7 +10,6 @@ import app.capsa.core.model.ReadingSession
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -106,13 +105,13 @@ internal class RoomCollectionBackupRepository(
     }
 
     override fun observeCollections(): Flow<List<ReadingCollection>> =
-        collectionDao.observeCollections().map { entities -> entities.map { it.toDomain() } }
+        collectionDao.observeCollections().mapRows { it.toDomain() }
 
     override fun observeAllCollectionEntries(): Flow<List<CollectionEntry>> =
-        collectionEntryDao.observeAllCollectionEntries().map { entities -> entities.map { it.toDomain() } }
+        collectionEntryDao.observeAllCollectionEntries().mapRows { it.toDomain() }
 
     override fun observeCollectionEntries(collectionId: String): Flow<List<CollectionEntry>> =
-        collectionEntryDao.observeCollectionEntries(collectionId).map { entities -> entities.map { it.toDomain() } }
+        collectionEntryDao.observeCollectionEntries(collectionId).mapRows { it.toDomain() }
 
     override suspend fun upsertCollection(collection: ReadingCollection) {
         collectionDao.upsertCollection(collection.copy(updatedAt = System.currentTimeMillis()).toEntity())

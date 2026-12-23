@@ -5,7 +5,6 @@ import app.capsa.core.model.Chapter
 import app.capsa.core.model.ReadingSession
 import app.capsa.core.model.WorkSource
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 
 interface ReaderContentRepository {
     fun observeSourcesForWork(workId: String): Flow<List<WorkSource>>
@@ -37,22 +36,22 @@ internal class RoomReaderContentRepository(
     private val sessionDao = database.readingSessionDao()
 
     override fun observeSourcesForWork(workId: String): Flow<List<WorkSource>> =
-        sourceDao.observeSourcesForWork(workId).map { entities -> entities.map { it.toDomain() } }
+        sourceDao.observeSourcesForWork(workId).mapRows { it.toDomain() }
 
     override suspend fun getSourcesForWork(workId: String): List<WorkSource> =
         sourceDao.getSourcesForWorkOnce(workId).map { it.toDomain() }
 
     override fun observeChaptersForWork(workId: String): Flow<List<Chapter>> =
-        chapterDao.observeChaptersForWork(workId).map { entities -> entities.map { it.toDomain() } }
+        chapterDao.observeChaptersForWork(workId).mapRows { it.toDomain() }
 
     override suspend fun getChaptersForWork(workId: String): List<Chapter> =
         chapterDao.getChaptersForWorkOnce(workId).map { it.toDomain() }
 
     override fun observeAnnotationsForWork(workId: String): Flow<List<Annotation>> =
-        annotationDao.observeAnnotationsForWork(workId).map { entities -> entities.map { it.toDomain() } }
+        annotationDao.observeAnnotationsForWork(workId).mapRows { it.toDomain() }
 
     override fun observeReadingSessions(): Flow<List<ReadingSession>> =
-        sessionDao.observeReadingSessions().map { entities -> entities.map { it.toDomain() } }
+        sessionDao.observeReadingSessions().mapRows { it.toDomain() }
 
     override suspend fun upsertSource(source: WorkSource) {
         sourceDao.upsertSource(source.copy(updatedAt = System.currentTimeMillis()).toEntity())

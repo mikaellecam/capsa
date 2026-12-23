@@ -39,13 +39,13 @@ internal class RoomWorkRepository(
     private val chapterDao = database.chapterDao()
 
     override fun observeLibraryWorks(): Flow<List<Work>> =
-        workDao.observeLibraryWorks().map { entities -> entities.map { it.toDomain() } }
+        workDao.observeLibraryWorks().mapRows { it.toDomain() }
 
     override fun observeWishlistWorks(): Flow<List<Work>> =
-        wishlistDao.observeWishlistWorks().map { entities -> entities.map { it.toDomain() } }
+        wishlistDao.observeWishlistWorks().mapRows { it.toDomain() }
 
     override fun observeAllWorks(): Flow<List<Work>> =
-        workDao.observeAllWorks().map { entities -> entities.map { it.toDomain() } }
+        workDao.observeAllWorks().mapRows { it.toDomain() }
 
     override fun observeWork(workId: String): Flow<Work?> =
         workDao.observeWork(workId).map { it?.toDomain() }

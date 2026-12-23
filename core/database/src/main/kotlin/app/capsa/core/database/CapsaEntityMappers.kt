@@ -14,6 +14,10 @@ import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
@@ -41,6 +45,10 @@ private fun decodeStringMap(raw: String): Map<String, String> =
 
 private inline fun <reified T : Enum<T>> parseEnumOrDefault(raw: String, default: T): T =
     runCatching { enumValueOf<T>(raw) }.getOrDefault(default)
+
+/** Converts query results off the collector's thread, which is the UI thread for every screen. */
+internal fun <E, D> Flow<List<E>>.mapRows(toDomain: (E) -> D): Flow<List<D>> =
+    map { rows -> rows.map(toDomain) }.flowOn(Dispatchers.Default)
 
 fun WorkEntity.toDomain(): Work = Work(
     id = id,

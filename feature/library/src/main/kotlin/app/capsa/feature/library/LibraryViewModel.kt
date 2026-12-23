@@ -14,25 +14,23 @@ import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.feature.library.components.aggregateFolderReports
 import app.capsa.source.local.LocalFileImporter
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
     private val repository: CapsaRepository,
     private val fileImporter: LocalFileImporter = LocalFileImporter(),
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(LibraryControlState())
-
-    private val libraryWorksFlow = repository.observeLibraryWorks()
 
     private val collectionsDataFlow = combine(
         repository.observeCollections(),
@@ -41,22 +39,25 @@ class LibraryViewModel(
         shelfCollectionsOnly(collections) to entries
     }
 
-    val uiState: StateFlow<LibraryUiState> = combine(
-        combine(
-            libraryWorksFlow,
-            repository.observeAllWorks(),
-            repository.observeWishlistWorks(),
-        ) { libraryWorks, allWorks, wishlistWorks -> Triple(libraryWorks, allWorks, wishlistWorks) },
+    // Building the shelves gets slow with large libraries, so it stays off the UI thread and skips outdated states.
+    private val contentFlow = combine(
+        repository.observeAllWorks(),
         collectionsDataFlow,
         controls,
-    ) { (libraryWorks, allWorks, wishlistWorks), (shelves, entries), control ->
+    ) { allWorks, (shelves, entries), control ->
         buildLibraryUiState(
-            libraryWorks = libraryWorks,
             allWorks = allWorks,
-            wishlistCount = wishlistWorks.size,
             shelves = shelves,
             entries = entries,
             control = control,
+        )
+    }.conflate().flowOn(Dispatchers.Default)
+
+    // The search field must echo each keystroke at once, or fast typing would lose characters.
+    val uiState: StateFlow<LibraryUiState> = combine(contentFlow, controls) { content, control ->
+        content.copy(
+            searchExpanded = control.searchExpanded,
+            searchQuery = control.searchQuery,
         )
     }.stateIn(
         scope = viewModelScope,
