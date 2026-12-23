@@ -60,7 +60,7 @@ internal fun DiscoverSearchBar(
 
     if (autoFocus) {
         LaunchedEffect(Unit) {
-            runCatching { focusRequester.requestFocus() }
+            if (query.isEmpty()) runCatching { focusRequester.requestFocus() }
         }
     }
 

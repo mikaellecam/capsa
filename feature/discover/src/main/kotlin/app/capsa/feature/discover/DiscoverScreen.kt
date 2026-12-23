@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +44,7 @@ fun DiscoverScreen(
     val viewModel: DiscoverViewModel = viewModel(factory = DiscoverViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
+    val focusManager = LocalFocusManager.current
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     val onboardingSkipped = uiState.onboardingSkipped
     val showGuidedChooser = onboardingSkipped == false &&
@@ -94,7 +96,11 @@ fun DiscoverScreen(
                     searchExpanded = false
                     viewModel.setOnboardingSkipped(false)
                 },
-                onSelectCatalogItem = viewModel::onSelectCatalogItem,
+                onSelectCatalogItem = { item ->
+                    // Otherwise closing the sheet hands focus back to the search field and reopens the keyboard.
+                    focusManager.clearFocus()
+                    viewModel.onSelectCatalogItem(item)
+                },
                 onOpenWork = onOpenWork,
                 onAddToWishlist = { item -> viewModel.addToWishlist(item) },
             )
