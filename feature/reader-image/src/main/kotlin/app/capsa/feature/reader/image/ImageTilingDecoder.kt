@@ -21,9 +21,15 @@ internal object ImageTilingDecoder {
     private const val DARK_MARGIN_THRESHOLD = 40
     private const val MARGIN_LUMINANCE_TOLERANCE = 28
 
-    fun decodePageBitmap(bytes: ByteArray, maxDimensionPx: Int, autoCrop: Boolean): Bitmap? {
+    fun decodePageBitmap(
+        bytes: ByteArray,
+        format: ComicImageFormat,
+        maxDimensionPx: Int,
+        autoCrop: Boolean,
+    ): Bitmap? {
         val bounds = decodeBounds(bytes) ?: return null
-        if (!isWithinPixelBudget(bounds.first, bounds.second)) return null
+        // Same budget as archive indexing: every listed page must decode, subsampled to maxDimensionPx.
+        if (!isWithinStripPixelBudget(bounds.first, bounds.second, format)) return null
 
         val options = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(bounds.first, bounds.second, maxDimensionPx, maxDimensionPx)
@@ -39,32 +45,58 @@ internal object ImageTilingDecoder {
         return cropped
     }
 
-    fun decodeTileBitmap(bytes: ByteArray, tile: ComicStripTile, maxWidthPx: Int): Bitmap? {
-        val bounds = decodeBounds(bytes) ?: return null
-        if (!isWithinPixelBudget(bounds.first, bounds.second)) return null
+    fun decodeTileBitmap(
+        tile: ComicStripTile,
+        targetWidthPx: Int,
+        regionPool: TiledRegionDecoderPool,
+        bytesProvider: () -> ByteArray?,
+    ): Bitmap? {
+        if (!isWithinStripPixelBudget(tile.sourceWidth, tile.sourceHeight, tile.format)) return null
 
         val rect = Rect(
             0,
-            tile.cropTop.coerceIn(0, bounds.second - 1),
-            bounds.first,
-            tile.cropBottom.coerceIn(1, bounds.second),
+            tile.cropTop.coerceIn(0, (tile.sourceHeight - 1).coerceAtLeast(0)),
+            tile.sourceWidth.coerceAtLeast(1),
+            tile.cropBottom.coerceIn(1, tile.sourceHeight.coerceAtLeast(1)),
         )
         if (rect.width() <= 0 || rect.height() <= 0) return null
 
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = computeInSampleSize(
-                rect.width(),
-                rect.height(),
-                maxWidthPx,
-                ComicArchivePageSource.MAX_GPU_TEXTURE_PX,
-            )
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        return if (rect.top == 0 && rect.bottom == bounds.second) {
-            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) }.getOrNull()
+        val preferredConfig = if (tile.format == ComicImageFormat.JPEG) {
+            Bitmap.Config.RGB_565
         } else {
-            decodeRegionOrFallback(bytes, rect, bounds.first, bounds.second, options)
+            Bitmap.Config.ARGB_8888
         }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = computeTileInSampleSize(
+                srcWidth = rect.width(),
+                srcHeight = rect.height(),
+                targetWidth = targetWidthPx,
+                maxTexturePx = ComicArchivePageSource.MAX_GPU_TEXTURE_PX,
+            )
+            inPreferredConfig = preferredConfig
+        }
+        val isSingleFullTile = rect.top == 0 && rect.bottom >= tile.sourceHeight
+        if (isSingleFullTile) {
+            val bytes = bytesProvider() ?: return null
+            return runCatching {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            }.getOrNull()
+        }
+
+        val regionBitmap = if (supportsRegionDecoding(tile.format)) {
+            regionPool.decodeRegion(
+                entryName = tile.entryName,
+                rect = rect,
+                options = options,
+                bytesProvider = bytesProvider,
+            )
+        } else {
+            null
+        }
+        if (regionBitmap != null) return regionBitmap
+
+        val bytes = bytesProvider() ?: return null
+        return decodeRegionOrFallback(bytes, rect, tile.sourceWidth, tile.sourceHeight, options)
     }
 
     fun decodeBoundsFromStream(stream: InputStream): Pair<Int, Int>? {
@@ -87,10 +119,35 @@ internal object ImageTilingDecoder {
         }
     }
 
+    fun supportsRegionDecoding(format: ComicImageFormat): Boolean = when (format) {
+        ComicImageFormat.JPEG,
+        ComicImageFormat.PNG,
+        ComicImageFormat.WEBP,
+        -> true
+        ComicImageFormat.GIF,
+        ComicImageFormat.AVIF,
+        -> false
+    }
+
     fun isWithinPixelBudget(width: Int, height: Int): Boolean {
         if (width <= 0 || height <= 0) return false
         val totalPixels = width.toLong() * height.toLong()
         return totalPixels in 1L..ComicArchivePageSource.MAX_IMAGE_PIXELS
+    }
+
+    /**
+     * Allows ultra-tall stitched Webtoon strips (e.g., 1440×60,000px) when the format supports
+     * streaming region decoding (`BitmapRegionDecoder`), because only one GPU-safe band is ever
+     * decoded into RAM at a time. Non-region-decodable formats keep the strict 32MP guard.
+     */
+    fun isWithinStripPixelBudget(width: Int, height: Int, format: ComicImageFormat): Boolean {
+        if (width <= 0 || height <= 0) return false
+        if (isWithinPixelBudget(width, height)) return true
+        if (!supportsRegionDecoding(format)) return false
+        if (width > ComicArchivePageSource.MAX_TALL_STRIP_WIDTH_PX) return false
+        if (height > ComicArchivePageSource.MAX_TALL_STRIP_HEIGHT_PX) return false
+        val totalPixels = width.toLong() * height.toLong()
+        return totalPixels in 1L..ComicArchivePageSource.MAX_TALL_STRIP_PIXELS
     }
 
     fun buildVerticalTiles(
@@ -115,13 +172,14 @@ internal object ImageTilingDecoder {
                 ),
             )
         }
-        val targetHeight = ComicArchivePageSource.TARGET_TILE_HEIGHT_PX
-        val tileCount = ceil(height.toDouble() / targetHeight.toDouble()).toInt()
+        val tileCount = computeBalancedTileCount(height)
+        val baseHeight = height / tileCount
+        val remainder = height % tileCount
         val tiles = ArrayList<ComicStripTile>(tileCount)
         var top = 0
-        var tileIdx = 0
-        while (top < height) {
-            val bottom = min(top + targetHeight, height)
+        for (tileIdx in 0 until tileCount) {
+            val sliceHeight = baseHeight + if (tileIdx < remainder) 1 else 0
+            val bottom = min(top + sliceHeight, height)
             tiles += ComicStripTile(
                 id = "$pageIndex:$tileIdx:$entryName",
                 pageIndex = pageIndex,
@@ -134,9 +192,44 @@ internal object ImageTilingDecoder {
                 cropBottom = bottom,
             )
             top = bottom
-            tileIdx++
         }
         return tiles
+    }
+
+    internal fun computeBalancedTileCount(height: Int): Int {
+        val targetHeight = ComicArchivePageSource.TARGET_TILE_HEIGHT_PX
+        val maxBalancedHeight = ComicArchivePageSource.MAX_BALANCED_TILE_HEIGHT_PX
+        val minByMax = ceil(height.toDouble() / maxBalancedHeight.toDouble()).toInt().coerceAtLeast(1)
+        val ideal = ceil(height.toDouble() / targetHeight.toDouble()).toInt().coerceAtLeast(1)
+        val candidate = if (ideal > 1 && height <= (ideal - 1) * maxBalancedHeight) {
+            ideal - 1
+        } else {
+            ideal
+        }
+        return max(minByMax, candidate)
+    }
+
+    /**
+     * Computes a sharpness-preserving power-of-2 [BitmapFactory.Options.inSampleSize] for a tile:
+     * keeps decoded width >= [targetWidth] so the GPU never upscales blurry art, while strictly
+     * clamping both dimensions to <= [maxTexturePx] to prevent GPU texture upload failures.
+     */
+    internal fun computeTileInSampleSize(
+        srcWidth: Int,
+        srcHeight: Int,
+        targetWidth: Int,
+        maxTexturePx: Int,
+    ): Int {
+        val safeTargetW = targetWidth.coerceAtLeast(1)
+        val safeMaxTex = maxTexturePx.coerceAtLeast(256)
+        var sampleSize = 1
+        while ((srcWidth / sampleSize) > safeMaxTex || (srcHeight / sampleSize) > safeMaxTex) {
+            sampleSize *= 2
+        }
+        while ((srcWidth / (sampleSize * 2)) >= safeTargetW) {
+            sampleSize *= 2
+        }
+        return sampleSize
     }
 
     fun autoCropBitmap(source: Bitmap): Bitmap {

@@ -35,14 +35,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +58,12 @@ import app.capsa.feature.reader.image.ComicArchivePageSource
 import app.capsa.feature.reader.image.ComicStripTile
 import app.capsa.feature.reader.image.WebtoonReaderUiState
 import java.util.Locale
+
+private const val PREFETCH_AHEAD_TILES = 3
+private const val PREFETCH_BEHIND_TILES = 1
+private const val WIDTH_BUCKET_PX = 256
+private const val MIN_TILE_TARGET_WIDTH_PX = 768
+private const val MAX_TILE_TARGET_WIDTH_PX = 2560
 
 @Composable
 internal fun WebtoonStripCanvas(
@@ -92,12 +104,53 @@ internal fun WebtoonStripCanvas(
         return
     }
 
+    val density = LocalDensity.current
+    var viewportWidthPx by remember { mutableIntStateOf(0) }
+    val sidePaddingPx = with(density) { (uiState.sidePaddingDp * 2).dp.roundToPx() }
+    val targetWidthPx = remember(viewportWidthPx, sidePaddingPx) {
+        val rawWidth = if (viewportWidthPx > 0) {
+            (viewportWidthPx - sidePaddingPx).coerceAtLeast(MIN_TILE_TARGET_WIDTH_PX)
+        } else {
+            1080
+        }
+        val bucketed = ((rawWidth + WIDTH_BUCKET_PX - 1) / WIDTH_BUCKET_PX) * WIDTH_BUCKET_PX
+        bucketed.coerceIn(MIN_TILE_TARGET_WIDTH_PX, MAX_TILE_TARGET_WIDTH_PX)
+    }
+
+    val visibleRange by remember(listState, uiState.realTiles.size) {
+        derivedStateOf {
+            val first = listState.firstVisibleItemIndex.coerceAtLeast(0)
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: first
+            first to last.coerceAtLeast(first)
+        }
+    }
+
+    LaunchedEffect(activeArchive, uiState.realTiles, visibleRange, targetWidthPx) {
+        val tiles = uiState.realTiles
+        if (tiles.isEmpty()) return@LaunchedEffect
+        val (first, last) = visibleRange
+        val prefetchList = buildList {
+            for (idx in (last + 1)..(last + PREFETCH_AHEAD_TILES)) {
+                tiles.getOrNull(idx)?.let(::add)
+            }
+            for (idx in (first - 1) downTo (first - PREFETCH_BEHIND_TILES)) {
+                tiles.getOrNull(idx)?.let(::add)
+            }
+        }
+        if (prefetchList.isNotEmpty()) {
+            activeArchive.prefetchTiles(prefetchList, maxWidthPx = targetWidthPx)
+        }
+    }
+
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(0.dp),
         contentPadding = PaddingValues(0.dp),
         modifier = modifier
             .fillMaxSize()
+            .onSizeChanged { size ->
+                if (size.width > 0) viewportWidthPx = size.width
+            }
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { onToggleHud() })
             },
@@ -110,6 +163,7 @@ internal fun WebtoonStripCanvas(
                 tile = tile,
                 archiveSource = activeArchive,
                 sidePaddingDp = uiState.sidePaddingDp,
+                targetWidthPx = targetWidthPx,
             )
         }
 
@@ -160,17 +214,24 @@ private fun RealWebtoonTileStrip(
     tile: ComicStripTile,
     archiveSource: ComicArchivePageSource,
     sidePaddingDp: Int,
+    targetWidthPx: Int,
 ) {
     val colors = LocalCapsaColors.current
-    val density = LocalDensity.current
-    val maxWidthPx = with(density) { 480.dp.roundToPx().coerceIn(900, 1800) }
+    val initialCached = remember(archiveSource, tile.id, targetWidthPx) {
+        archiveSource.peekCachedTile(tile = tile, maxWidthPx = targetWidthPx)
+    }
 
     val decodedState by produceState<Pair<Boolean, Bitmap?>>(
-        initialValue = true to null,
+        initialValue = (initialCached == null) to initialCached,
         key1 = archiveSource,
         key2 = tile.id,
+        key3 = targetWidthPx,
     ) {
-        val bmp = archiveSource.decodeTile(tile = tile, maxWidthPx = maxWidthPx)
+        if (initialCached != null && !initialCached.isRecycled) {
+            value = false to initialCached
+            return@produceState
+        }
+        val bmp = archiveSource.decodeTile(tile = tile, maxWidthPx = targetWidthPx)
         value = false to bmp
     }
 

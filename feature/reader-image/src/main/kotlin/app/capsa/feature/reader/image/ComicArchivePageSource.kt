@@ -42,13 +42,13 @@ data class ComicStripTile(
         get() = (cropBottom - cropTop).coerceAtLeast(1)
 
     val aspectRatio: Float
-        get() = (sourceWidth.toFloat() / tileHeight.toFloat()).coerceIn(0.15f, 6f)
+        get() = (sourceWidth.toFloat() / tileHeight.toFloat()).coerceIn(0.05f, 64f)
 }
 
 /**
  * Local CBZ (`ZipFile`) reader with strict magic-byte image validation, natural page ordering,
- * 32MP decompression-bomb protection, GPU-safe vertical tiling (`BitmapRegionDecoder`) for tall
- * webtoon strips, and margin auto-cropping.
+ * decompression-bomb protection, pooled GPU-safe vertical tiling (`BitmapRegionDecoder`) for
+ * ultra-tall webtoon strips (> 8192px), and margin auto-cropping.
  */
 class ComicArchivePageSource private constructor(
     private val zipFile: ZipFile,
@@ -57,14 +57,15 @@ class ComicArchivePageSource private constructor(
 ) : Closeable {
 
     private val zipLock = Any()
+    private val regionDecoderPool = TiledRegionDecoderPool()
 
     @Volatile
     private var isClosed: Boolean = false
 
     private val bitmapCache: LruCache<String, Bitmap> = object : LruCache<String, Bitmap>(
-        ((Runtime.getRuntime().maxMemory() / 1024L) / 8L)
+        ((Runtime.getRuntime().maxMemory() / 1024L) / 6L)
             .toInt()
-            .coerceIn(8 * 1024, 48 * 1024),
+            .coerceIn(12 * 1024, 64 * 1024),
     ) {
         override fun sizeOf(key: String, value: Bitmap): Int {
             return (value.allocationByteCount / 1024).coerceAtLeast(1)
@@ -83,11 +84,21 @@ class ComicArchivePageSource private constructor(
         bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@withContext it }
 
         val bytes = readEntryBytesSafely(meta.entryName) ?: return@withContext null
-        val bitmap = ImageTilingDecoder.decodePageBitmap(bytes, safeMaxDim, autoCrop)
+        val bitmap = ImageTilingDecoder.decodePageBitmap(bytes, meta.format, safeMaxDim, autoCrop)
         if (bitmap != null && !isClosed && !bitmap.isRecycled) {
             bitmapCache.put(cacheKey, bitmap)
         }
         bitmap
+    }
+
+    fun peekCachedTile(
+        tile: ComicStripTile,
+        maxWidthPx: Int = DEFAULT_TILE_MAX_WIDTH_PX,
+    ): Bitmap? {
+        if (isClosed) return null
+        val safeMaxWidth = maxWidthPx.coerceIn(512, MAX_GPU_TEXTURE_PX)
+        val cacheKey = "t:${tile.id}:$safeMaxWidth"
+        return bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }
     }
 
     suspend fun decodeTile(
@@ -99,12 +110,28 @@ class ComicArchivePageSource private constructor(
         val cacheKey = "t:${tile.id}:$safeMaxWidth"
         bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@withContext it }
 
-        val bytes = readEntryBytesSafely(tile.entryName) ?: return@withContext null
-        val decoded = ImageTilingDecoder.decodeTileBitmap(bytes, tile, safeMaxWidth)
+        val decoded = ImageTilingDecoder.decodeTileBitmap(
+            tile = tile,
+            targetWidthPx = safeMaxWidth,
+            regionPool = regionDecoderPool,
+            bytesProvider = { readEntryBytesSafely(tile.entryName) },
+        )
         if (decoded != null && !isClosed && !decoded.isRecycled) {
             bitmapCache.put(cacheKey, decoded)
         }
         decoded
+    }
+
+    suspend fun prefetchTiles(
+        tiles: List<ComicStripTile>,
+        maxWidthPx: Int = DEFAULT_TILE_MAX_WIDTH_PX,
+    ) = withContext(Dispatchers.IO) {
+        for (tile in tiles) {
+            if (isClosed) break
+            if (peekCachedTile(tile, maxWidthPx) == null) {
+                decodeTile(tile, maxWidthPx)
+            }
+        }
     }
 
     private fun readEntryBytesSafely(entryName: String): ByteArray? {
@@ -123,6 +150,7 @@ class ComicArchivePageSource private constructor(
     override fun close() {
         if (isClosed) return
         isClosed = true
+        regionDecoderPool.close()
         bitmapCache.evictAll()
         synchronized(zipLock) {
             runCatching { zipFile.close() }
@@ -131,15 +159,20 @@ class ComicArchivePageSource private constructor(
 
     companion object {
         const val MAX_IMAGE_PIXELS: Long = 32_000_000L
+        const val MAX_TALL_STRIP_PIXELS: Long = 128_000_000L
+        const val MAX_TALL_STRIP_WIDTH_PX: Int = 8192
+        const val MAX_TALL_STRIP_HEIGHT_PX: Int = 100_000
         const val MAX_GPU_TEXTURE_PX: Int = 4096
         const val TARGET_TILE_HEIGHT_PX: Int = 2048
+        const val MAX_BALANCED_TILE_HEIGHT_PX: Int = 2560
         const val MAX_ENTRY_BYTES: Int = 64 * 1024 * 1024
         private const val DEFAULT_PAGE_MAX_DIM_PX: Int = 2400
         private const val DEFAULT_TILE_MAX_WIDTH_PX: Int = 1600
 
         /**
          * Opens a local CBZ archive, validates image entries strictly by magic bytes,
-         * enforces the 32MP decompression-bomb guard, sorts pages naturally, and builds
+         * enforces the decompression-bomb guard (32MP, or 128MP for region-decodable strips),
+         * sorts pages naturally, and builds
          * GPU-safe vertical tiles for tall images exceeding 4096px.
          */
         fun open(file: File): ComicArchivePageSource? {
@@ -231,7 +264,9 @@ class ComicArchivePageSource private constructor(
                 }.getOrNull() ?: return@forEach
 
                 val (width, height) = bounds
-                if (!ImageTilingDecoder.isWithinPixelBudget(width, height)) return@forEach
+                if (!ImageTilingDecoder.isWithinStripPixelBudget(width, height, format)) {
+                    return@forEach
+                }
 
                 val pageIndex = validPages.size
                 val tilesForPage = ImageTilingDecoder.buildVerticalTiles(

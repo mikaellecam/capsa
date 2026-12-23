@@ -38,7 +38,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Native paged Manga reader (RTL / LTR, single & double-page spread, zoom/pan, margin crop)
 - [x] Native vertical long-strip Webtoon reader (side padding, auto-scroll speed)
 - [ ] CBR / CB7 archive format support
-- [ ] Tall-image tiled subsampling for ultra-tall Webtoon strips (`> 8192px`)
+- [x] Tall-image tiled subsampling for ultra-tall Webtoon strips (`> 8192px`)
 
 ### Security, Stats, Rankings & Distribution
 - [x] Pre-Import Security Gate v1 (magic bytes, Zip Slip/Bomb protection, EPUB script/tracker sanitization, live verification banner)
