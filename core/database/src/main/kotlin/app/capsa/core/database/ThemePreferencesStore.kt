@@ -62,14 +62,6 @@ class ThemePreferencesStore(
         readImageReaderPreferences(prefs)
     }
 
-    val discoverOnboardingSkipped: Flow<Boolean> = safePreferences.map { prefs ->
-        prefs[KEY_DISCOVER_ONBOARDING_SKIPPED] ?: false
-    }
-
-    suspend fun setDiscoverOnboardingSkipped(skipped: Boolean) {
-        dataStore.edit { it[KEY_DISCOVER_ONBOARDING_SKIPPED] = skipped }
-    }
-
     val searchSites: Flow<SearchSites> = safePreferences.map(::readSearchSites)
 
     suspend fun updateSearchSites(transform: (SearchSites) -> SearchSites) {
@@ -257,7 +249,6 @@ class ThemePreferencesStore(
         val KEY_USE_MATERIAL_YOU = booleanPreferencesKey("theme_use_material_you")
         val KEY_APP_FONT_ID = stringPreferencesKey("theme_app_font_id")
         val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
-        val KEY_DISCOVER_ONBOARDING_SKIPPED = booleanPreferencesKey("discover_onboarding_skipped")
         val KEY_CUSTOM_SEARCH_SITES = stringPreferencesKey("custom_search_sites")
         val KEY_DEFAULT_SEARCH_SITE = stringPreferencesKey("default_search_site")
 

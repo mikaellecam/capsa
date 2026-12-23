@@ -1,20 +1,24 @@
 package app.capsa.feature.discover
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -27,9 +31,10 @@ import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
 import app.capsa.feature.discover.components.CatalogGridRow
 import app.capsa.feature.discover.components.CatalogSectionHeader
-import app.capsa.feature.discover.components.DiscoverGuidedChooser
-import app.capsa.feature.discover.components.DiscoverStickyHeader
+import app.capsa.feature.discover.components.DiscoverHeader
 import app.capsa.feature.discover.components.EmptyCatalogCard
+import app.capsa.feature.discover.components.SourceConnections
+import app.capsa.feature.discover.components.SourceTypeRow
 import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,7 +42,7 @@ import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 fun DiscoverScreen(
     repository: CapsaRepository,
     onOpenSmartBrowser: (String?) -> Unit,
-    onOpenSources: () -> Unit,
+    onOpenSearchSites: () -> Unit,
     onOpenNextReads: () -> Unit,
     onOpenWork: (String) -> Unit,
 ) {
@@ -45,57 +50,36 @@ fun DiscoverScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     val focusManager = LocalFocusManager.current
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    val onboardingSkipped = uiState.onboardingSkipped
-    val showGuidedChooser = onboardingSkipped == false &&
-        !searchExpanded &&
-        uiState.searchQuery.isBlank()
+    val isSearchActive = uiState.searchQuery.isNotBlank()
+
+    BackHandler(enabled = isSearchActive) {
+        focusManager.clearFocus()
+        viewModel.onSearchQueryChange("")
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background),
     ) {
-        if (onboardingSkipped == null) return@Column
+        DiscoverHeader(
+            wishlistCount = uiState.wishlistCount,
+            searchQuery = uiState.searchQuery,
+            isSearching = uiState.isSearching,
+            onQueryChange = viewModel::onSearchQueryChange,
+            onOpenNextReads = onOpenNextReads,
+        )
 
-        if (showGuidedChooser) {
-            DiscoverGuidedChooser(
-                onTrackBook = {
-                    viewModel.setOnboardingSkipped(true)
-                    searchExpanded = true
-                },
-                onConnectSource = onOpenSources,
-                onBrowseImport = { onOpenSmartBrowser(null) },
-                onSkipToCatalog = { viewModel.setOnboardingSkipped(true) },
-            )
-        } else {
-            DiscoverStickyHeader(
-                wishlistCount = uiState.wishlistCount,
-                searchExpanded = searchExpanded,
-                searchQuery = uiState.searchQuery,
-                isSearching = uiState.isSearching,
-                onToggleSearch = {
-                    searchExpanded = !searchExpanded
-                    if (!searchExpanded) viewModel.onSearchQueryChange("")
-                },
-                onQueryChange = viewModel::onSearchQueryChange,
-                onOpenNextReads = onOpenNextReads,
-                onOpenSources = onOpenSources,
-            )
+        HorizontalDivider(
+            thickness = 0.75.dp,
+            color = colors.border.copy(alpha = 0.7f),
+        )
 
-            HorizontalDivider(
-                thickness = 0.75.dp,
-                color = colors.border.copy(alpha = 0.7f),
-            )
-
-            DiscoverContentList(
+        if (isSearchActive) {
+            DiscoverResults(
                 uiState = uiState,
                 findExistingWork = viewModel::findExistingWork,
                 onOpenSmartBrowser = onOpenSmartBrowser,
-                onReopenOnboarding = {
-                    searchExpanded = false
-                    viewModel.setOnboardingSkipped(false)
-                },
                 onSelectCatalogItem = { item ->
                     // Otherwise closing the sheet hands focus back to the search field and reopens the keyboard.
                     focusManager.clearFocus()
@@ -103,6 +87,12 @@ fun DiscoverScreen(
                 },
                 onOpenWork = onOpenWork,
                 onAddToWishlist = { item -> viewModel.addToWishlist(item) },
+            )
+        } else {
+            DiscoverSources(
+                repository = repository,
+                onOpenSearchSites = onOpenSearchSites,
+                onBrowseWeb = { onOpenSmartBrowser(null) },
             )
         }
     }
@@ -136,11 +126,36 @@ fun DiscoverScreen(
 }
 
 @Composable
-private fun DiscoverContentList(
+private fun DiscoverSources(
+    repository: CapsaRepository,
+    onOpenSearchSites: () -> Unit,
+    onBrowseWeb: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SourceConnections(
+            viewModel = viewModel(factory = SourcesPluginsViewModel.factory(repository)),
+            onOpenSearchSites = onOpenSearchSites,
+        )
+        SourceTypeRow(
+            icon = Icons.Rounded.TravelExplore,
+            title = "The web",
+            subtitle = "Downloads go straight to your library",
+            onClick = onBrowseWeb,
+        )
+    }
+}
+
+@Composable
+private fun DiscoverResults(
     uiState: DiscoverUiState,
     findExistingWork: (CatalogSearchItem) -> Work?,
     onOpenSmartBrowser: (String?) -> Unit,
-    onReopenOnboarding: () -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
@@ -155,23 +170,19 @@ private fun DiscoverContentList(
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        if (uiState.searchQuery.isNotBlank()) {
-            item(key = "catalog_header") {
-                CatalogSectionHeader(
-                    resultCount = uiState.catalogItems.size,
-                    statusNote = uiState.statusNote,
-                )
-            }
+        item(key = "catalog_header") {
+            CatalogSectionHeader(
+                resultCount = uiState.catalogItems.size,
+                statusNote = uiState.statusNote,
+            )
         }
 
         if (uiState.catalogItems.isEmpty() && !uiState.isSearching) {
             item(key = "catalog_empty") {
                 EmptyCatalogCard(
-                    isSearchActive = uiState.searchQuery.isNotBlank(),
                     onSearchInBrowser = {
                         onOpenSmartBrowser(uiState.searchQuery)
                     },
-                    onReopenOnboarding = onReopenOnboarding,
                 )
             }
         } else {

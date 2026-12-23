@@ -182,6 +182,7 @@ private object CapsaRoutes {
     const val NEXT_READS = "next_reads"
     const val SMART_BROWSER = "smart_browser?query={query}"
     const val SOURCES_PLUGINS = "sources_plugins"
+    const val SEARCH_SITES = "search_sites"
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
     const val EBOOK_READING_SETTINGS = "ebook_reading_settings"
@@ -266,7 +267,7 @@ private fun CapsaAppRoot(
                     DiscoverScreen(
                         repository = repository,
                         onOpenSmartBrowser = { query -> navController.navigate(CapsaRoutes.smartBrowser(query)) },
-                        onOpenSources = { navController.navigate(CapsaRoutes.SOURCES_PLUGINS) },
+                        onOpenSearchSites = { navController.navigate(CapsaRoutes.SEARCH_SITES) },
                         onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
                     )
@@ -391,6 +392,14 @@ private fun CapsaAppRoot(
                         repository = repository,
                         onBack = { navController.popBackStack() },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                    )
+                }
+
+                composable(CapsaRoutes.SEARCH_SITES) {
+                    SourcesPluginsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        startOnSearchSites = true,
                     )
                 }
 

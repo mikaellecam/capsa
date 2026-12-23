@@ -1,11 +1,5 @@
 package app.capsa.feature.discover.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,9 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,91 +34,39 @@ import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
 
 @Composable
-internal fun DiscoverStickyHeader(
+internal fun DiscoverHeader(
     wishlistCount: Int,
-    searchExpanded: Boolean,
     searchQuery: String,
     isSearching: Boolean,
-    onToggleSearch: () -> Unit,
     onQueryChange: (String) -> Unit,
     onOpenNextReads: () -> Unit,
-    onOpenSources: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .background(colors.background)
             .statusBarsPadding()
-            .height(56.dp)
-            .padding(start = 18.dp, end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(bottom = 12.dp),
     ) {
-        Box(
-            modifier = Modifier.weight(1f),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = !searchExpanded,
-                enter = fadeIn(animationSpec = tween(durationMillis = 180, delayMillis = 70)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 110)),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Discover",
-                        color = colors.onBackground,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.8).sp,
-                        ),
-                    )
-                    IconButton(
-                        onClick = onToggleSearch,
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = "Search catalog",
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-            }
-
-            androidx.compose.animation.AnimatedVisibility(
-                visible = searchExpanded,
-                enter = expandHorizontally(
-                    expandFrom = Alignment.End,
-                    animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
-                ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-                exit = shrinkHorizontally(
-                    shrinkTowards = Alignment.End,
-                    animationSpec = tween(durationMillis = 230, easing = FastOutSlowInEasing),
-                ) + fadeOut(animationSpec = tween(durationMillis = 190, delayMillis = 40)),
-            ) {
-                DiscoverSearchBar(
-                    query = searchQuery,
-                    onQueryChange = onQueryChange,
-                    placeholder = "Search catalog…",
-                    isLoading = isSearching,
-                    autoFocus = true,
-                    onClose = onToggleSearch,
-                    modifier = Modifier.padding(end = 4.dp),
-                )
-            }
-        }
-
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 18.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = "Discover",
+                color = colors.onBackground,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.8).sp,
+                ),
+            )
             Box {
                 IconButton(
                     onClick = onOpenNextReads,
@@ -165,24 +105,17 @@ internal fun DiscoverStickyHeader(
                     }
                 }
             }
-
-            Box(
-                modifier = Modifier
-                    .padding(start = 4.dp, end = 6.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent)
-                    .clickable(onClick = onOpenSources),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Add,
-                    contentDescription = "Add Source",
-                    tint = colors.onAccent,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
+
+        DiscoverSearchBar(
+            query = searchQuery,
+            onQueryChange = onQueryChange,
+            placeholder = "Search books, manga, webtoons…",
+            isLoading = isSearching,
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .height(50.dp),
+        )
     }
 }
 
@@ -215,9 +148,7 @@ internal fun CatalogSectionHeader(
 
 @Composable
 internal fun EmptyCatalogCard(
-    isSearchActive: Boolean,
     onSearchInBrowser: () -> Unit,
-    onReopenOnboarding: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -233,16 +164,12 @@ internal fun EmptyCatalogCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = if (isSearchActive) "No matching titles found" else "Nothing here yet",
+            text = "No matching titles found",
             color = colors.onSurface,
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            text = if (isSearchActive) {
-                "Try another title or search directly in the Hardened Smart Browser."
-            } else {
-                "Find something to read or add your own files."
-            },
+            text = "Try another title, or search the web for it.",
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -251,11 +178,11 @@ internal fun EmptyCatalogCard(
                 .padding(top = 4.dp)
                 .clip(CircleShape)
                 .background(colors.accent)
-                .clickable(onClick = if (isSearchActive) onSearchInBrowser else onReopenOnboarding)
+                .clickable(onClick = onSearchInBrowser)
                 .padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
             Text(
-                text = if (isSearchActive) "Search in Smart Browser" else "Get started",
+                text = "Find in Browser",
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )
