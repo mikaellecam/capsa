@@ -31,9 +31,15 @@ internal object ImageTilingDecoder {
         // Same budget as archive indexing: every listed page must decode, subsampled to maxDimensionPx.
         if (!isWithinStripPixelBudget(bounds.first, bounds.second, format)) return null
 
+        val longestSide = max(bounds.first, bounds.second)
         val options = BitmapFactory.Options().apply {
-            inSampleSize = computeInSampleSize(bounds.first, bounds.second, maxDimensionPx, maxDimensionPx)
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            if (longestSide > maxDimensionPx) {
+                inSampleSize = computePageInSampleSize(longestSide, maxDimensionPx)
+                // The density ratio makes BitmapFactory scale the sampled page down to exactly maxDimensionPx.
+                inDensity = ceil(longestSide.toDouble() / inSampleSize).toInt()
+                inTargetDensity = maxDimensionPx
+            }
         }
         val decoded = runCatching {
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
@@ -207,6 +213,15 @@ internal object ImageTilingDecoder {
             ideal
         }
         return max(minByMax, candidate)
+    }
+
+    /** Largest power of 2 that keeps the page at or above [maxDimensionPx], so it is only ever scaled down after. */
+    internal fun computePageInSampleSize(longestSide: Int, maxDimensionPx: Int): Int {
+        var sampleSize = 1
+        while (longestSide / (sampleSize * 2) >= maxDimensionPx) {
+            sampleSize *= 2
+        }
+        return sampleSize
     }
 
     /**

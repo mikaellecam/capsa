@@ -137,4 +137,13 @@ class ImageTilingDecoderTest {
             ),
         )
     }
+
+    @Test
+    fun pageSubsampleNeverDropsBelowTheRequestedSize() {
+        // 2450px halved would be 1225px, which the screen then stretches into a blurry page
+        assertEquals(1, ImageTilingDecoder.computePageInSampleSize(longestSide = 2450, maxDimensionPx = 2400))
+        assertEquals(1, ImageTilingDecoder.computePageInSampleSize(longestSide = 4799, maxDimensionPx = 2400))
+        assertEquals(2, ImageTilingDecoder.computePageInSampleSize(longestSide = 4800, maxDimensionPx = 2400))
+        assertEquals(4, ImageTilingDecoder.computePageInSampleSize(longestSide = 10_000, maxDimensionPx = 2400))
+    }
 }
