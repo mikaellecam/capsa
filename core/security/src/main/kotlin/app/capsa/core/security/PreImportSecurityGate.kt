@@ -8,8 +8,16 @@ import java.util.Locale
 data class SecurityGateLimits(
     val maxArchiveEntries: Int = 10_000,
     val maxTotalUncompressedBytes: Long = 512L * 1024L * 1024L,
+    val maxExpansionFactor: Int = 4,
     val maxCompressionRatio: Double = 100.0,
-)
+) {
+    /**
+     * Comic pages are already compressed, so a genuine comic of any size unpacks to about its own size. Only archives
+     * that go past [maxTotalUncompressedBytes] by growing several times over are treated as bombs.
+     */
+    fun maxUncompressedBytesFor(archiveBytes: Long): Long =
+        maxOf(maxTotalUncompressedBytes, archiveBytes * maxExpansionFactor)
+}
 
 /**
  * Pre-Import Security Gate (`core:security`)

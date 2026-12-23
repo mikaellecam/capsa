@@ -160,7 +160,7 @@ internal fun PipelineStatusCard(
             )
             GateLimitChip(
                 label = "SIZE CAP",
-                value = "$sizeCapMb MB",
+                value = "$sizeCapMb MB / ${limits.maxExpansionFactor}×",
                 modifier = Modifier.weight(1f),
             )
             GateLimitChip(

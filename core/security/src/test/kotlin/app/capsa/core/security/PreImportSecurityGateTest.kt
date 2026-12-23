@@ -13,6 +13,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.random.Random
 
 class PreImportSecurityGateTest {
 
@@ -151,6 +152,26 @@ class PreImportSecurityGateTest {
         val report = gate.verify(comic)
         assertEquals(SecurityStatus.VERIFIED, report.status)
         assertEquals(FileFormat.CBZ, report.detectedFormat)
+    }
+
+    @Test
+    fun `size cap stops bombs but not large comics`() {
+        val smallCapGate = PreImportSecurityGate(SecurityGateLimits(maxTotalUncompressedBytes = 100_000))
+        val jpegMagic = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        fun comic(name: String, page: ByteArray) = tempFolder.newFile(name).also { file ->
+            ZipOutputStream(FileOutputStream(file)).use { zos ->
+                zos.putNextEntry(ZipEntry("001.jpg"))
+                zos.write(jpegMagic + page)
+                zos.closeEntry()
+            }
+        }
+
+        val large = smallCapGate.verify(comic("large.cbz", Random(1).nextBytes(300_000)))
+        assertEquals(SecurityStatus.VERIFIED, large.status)
+
+        val bomb = smallCapGate.verify(comic("bomb.cbz", ByteArray(300_000)))
+        assertEquals(SecurityStatus.REJECTED, bomb.status)
+        assertEquals("ZIP_BOMB_SIZE", bomb.findings.single().code)
     }
 
     private fun writeEpub(file: File, chapter: ByteArray, secondEntry: String? = null) {

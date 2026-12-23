@@ -9,7 +9,7 @@ import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
-internal class ZipScanSummary {
+internal class ZipScanSummary(val maxUncompressedBytes: Long) {
     val entryNames = HashSet<String>()
     var entryCount: Int = 0
     var totalUncompressed: Long = 0L
@@ -35,8 +35,8 @@ internal class ArchiveSafetyValidator(
     private val limits: SecurityGateLimits,
 ) {
     fun scanArchive(inputFile: File, displayName: String, startMs: Long): ZipScanOutcome {
-        val state = ZipScanSummary()
         val compressedSize = inputFile.length().coerceAtLeast(1L)
+        val state = ZipScanSummary(limits.maxUncompressedBytesFor(compressedSize))
         return try {
             val rejection = ZipInputStream(BufferedInputStream(FileInputStream(inputFile))).use { zis ->
                 scanEntries(zis, displayName, compressedSize, startMs, state)
@@ -91,7 +91,7 @@ internal class ArchiveSafetyValidator(
         if (isAndroidApkMarker(lowerEntry)) state.hasAndroidApkMarkers = true
 
         val sampleBytes = readEntrySample(zis, entry, lowerEntry, buffer, state)
-            ?: return SecurityReportFactory.zipSizeCap(displayName, limits.maxTotalUncompressedBytes, startMs)
+            ?: return SecurityReportFactory.zipSizeCap(displayName, state.maxUncompressedBytes, startMs)
 
         if (exceedsCompressionRatio(state.totalUncompressed, compressedSize)) {
             return SecurityReportFactory.zipRatioCap(displayName, limits.maxCompressionRatio, startMs)
@@ -114,7 +114,7 @@ internal class ArchiveSafetyValidator(
         var read = zis.read(buffer)
         while (read > 0) {
             state.totalUncompressed += read
-            if (state.totalUncompressed > limits.maxTotalUncompressedBytes) return null
+            if (state.totalUncompressed > state.maxUncompressedBytes) return null
             if (captureContent) appendSampleBytes(entryOut, buffer, read, keepFullMarkup)
             read = zis.read(buffer)
         }
