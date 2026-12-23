@@ -38,8 +38,7 @@ internal fun unsupportedDownloadReport(
     detectedFormat = null,
     status = SecurityStatus.REJECTED,
     headline = "Blocked · Non-reading download",
-    summary = "Capsa Smart Browser only imports verified EPUB, CBZ, " +
-        "CBR, CB7, and PDF files.",
+    summary = "Capsa Smart Browser only imports verified EPUB, CBZ, and PDF files.",
     findings = listOf(
         SecurityFinding(
             code = "UNSUPPORTED_DOWNLOAD",

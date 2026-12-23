@@ -126,6 +126,33 @@ class PreImportSecurityGateTest {
         assertTrue(BrowserSecurityGuard.isInterceptableReadingDownload(epubUrl))
     }
 
+    @Test
+    fun `refuses comic archives no reader can open`() {
+        val rar = tempFolder.newFile("comic.cbr").apply { writeBytes("Rar!\u001A\u0007".toByteArray() + ByteArray(64)) }
+        val sevenZip = tempFolder.newFile("comic.cb7").apply {
+            writeBytes(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C) + ByteArray(64))
+        }
+        for ((file, format) in listOf(rar to FileFormat.CBR, sevenZip to FileFormat.CB7)) {
+            val report = gate.verify(file)
+            assertEquals(SecurityStatus.REJECTED, report.status)
+            assertEquals(format, report.detectedFormat)
+            assertTrue(report.summary.contains("Convert this comic to CBZ"))
+        }
+    }
+
+    @Test
+    fun `accepts a zip comic named cbr`() {
+        val comic = tempFolder.newFile("mislabelled.cbr")
+        ZipOutputStream(FileOutputStream(comic)).use { zos ->
+            zos.putNextEntry(ZipEntry("001.jpg"))
+            zos.write(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()) + ByteArray(32))
+            zos.closeEntry()
+        }
+        val report = gate.verify(comic)
+        assertEquals(SecurityStatus.VERIFIED, report.status)
+        assertEquals(FileFormat.CBZ, report.detectedFormat)
+    }
+
     private fun writeEpub(file: File, chapter: ByteArray, secondEntry: String? = null) {
         ZipOutputStream(FileOutputStream(file)).use { zos ->
             zos.putNextEntry(ZipEntry("mimetype"))

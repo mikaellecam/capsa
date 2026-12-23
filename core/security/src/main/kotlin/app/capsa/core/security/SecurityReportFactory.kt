@@ -28,23 +28,21 @@ internal object SecurityReportFactory {
         durationMs = System.currentTimeMillis() - startMs,
     )
 
-    fun verifiedSimpleArchive(
-        inputFile: File,
-        displayName: String,
+    /** Refused because no reader can open it, not because it is unsafe. */
+    fun unsupportedComic(
+        fileName: String,
         format: FileFormat,
-        title: String,
-        detail: String,
-        summary: String,
+        archiveType: String,
         startMs: Long,
-    ): SecurityReport = SecurityReport(
-        fileName = displayName,
-        detectedFormat = format,
-        status = SecurityStatus.VERIFIED,
-        headline = "Verified clean · Ready to read",
-        summary = summary,
-        findings = listOf(SecurityFinding("MAGIC_OK", title, detail, FindingSeverity.INFO)),
-        outputFilePath = inputFile.absolutePath,
-        durationMs = System.currentTimeMillis() - startMs,
+    ): SecurityReport = rejected(
+        fileName = fileName,
+        format = format,
+        headline = "Not imported · $format comics aren't supported yet",
+        summary = "Capsa can't open $archiveType archives. Convert this comic to CBZ, then import it again.",
+        code = "UNSUPPORTED_COMIC_ARCHIVE",
+        title = "Unsupported comic format",
+        detail = "$archiveType archive signature found.",
+        startMs = startMs,
     )
 
     fun pdfReport(

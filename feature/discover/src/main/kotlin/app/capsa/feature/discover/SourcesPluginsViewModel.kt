@@ -305,7 +305,7 @@ private fun buildSafFolderSummaryReport(
         "Imported $verifiedCount file(s) · $duplicateCount already in library · $rejectedCount blocked"
     }
     val summary = if (reports.isEmpty()) {
-        "Folder contained no EPUB, CBZ, CBR, CB7, or PDF files."
+        "Folder contained no EPUB, CBZ, or PDF files."
     } else {
         "Scanned ${reports.size} file(s) from SAF storage via Pre-Import Security Gate."
     }

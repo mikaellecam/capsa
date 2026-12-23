@@ -65,29 +65,15 @@ class PreImportSecurityGate(
         return when {
             isPdfMagic(header) -> verifyPdf(inputFile, displayName, startMs)
             isZipMagic(header) -> verifyZipBased(inputFile, displayName, lowerName, startMs)
-            isRarMagic(header) -> SecurityReportFactory.verifiedSimpleArchive(
-                inputFile = inputFile,
-                displayName = displayName,
-                format = FileFormat.CBR,
-                title = "Valid CBR header",
-                detail = "RAR archive signature confirmed.",
-                summary = "Valid RAR comic archive magic bytes verified.",
-                startMs = startMs,
-            )
-            is7zMagic(header) -> SecurityReportFactory.verifiedSimpleArchive(
-                inputFile = inputFile,
-                displayName = displayName,
-                format = FileFormat.CB7,
-                title = "Valid CB7 header",
-                detail = "7-Zip archive signature confirmed.",
-                summary = "Valid 7z comic archive magic bytes verified.",
-                startMs = startMs,
-            )
+            isRarMagic(header) ->
+                SecurityReportFactory.unsupportedComic(displayName, FileFormat.CBR, "RAR", startMs)
+            is7zMagic(header) ->
+                SecurityReportFactory.unsupportedComic(displayName, FileFormat.CB7, "7-Zip", startMs)
             else -> SecurityReportFactory.rejected(
                 fileName = displayName,
                 format = null,
                 headline = "Blocked · Unsupported or invalid file",
-                summary = "File header does not match EPUB, CBZ, CBR, CB7, or PDF.",
+                summary = "File header does not match EPUB, CBZ, or PDF.",
                 code = "UNKNOWN_MAGIC",
                 title = "Unknown magic bytes",
                 detail = "Unrecognized binary signature.",
