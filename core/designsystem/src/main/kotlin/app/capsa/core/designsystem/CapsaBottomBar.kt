@@ -2,6 +2,7 @@ package app.capsa.core.designsystem
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +30,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +49,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Floating glass navigation pill. [backdrop] is the page content recorded by [glassBackdropSource];
@@ -66,8 +76,12 @@ fun CapsaLiquidGlassBottomBar(
     val colors = LocalCapsaColors.current
     val shadowColor = Color.Black.copy(alpha = if (colors.isDark) 0.72f else 0.18f)
 
+    // Finger position in tab units while dragging; held after release until the new tab is selected.
+    var dragPosition by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(selectedTab) { dragPosition = null }
+
     // The two edges chase the same target at different speeds, so the pill stretches as it slides.
-    val target = selectedTab.ordinal.toFloat()
+    val target = dragPosition ?: selectedTab.ordinal.toFloat()
     val leadingEdge = animateFloatAsState(target, spring(EDGE_DAMPING, LEADING_STIFFNESS), label = "leadingEdge")
     val trailingEdge = animateFloatAsState(target, spring(EDGE_DAMPING, TRAILING_STIFFNESS), label = "trailingEdge")
 
@@ -92,7 +106,23 @@ fun CapsaLiquidGlassBottomBar(
         ) {
             GlassSurface(backdrop = backdrop, modifier = Modifier.matchParentSize())
 
-            Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                    .tabDrag(
+                        onDrag = { dragPosition = it },
+                        onRelease = {
+                            val tab = dragPosition?.let { CapsaTab.entries[it.roundToInt()] }
+                            if (tab == null || tab == selectedTab) {
+                                dragPosition = null
+                            } else {
+                                dragPosition = tab.ordinal.toFloat()
+                                onSelectTab(tab)
+                            }
+                        },
+                        onCancel = { dragPosition = null },
+                    ),
+            ) {
                 TabRow(contentColor = colors.onSurface.copy(alpha = 0.82f), filledIcons = false) { tab ->
                     Modifier.selectable(
                         selected = tab == selectedTab,
@@ -111,6 +141,30 @@ fun CapsaLiquidGlassBottomBar(
                         .slidingPill(colors.accent, leadingEdge, trailingEdge),
                 )
             }
+        }
+    }
+}
+
+/** Reports the finger as a fractional tab index, so the pill is centered under it. */
+@Composable
+private fun Modifier.tabDrag(
+    onDrag: (Float) -> Unit,
+    onRelease: () -> Unit,
+    onCancel: () -> Unit,
+): Modifier {
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnRelease by rememberUpdatedState(onRelease)
+    val currentOnCancel by rememberUpdatedState(onCancel)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return pointerInput(isRtl) {
+        detectHorizontalDragGestures(
+            onDragEnd = { currentOnRelease() },
+            onDragCancel = { currentOnCancel() },
+        ) { change, _ ->
+            change.consume()
+            val x = if (isRtl) size.width - change.position.x else change.position.x
+            val tabCount = CapsaTab.entries.size
+            currentOnDrag((x / size.width * tabCount - 0.5f).coerceIn(0f, tabCount - 1f))
         }
     }
 }
