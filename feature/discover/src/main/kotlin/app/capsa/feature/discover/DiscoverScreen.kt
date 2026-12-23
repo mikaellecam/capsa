@@ -128,7 +128,7 @@ fun DiscoverScreen(
                 },
                 onFindInBrowser = {
                     viewModel.onSelectCatalogItem(null)
-                    onOpenSmartBrowser(buildSmartBrowserSearchUrl(item.title, item.authors.firstOrNull()))
+                    onOpenSmartBrowser(buildBookSearchQuery(item.title, item.authors.firstOrNull()))
                 },
             )
         }
@@ -169,7 +169,7 @@ private fun DiscoverContentList(
                 EmptyCatalogCard(
                     isSearchActive = uiState.searchQuery.isNotBlank(),
                     onSearchInBrowser = {
-                        onOpenSmartBrowser(buildSmartBrowserSearchUrl(uiState.searchQuery))
+                        onOpenSmartBrowser(uiState.searchQuery)
                     },
                     onReopenOnboarding = onReopenOnboarding,
                 )

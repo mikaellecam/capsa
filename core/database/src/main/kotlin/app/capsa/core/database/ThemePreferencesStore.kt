@@ -23,10 +23,14 @@ import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
 import app.capsa.core.model.ReaderStatusBarConfig
 import app.capsa.core.model.ReaderStatusBarItem
+import app.capsa.core.model.SearchSite
+import app.capsa.core.model.SearchSites
 import app.capsa.core.model.ThemePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.IOException
 
 private val Context.capsaPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -65,6 +69,23 @@ class ThemePreferencesStore(
     suspend fun setDiscoverOnboardingSkipped(skipped: Boolean) {
         dataStore.edit { it[KEY_DISCOVER_ONBOARDING_SKIPPED] = skipped }
     }
+
+    val searchSites: Flow<SearchSites> = safePreferences.map(::readSearchSites)
+
+    suspend fun updateSearchSites(transform: (SearchSites) -> SearchSites) {
+        dataStore.edit { mutable ->
+            val updated = transform(readSearchSites(mutable))
+            mutable[KEY_CUSTOM_SEARCH_SITES] = Json.encodeToString(updated.custom)
+            mutable[KEY_DEFAULT_SEARCH_SITE] = updated.default.urlTemplate
+        }
+    }
+
+    private fun readSearchSites(prefs: Preferences): SearchSites = SearchSites(
+        custom = prefs[KEY_CUSTOM_SEARCH_SITES]
+            ?.let { runCatching { Json.decodeFromString<List<SearchSite>>(it) }.getOrNull() }
+            .orEmpty(),
+        defaultTemplate = prefs[KEY_DEFAULT_SEARCH_SITE],
+    )
 
     suspend fun updateTheme(preferences: ThemePreferences) {
         dataStore.edit { mutable ->
@@ -237,6 +258,8 @@ class ThemePreferencesStore(
         val KEY_APP_FONT_ID = stringPreferencesKey("theme_app_font_id")
         val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
         val KEY_DISCOVER_ONBOARDING_SKIPPED = booleanPreferencesKey("discover_onboarding_skipped")
+        val KEY_CUSTOM_SEARCH_SITES = stringPreferencesKey("custom_search_sites")
+        val KEY_DEFAULT_SEARCH_SITE = stringPreferencesKey("default_search_site")
 
         val KEY_BOOK_FONT_FAMILY = stringPreferencesKey("book_font_family")
         val KEY_BOOK_FONT_SIZE_SP = floatPreferencesKey("book_font_size_sp")

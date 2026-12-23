@@ -39,13 +39,13 @@ import app.capsa.feature.discover.components.SmartBrowserWebView
 
 @Composable
 fun SmartBrowserScreen(
-    initialUrl: String?,
+    initialQuery: String,
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
 ) {
     val viewModel: SmartBrowserViewModel = viewModel(
-        factory = SmartBrowserViewModel.factory(initialUrl, repository),
+        factory = SmartBrowserViewModel.factory(initialQuery, repository),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
@@ -145,12 +145,14 @@ fun SmartBrowserScreen(
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            SmartBrowserWebView(
-                startUrl = uiState.startUrl,
-                mainHandler = mainHandler,
-                callbacks = webCallbacks,
-                modifier = Modifier.fillMaxSize(),
-            )
+            uiState.startUrl?.let { startUrl ->
+                SmartBrowserWebView(
+                    startUrl = startUrl,
+                    mainHandler = mainHandler,
+                    callbacks = webCallbacks,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
             androidx.compose.animation.AnimatedVisibility(
                 visible = uiState.activeToast != null,
@@ -176,11 +178,12 @@ fun SmartBrowserScreen(
         }
 
         SmartBrowserBottomBar(
+            sites = uiState.searchSites.all,
             canGoBack = uiState.canGoBack,
             canGoForward = uiState.canGoForward,
             onGoBack = { webViewRef?.goBack() },
             onGoForward = { webViewRef?.goForward() },
-            onNavigateUrl = ::navigateToInput,
+            onSelectSite = { site -> navigateToInput(viewModel.urlForSite(site)) },
         )
     }
 }

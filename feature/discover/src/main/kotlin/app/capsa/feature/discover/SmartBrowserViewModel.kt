@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.SearchSite
+import app.capsa.core.model.SearchSites
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.security.BrowserSecurityGuard
 import app.capsa.core.security.PreImportSecurityGate
@@ -16,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,9 +50,11 @@ internal data class SmartBrowserWebCallbacks(
 )
 
 internal data class SmartBrowserUiState(
-    val startUrl: String = DEFAULT_START_URL,
-    val currentUrl: String = DEFAULT_START_URL,
-    val addressInput: String = DEFAULT_START_URL,
+    /** Null until the saved search sites have loaded. */
+    val startUrl: String? = null,
+    val currentUrl: String = "",
+    val addressInput: String = "",
+    val searchSites: SearchSites = SearchSites(),
     val pageProgress: Int = 0,
     val isLoadingPage: Boolean = true,
     val canGoBack: Boolean = false,
@@ -63,31 +68,39 @@ internal data class SmartBrowserUiState(
 }
 
 internal class SmartBrowserViewModel(
-    initialUrl: String?,
+    initialQuery: String,
     private val repository: CapsaRepository,
     private val httpClient: OkHttpClient = defaultBrowserHttpClient,
     private val importer: LocalFileImporter = LocalFileImporter(securityGate = PreImportSecurityGate()),
 ) : ViewModel() {
 
-    private val resolvedStartUrl = normalizeBrowserUrl(
-        initialUrl?.takeIf { it.isNotBlank() } ?: DEFAULT_START_URL,
-    )
+    private var searchQuery = initialQuery
 
-    private val _uiState = MutableStateFlow(
-        SmartBrowserUiState(
-            startUrl = resolvedStartUrl,
-            currentUrl = resolvedStartUrl,
-            addressInput = resolvedStartUrl,
-        ),
-    )
+    private val _uiState = MutableStateFlow(SmartBrowserUiState())
     val uiState: StateFlow<SmartBrowserUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val sites = repository.preferencesStore.searchSites.first()
+            val url = sites.default.searchUrl(searchQuery)
+            _uiState.update {
+                it.copy(startUrl = url, currentUrl = url, addressInput = url, searchSites = sites)
+            }
+        }
+    }
+
+    /** The current search on another site. */
+    fun urlForSite(site: SearchSite): String = site.searchUrl(searchQuery)
 
     fun onAddressInputChange(value: String) {
         _uiState.update { it.copy(addressInput = value) }
     }
 
     fun resolveNavigationTarget(rawInput: String): String? {
-        val target = normalizeBrowserUrl(rawInput)
+        val target = parseBrowserAddress(rawInput) ?: run {
+            searchQuery = rawInput.trim()
+            _uiState.value.searchSites.default.searchUrl(searchQuery)
+        }
         if (BrowserSecurityGuard.isBlockedNavigationUrl(target)) {
             onBlockedNavigation(target)
             return null
@@ -305,12 +318,12 @@ internal class SmartBrowserViewModel(
         }
 
         fun factory(
-            initialUrl: String?,
+            initialQuery: String,
             repository: CapsaRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SmartBrowserViewModel(initialUrl, repository) as T
+                SmartBrowserViewModel(initialQuery, repository) as T
         }
     }
 }

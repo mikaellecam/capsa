@@ -6,18 +6,9 @@ import app.capsa.core.model.SecurityFinding
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import java.net.URI
-import java.net.URLEncoder
 import java.util.Locale
 
-internal const val DEFAULT_START_URL = "https://standardebooks.org/ebooks"
 internal const val MAX_BROWSER_DOWNLOAD_BYTES = 250L * 1024L * 1024L
-
-internal val BrowserQuickLinks = listOf(
-    "Standard Ebooks" to "https://standardebooks.org/ebooks",
-    "Gutenberg" to "https://www.gutenberg.org/ebooks/",
-    "Open Library" to "https://openlibrary.org/",
-    "Internet Archive" to "https://archive.org/details/texts",
-)
 
 private val ReadingMimeTokens = listOf("epub", "pdf", "comicbook", "cbz")
 private val ReadingDispositionExtensions = listOf(".epub", ".cbz", ".cbr", ".cb7", ".pdf")
@@ -111,19 +102,15 @@ internal fun blockedUrlSecurityReport(url: String): SecurityReport = SecurityRep
     ),
 )
 
-internal fun normalizeBrowserUrl(input: String): String {
+/** Null when [input] is search words, not an address. */
+internal fun parseBrowserAddress(input: String): String? {
     val trimmed = input.trim()
-    if (trimmed.isBlank()) return DEFAULT_START_URL
-    if (trimmed.startsWith("http://", ignoreCase = true) ||
-        trimmed.startsWith("https://", ignoreCase = true)
-    ) {
-        return trimmed
+    return when {
+        trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+        trimmed.contains('.') && !trimmed.contains(' ') -> "https://$trimmed"
+        else -> null
     }
-    if (trimmed.contains('.') && !trimmed.contains(' ')) {
-        return "https://$trimmed"
-    }
-    val encoded = URLEncoder.encode(trimmed, "UTF-8")
-    return "https://standardebooks.org/ebooks?query=$encoded"
 }
 
 internal fun resolveDownloadFileName(

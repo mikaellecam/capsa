@@ -33,7 +33,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
-import app.capsa.feature.discover.BrowserQuickLinks
+import app.capsa.core.model.SearchSite
 
 @Composable
 internal fun SmartBrowserProgressDivider(
@@ -64,11 +64,12 @@ internal fun SmartBrowserProgressDivider(
 
 @Composable
 internal fun SmartBrowserBottomBar(
+    sites: List<SearchSite>,
     canGoBack: Boolean,
     canGoForward: Boolean,
     onGoBack: () -> Unit,
     onGoForward: () -> Unit,
-    onNavigateUrl: (String) -> Unit,
+    onSelectSite: (SearchSite) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -116,17 +117,17 @@ internal fun SmartBrowserBottomBar(
 
             Spacer(modifier = Modifier.width(4.dp))
 
-            BrowserQuickLinks.forEach { (label, url) ->
+            sites.forEach { site ->
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(colors.surfaceHigh)
                         .border(0.75.dp, colors.border, CircleShape)
-                        .clickable { onNavigateUrl(url) }
+                        .clickable { onSelectSite(site) }
                         .padding(horizontal = 11.dp, vertical = 6.dp),
                 ) {
                     Text(
-                        text = label,
+                        text = site.name,
                         color = colors.onSurface,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = FontFamily.SansSerif,

@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.SearchSite
+import app.capsa.core.model.SearchSites
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.source.local.LocalFileImporter
@@ -80,6 +82,7 @@ internal data class SourcesPluginsUiState(
     val serverUrlDraft: String = "",
     val serverTestStatus: String? = null,
     val isTestingServer: Boolean = false,
+    val searchSites: SearchSites = SearchSites(),
 )
 
 internal class SourcesPluginsViewModel(
@@ -92,6 +95,11 @@ internal class SourcesPluginsViewModel(
     val uiState: StateFlow<SourcesPluginsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            repository.preferencesStore.searchSites.collect { sites ->
+                _uiState.update { it.copy(searchSites = sites) }
+            }
+        }
         viewModelScope.launch {
             repository.observeLibraryWorks().collect { works ->
                 _uiState.update { it.copy(libraryWorkCount = works.size) }
@@ -164,6 +172,18 @@ internal class SourcesPluginsViewModel(
                 )
             }
         }
+    }
+
+    fun setDefaultSearchSite(site: SearchSite) = updateSearchSites { it.copy(defaultTemplate = site.urlTemplate) }
+
+    fun addSearchSite(site: SearchSite) = updateSearchSites { sites ->
+        if (sites.all.any { it.urlTemplate == site.urlTemplate }) sites else sites.copy(custom = sites.custom + site)
+    }
+
+    fun removeSearchSite(site: SearchSite) = updateSearchSites { it.copy(custom = it.custom - site) }
+
+    private fun updateSearchSites(transform: (SearchSites) -> SearchSites) {
+        viewModelScope.launch { repository.preferencesStore.updateSearchSites(transform) }
     }
 
     fun dismissSecurityReport() {

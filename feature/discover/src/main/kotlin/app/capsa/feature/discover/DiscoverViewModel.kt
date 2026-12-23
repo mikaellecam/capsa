@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.net.URLEncoder
 import java.util.Locale
 
 internal data class DiscoverUiState(
@@ -169,12 +168,5 @@ internal fun MediaType.shortBadge(): String = when (this) {
     MediaType.AUDIOBOOK -> "AUDIO"
 }
 
-internal fun buildSmartBrowserSearchUrl(title: String, author: String? = null): String {
-    val cleanQuery = listOfNotNull(
-        title.trim().takeIf { it.isNotEmpty() },
-        author?.trim()?.takeIf { it.isNotEmpty() },
-    ).joinToString(" ")
-    if (cleanQuery.isBlank()) return "https://standardebooks.org/ebooks"
-    val encoded = URLEncoder.encode(cleanQuery, "UTF-8")
-    return "https://standardebooks.org/ebooks?query=$encoded"
-}
+internal fun buildBookSearchQuery(title: String, author: String? = null): String =
+    listOfNotNull(title, author).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")

@@ -305,7 +305,7 @@ private fun LazyListScope.nextReadsUpNextSection(
                 onOpenWork = { onOpenWork(upNextWork.id) },
                 onFindInBrowser = {
                     onFindInBrowser(
-                        buildSmartBrowserSearchUrl(
+                        buildBookSearchQuery(
                             upNextWork.title,
                             upNextWork.authors.firstOrNull(),
                         ),
@@ -356,7 +356,7 @@ private fun LazyListScope.nextReadsPriorityQueueSection(
             onMoveDown = { onMoveDown(work.id) },
             onFindInBrowser = {
                 onFindInBrowser(
-                    buildSmartBrowserSearchUrl(work.title, work.authors.firstOrNull()),
+                    buildBookSearchQuery(work.title, work.authors.firstOrNull()),
                 )
             },
             onRemove = { onRemove(work.id) },

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.feature.discover.components.QuickJsSandboxSection
+import app.capsa.feature.discover.components.SearchSitesContent
 import app.capsa.feature.discover.components.ServerConnectionCard
 import app.capsa.feature.discover.dialogs.ServerConfigDialog
 
@@ -68,6 +70,7 @@ private enum class SourceStep {
     PICKER,
     SERVERS,
     PLUGINS,
+    SEARCH_SITES,
 }
 
 @Composable
@@ -105,6 +108,7 @@ fun SourcesPluginsScreen(
                 SourceStep.PICKER -> "Sources"
                 SourceStep.SERVERS -> "Servers & OPDS"
                 SourceStep.PLUGINS -> "JS Plugins"
+                SourceStep.SEARCH_SITES -> "Search sites"
             },
             onBack = {
                 if (step == SourceStep.PICKER) {
@@ -125,6 +129,13 @@ fun SourcesPluginsScreen(
                 onMountFolder = { folderLauncher.launch(null) },
                 onOpenServers = { step = SourceStep.SERVERS },
                 onOpenPlugins = { step = SourceStep.PLUGINS },
+                onOpenSearchSites = { step = SourceStep.SEARCH_SITES },
+            )
+            SourceStep.SEARCH_SITES -> SearchSitesContent(
+                sites = uiState.searchSites,
+                onSetDefault = viewModel::setDefaultSearchSite,
+                onAdd = viewModel::addSearchSite,
+                onRemove = viewModel::removeSearchSite,
             )
             SourceStep.SERVERS -> LazyColumn(
                 modifier = Modifier
@@ -178,6 +189,7 @@ private fun SourceTypePickerContent(
     onMountFolder: () -> Unit,
     onOpenServers: () -> Unit,
     onOpenPlugins: () -> Unit,
+    onOpenSearchSites: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
     LazyColumn(
@@ -230,6 +242,15 @@ private fun SourceTypePickerContent(
                 title = "Server or OPDS Feed",
                 subtitle = "Connect Kavita, Komga, or a custom feed",
                 onClick = onOpenServers,
+            )
+        }
+
+        item(key = "search_sites") {
+            SourceTypeRow(
+                icon = Icons.Rounded.Language,
+                title = "Search sites",
+                subtitle = "Find in Browser opens ${uiState.searchSites.default.name}",
+                onClick = onOpenSearchSites,
             )
         }
 
