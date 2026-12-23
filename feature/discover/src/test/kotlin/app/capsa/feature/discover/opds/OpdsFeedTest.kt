@@ -63,6 +63,26 @@ class OpdsFeedTest {
     }
 
     @Test
+    fun `finds the books among search results and their best file`() {
+        val results = feed(
+            """
+            <entry><title>Authors</title><link type="application/atom+xml" href="/ebooks/authors/search.opds/?query=x"/></entry>
+            <entry><title>Frankenstein</title><link type="application/atom+xml" href="/ebooks/84.opds"/></entry>
+            """,
+        ).entries
+        assertEquals(listOf("Frankenstein"), booksIn(results, OpdsServer.GUTENBERG.bookFeedPattern).map { it.title })
+        assertEquals(emptyList<OpdsEntry>(), booksIn(results, bookFeedPattern = null))
+
+        val book = feed(
+            listOf("EPUB (no images)" to "/a", "EPUB3 (E-readers)" to "/b").joinToString("") { (label, href) ->
+                """<entry><link rel="http://opds-spec.org/acquisition" type="application/epub+zip"
+                    title="$label" href="$href"/></entry>"""
+            },
+        )
+        assertEquals("https://books.home.org:8443/b", book.bestDownload()?.url)
+    }
+
+    @Test
     fun `rejects web pages and documents with a doctype`() {
         listOf(
             "<html><body/></html>",

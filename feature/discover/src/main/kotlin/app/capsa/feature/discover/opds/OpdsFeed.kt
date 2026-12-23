@@ -26,6 +26,23 @@ internal data class OpdsEntry(
     val download: OpdsDownload?,
 )
 
+/** Identifies the book while it downloads. */
+internal val OpdsEntry.bookUrl: String? get() = download?.url ?: feedUrl
+
+/** The books among [entries], without the folders. */
+internal fun booksIn(entries: List<OpdsEntry>, bookFeedPattern: String?): List<OpdsEntry> {
+    val bookFeed = bookFeedPattern?.toRegex()
+    return entries.filter { entry ->
+        entry.download != null || entry.feedUrl?.let { bookFeed?.containsMatchIn(it) } == true
+    }
+}
+
+/** The best file for a book that has its own list: EPUB 3 when offered. */
+internal fun OpdsFeed.bestDownload(): OpdsDownload? {
+    val offers = entries.mapNotNull { it.download }
+    return offers.firstOrNull { it.label?.contains("EPUB3", ignoreCase = true) == true } ?: offers.firstOrNull()
+}
+
 internal data class OpdsDownload(
     val url: String,
     val extension: String,

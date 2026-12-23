@@ -127,7 +127,8 @@ internal class DiscoverViewModel(
     }
 
     companion object {
-        private const val SEARCH_DEBOUNCE_MS = 340L
+        // Open Library allows one request a second and AniList thirty a minute.
+        private const val SEARCH_DEBOUNCE_MS = 600L
 
         fun factory(repository: CapsaRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {

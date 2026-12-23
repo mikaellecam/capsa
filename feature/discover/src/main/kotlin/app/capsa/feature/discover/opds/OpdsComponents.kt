@@ -131,11 +131,15 @@ internal fun OpdsEntryRow(
     onOpen: () -> Unit,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Set when the row stands for a book found outside its library, whose own list is not opened. */
+    libraryName: String? = null,
 ) {
     val colors = LocalCapsaColors.current
+    val isFolder = libraryName == null && entry.feedUrl != null
+    val canDownload = libraryName != null || entry.download != null
     val onClick = when {
-        entry.feedUrl != null -> onOpen
-        entry.download != null && !isDownloading && !isDownloaded -> onDownload
+        isFolder -> onOpen
+        canDownload && !isDownloading && !isDownloaded -> onDownload
         else -> null
     }
 
@@ -149,7 +153,7 @@ internal fun OpdsEntryRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (entry.feedUrl == null) {
+        if (!isFolder) {
             CapsaCoverArtwork(
                 title = entry.title,
                 author = entry.subtitle,
@@ -167,7 +171,9 @@ internal fun OpdsEntryRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val details = if (entry.feedUrl != null) {
+            val details = if (libraryName != null) {
+                listOfNotNull(entry.subtitle, libraryName).joinToString(" · ")
+            } else if (isFolder) {
                 entry.subtitle
             } else {
                 val format = entry.download?.let { it.label ?: it.extension.uppercase() } ?: "No format Capsa can open"
@@ -183,22 +189,27 @@ internal fun OpdsEntryRow(
                 )
             }
         }
-        OpdsEntryStatus(entry, isDownloading, isDownloaded)
+        OpdsEntryStatus(isFolder, canDownload, isDownloading, isDownloaded)
     }
 }
 
 @Composable
-private fun OpdsEntryStatus(entry: OpdsEntry, isDownloading: Boolean, isDownloaded: Boolean) {
+private fun OpdsEntryStatus(
+    isFolder: Boolean,
+    canDownload: Boolean,
+    isDownloading: Boolean,
+    isDownloaded: Boolean,
+) {
     val colors = LocalCapsaColors.current
     when {
-        entry.feedUrl != null -> Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.muted)
+        isFolder -> Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = colors.muted)
         isDownloading -> CircularProgressIndicator(
             modifier = Modifier.size(22.dp),
             color = colors.accent,
             strokeWidth = 2.dp,
         )
         isDownloaded -> Icon(Icons.Rounded.Check, contentDescription = "In your library", tint = colors.accent)
-        entry.download != null -> Icon(Icons.Rounded.Download, contentDescription = "Download", tint = colors.accent)
+        canDownload -> Icon(Icons.Rounded.Download, contentDescription = "Download", tint = colors.accent)
     }
 }
 

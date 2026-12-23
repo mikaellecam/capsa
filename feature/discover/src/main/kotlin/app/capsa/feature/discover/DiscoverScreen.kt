@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +37,8 @@ import app.capsa.feature.discover.components.DiscoverHeader
 import app.capsa.feature.discover.components.EmptyCatalogCard
 import app.capsa.feature.discover.components.SourceConnections
 import app.capsa.feature.discover.components.SourceTypeRow
+import app.capsa.feature.discover.opds.OpdsViewModel
+import app.capsa.feature.discover.opds.libraryMatches
 import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,9 +53,16 @@ fun DiscoverScreen(
 ) {
     val viewModel: DiscoverViewModel = viewModel(factory = DiscoverViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val libraryViewModel: OpdsViewModel = viewModel(factory = OpdsViewModel.factory(repository))
+    val context = LocalContext.current
     val colors = LocalCapsaColors.current
     val focusManager = LocalFocusManager.current
     val isSearchActive = uiState.searchQuery.isNotBlank()
+
+    val searchLibraries = {
+        focusManager.clearFocus()
+        libraryViewModel.searchLibraries(uiState.searchQuery)
+    }
 
     BackHandler(enabled = isSearchActive) {
         focusManager.clearFocus()
@@ -68,6 +79,7 @@ fun DiscoverScreen(
             searchQuery = uiState.searchQuery,
             isSearching = uiState.isSearching,
             onQueryChange = viewModel::onSearchQueryChange,
+            onSearch = searchLibraries,
             onOpenNextReads = onOpenNextReads,
         )
 
@@ -77,8 +89,18 @@ fun DiscoverScreen(
         )
 
         if (isSearchActive) {
+            val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
             DiscoverResults(
                 uiState = uiState,
+                libraryItems = {
+                    libraryMatches(
+                        query = uiState.searchQuery,
+                        uiState = libraryState,
+                        onSearch = searchLibraries,
+                        onDownload = { match -> libraryViewModel.download(context, match.server, match.entry) },
+                        onDismissReport = libraryViewModel::dismissReport,
+                    )
+                },
                 findExistingWork = viewModel::findExistingWork,
                 onOpenSmartBrowser = onOpenSmartBrowser,
                 onSelectCatalogItem = { item ->
@@ -158,6 +180,7 @@ private fun DiscoverSources(
 @Composable
 private fun DiscoverResults(
     uiState: DiscoverUiState,
+    libraryItems: LazyListScope.() -> Unit,
     findExistingWork: (CatalogSearchItem) -> Work?,
     onOpenSmartBrowser: (String?) -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
@@ -174,6 +197,8 @@ private fun DiscoverResults(
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        libraryItems()
+
         item(key = "catalog_header") {
             CatalogSectionHeader(
                 resultCount = uiState.catalogItems.size,

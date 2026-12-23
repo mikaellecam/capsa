@@ -39,6 +39,7 @@ internal fun DiscoverHeader(
     searchQuery: String,
     isSearching: Boolean,
     onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
     onOpenNextReads: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,6 +113,7 @@ internal fun DiscoverHeader(
             onQueryChange = onQueryChange,
             placeholder = "Search books, manga, webtoons…",
             isLoading = isSearching,
+            onSearch = onSearch,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .height(50.dp),

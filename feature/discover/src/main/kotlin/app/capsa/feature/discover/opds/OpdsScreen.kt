@@ -116,10 +116,10 @@ private fun OpdsFeedContent(
                 entry = entry,
                 // Covers behind a login can't be loaded by the image loader, which doesn't have it.
                 showCover = uiState.server?.username == null,
-                isDownloading = entry.download?.url in uiState.downloading,
-                isDownloaded = entry.download?.url in uiState.downloaded,
+                isDownloading = entry.bookUrl in uiState.downloading,
+                isDownloaded = entry.bookUrl in uiState.downloaded,
                 onOpen = { entry.feedUrl?.let(viewModel::openFeed) },
-                onDownload = { viewModel.download(context, entry) },
+                onDownload = { uiState.server?.let { viewModel.download(context, it, entry) } },
             )
         }
         if (uiState.isLoading) {
@@ -139,7 +139,7 @@ private fun OpdsFeedContent(
 }
 
 @Composable
-private fun OpdsMessage(
+internal fun OpdsMessage(
     text: String,
     action: String? = null,
     onAction: () -> Unit = {},

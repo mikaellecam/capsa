@@ -18,6 +18,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 
+internal data class LibraryMatch(val server: OpdsServer, val entry: OpdsEntry)
+
+/** One search across every library, started from Discover. */
+internal data class LibrarySearch(
+    val query: String,
+    val matches: List<LibraryMatch> = emptyList(),
+    val pending: Int = 0,
+    val failed: List<String> = emptyList(),
+)
+
 internal data class OpdsUiState(
     val servers: List<OpdsServer> = listOf(OpdsServer.GUTENBERG),
     /** Null while the list of servers is shown. */
@@ -29,6 +39,7 @@ internal data class OpdsUiState(
     val downloading: Set<String> = emptySet(),
     val downloaded: Set<String> = emptySet(),
     val report: SecurityReport? = null,
+    val librarySearch: LibrarySearch? = null,
     val isAdding: Boolean = false,
     val isCheckingServer: Boolean = false,
     val addError: String? = null,
@@ -50,6 +61,7 @@ internal class OpdsViewModel(
 
     private var loadJob: Job? = null
     private var addJob: Job? = null
+    private var librarySearchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -90,6 +102,39 @@ internal class OpdsViewModel(
         }
     }
 
+    /**
+     * Searches every library once. Call it only when the reader asks: Project Gutenberg blocks addresses that
+     * look automated, which searching on each keystroke would.
+     */
+    fun searchLibraries(query: String) {
+        val words = query.trim()
+        if (words.isEmpty() || _uiState.value.librarySearch?.query == words) return
+        val servers = _uiState.value.servers
+        librarySearchJob?.cancel()
+        _uiState.update { it.copy(librarySearch = LibrarySearch(words, pending = servers.size), error = null) }
+        librarySearchJob = viewModelScope.launch {
+            servers.forEach { server -> launch { searchLibrary(server, words) } }
+        }
+    }
+
+    private suspend fun searchLibrary(server: OpdsServer, words: String) {
+        val found = try {
+            client.findBooks(server, words).take(MAX_MATCHES_PER_LIBRARY).map { LibraryMatch(server, it) }
+        } catch (_: OpdsException) {
+            null
+        }
+        _uiState.update { state ->
+            val search = state.librarySearch?.takeIf { it.query == words } ?: return@update state
+            state.copy(
+                librarySearch = search.copy(
+                    matches = search.matches + found.orEmpty(),
+                    pending = search.pending - 1,
+                    failed = if (found == null) search.failed + server.name else search.failed,
+                ),
+            )
+        }
+    }
+
     /** False when there is nothing left to go back to on this screen. */
     fun goBack(): Boolean {
         if (_uiState.value.server == null) return false
@@ -125,26 +170,26 @@ internal class OpdsViewModel(
         }
     }
 
-    fun download(context: Context, entry: OpdsEntry) {
-        val server = _uiState.value.server ?: return
-        val offer = entry.download ?: return
-        if (offer.url in _uiState.value.downloading) return
+    fun download(context: Context, server: OpdsServer, entry: OpdsEntry) {
+        val bookUrl = entry.bookUrl ?: return
+        if (bookUrl in _uiState.value.downloading) return
         val appContext = context.applicationContext
-        _uiState.update { it.copy(downloading = it.downloading + offer.url, error = null) }
+        _uiState.update { it.copy(downloading = it.downloading + bookUrl, error = null) }
 
         viewModelScope.launch {
             val folder = File(appContext.cacheDir, "opds_downloads/${System.nanoTime()}").apply { mkdirs() }
             // The import falls back to the file name when a file carries no title.
             val name = entry.title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().take(80).ifEmpty { "Book" }
-            val file = File(folder, "$name.${offer.extension}")
             try {
+                val offer = client.resolveDownload(server, entry)
+                val file = File(folder, "$name.${offer.extension}")
                 client.download(server, offer.url, file)
                 val report = importer.importUri(appContext, Uri.fromFile(file), repository)
                 _uiState.update {
                     val isStored = report.workId != null || report.isDuplicate
                     it.copy(
                         report = report,
-                        downloaded = if (isStored) it.downloaded + offer.url else it.downloaded,
+                        downloaded = if (isStored) it.downloaded + bookUrl else it.downloaded,
                     )
                 }
             } catch (e: CancellationException) {
@@ -154,7 +199,7 @@ internal class OpdsViewModel(
                 _uiState.update { it.copy(error = message) }
             } finally {
                 folder.deleteRecursively()
-                _uiState.update { it.copy(downloading = it.downloading - offer.url) }
+                _uiState.update { it.copy(downloading = it.downloading - bookUrl) }
             }
         }
     }
@@ -200,6 +245,8 @@ internal class OpdsViewModel(
     }
 
     companion object {
+        private const val MAX_MATCHES_PER_LIBRARY = 5
+
         fun factory(repository: CapsaRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

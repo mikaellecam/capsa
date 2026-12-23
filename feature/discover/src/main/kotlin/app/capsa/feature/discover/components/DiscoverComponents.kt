@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkAdded
@@ -35,6 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +54,7 @@ internal fun DiscoverSearchBar(
     modifier: Modifier = Modifier,
     autoFocus: Boolean = false,
     onClose: (() -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
 ) {
     val colors = LocalCapsaColors.current
     val shape = RoundedCornerShape(12.dp)
@@ -98,6 +102,10 @@ internal fun DiscoverSearchBar(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = if (onSearch != null) ImeAction.Search else ImeAction.Default,
+                ),
+                keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
                 cursorBrush = SolidColor(colors.accent),
                 modifier = Modifier

@@ -47,6 +47,17 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
         return fetchFeed(server, url)
     }
 
+    /** Books matching [query], for a search that starts outside the catalog. */
+    suspend fun findBooks(server: OpdsServer, query: String): List<OpdsEntry> {
+        val root = if (server.searchTemplate != null) OpdsFeed("", emptyList()) else fetchFeed(server, server.url)
+        return booksIn(search(server, root, query).entries, server.bookFeedPattern)
+    }
+
+    suspend fun resolveDownload(server: OpdsServer, entry: OpdsEntry): OpdsDownload =
+        entry.download
+            ?: entry.feedUrl?.let { fetchFeed(server, it).bestDownload() }
+            ?: throw OpdsException("“${entry.title}” has no format Capsa can open.")
+
     suspend fun download(server: OpdsServer, url: String, destination: File) = withContext(Dispatchers.IO) {
         execute(server, url) { response ->
             val body = response.body ?: throw OpdsException("The server sent an empty file.")

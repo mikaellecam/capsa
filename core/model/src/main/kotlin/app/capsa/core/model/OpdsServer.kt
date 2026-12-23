@@ -11,6 +11,8 @@ data class OpdsServer(
     val password: String? = null,
     /** Overrides the search the catalog advertises. */
     val searchTemplate: String? = null,
+    /** Matches the lists that hold the files of a single book, for catalogs that give each book its own list. */
+    val bookFeedPattern: String? = null,
 ) {
     companion object {
         val GUTENBERG = OpdsServer(
@@ -18,6 +20,7 @@ data class OpdsServer(
             url = "https://www.gutenberg.org/ebooks.opds/",
             // The search description its catalog links to is a dead page.
             searchTemplate = "https://www.gutenberg.org/ebooks/search.opds/?query={searchTerms}",
+            bookFeedPattern = "/ebooks/\\d+\\.opds$",
         )
     }
 }
