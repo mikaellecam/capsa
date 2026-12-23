@@ -42,11 +42,13 @@ class LibraryViewModel(
     // Building the shelves gets slow with large libraries, so it stays off the UI thread and skips outdated states.
     private val contentFlow = combine(
         repository.observeAllWorks(),
+        repository.observeWorkIdsWithFile(),
         collectionsDataFlow,
         controls,
-    ) { allWorks, (shelves, entries), control ->
+    ) { allWorks, workIdsWithFile, (shelves, entries), control ->
         buildLibraryUiState(
             allWorks = allWorks,
+            workIdsWithFile = workIdsWithFile,
             shelves = shelves,
             entries = entries,
             control = control,

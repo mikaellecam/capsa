@@ -11,7 +11,11 @@ interface WorkDao {
     @Query(
         """
         SELECT * FROM works
-        WHERE deletedAt IS NULL AND status != 'PLAN_TO_READ'
+        WHERE deletedAt IS NULL AND (
+            status != 'PLAN_TO_READ' OR id IN (
+                SELECT workId FROM work_sources WHERE localCachePath IS NOT NULL AND deletedAt IS NULL
+            )
+        )
         ORDER BY COALESCE(lastReadAt, updatedAt) DESC
         """,
     )
@@ -104,6 +108,9 @@ interface WishlistDao {
 
 @Dao
 interface WorkSourceDao {
+    @Query("SELECT DISTINCT workId FROM work_sources WHERE localCachePath IS NOT NULL AND deletedAt IS NULL")
+    fun observeWorkIdsWithFile(): Flow<List<String>>
+
     @Query("SELECT * FROM work_sources WHERE workId = :workId AND deletedAt IS NULL ORDER BY updatedAt DESC")
     fun observeSourcesForWork(workId: String): Flow<List<WorkSourceEntity>>
 

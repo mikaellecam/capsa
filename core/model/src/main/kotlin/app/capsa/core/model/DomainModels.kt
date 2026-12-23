@@ -89,7 +89,11 @@ data class Work(
     val lastReadAt: Long? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
-)
+) {
+    /** Only a planned book without a file stays out of the library; Next Reads lists it. */
+    fun isInLibrary(workIdsWithFile: Set<String>): Boolean =
+        status != ReadingStatus.PLAN_TO_READ || id in workIdsWithFile
+}
 
 @Serializable
 data class WorkSource(

@@ -33,11 +33,12 @@ internal class ProfileViewModel(
 
     val uiState: StateFlow<ProfileUiState> = combine(
         repository.observeAllWorks(),
+        repository.observeWorkIdsWithFile(),
         repository.observeReadingSessions(),
         repository.themePreferences,
         showAboutDialog,
-    ) { works, sessions, themePrefs, aboutVisible ->
-        val libraryCount = works.count { it.status != ReadingStatus.PLAN_TO_READ }
+    ) { works, workIdsWithFile, sessions, themePrefs, aboutVisible ->
+        val libraryCount = works.count { it.isInLibrary(workIdsWithFile) }
         val wishlistCount = works.count { it.status == ReadingStatus.PLAN_TO_READ }
         val metrics = computeReadingMetrics(sessions, works, windowDays = 91)
         val duration = formatDurationMinutes(metrics.totalMinutes)
