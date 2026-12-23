@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
-import app.capsa.core.designsystem.CapsaFilterChipRow
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
@@ -30,7 +29,6 @@ import app.capsa.feature.discover.components.CatalogSectionHeader
 import app.capsa.feature.discover.components.DiscoverGuidedChooser
 import app.capsa.feature.discover.components.DiscoverStickyHeader
 import app.capsa.feature.discover.components.EmptyCatalogCard
-import app.capsa.feature.discover.components.SmartBrowserHeroCard
 import app.capsa.feature.discover.components.YourSourcesSection
 import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 
@@ -90,7 +88,6 @@ fun DiscoverScreen(
             DiscoverContentList(
                 uiState = uiState,
                 findExistingWork = viewModel::findExistingWork,
-                onSelectFilter = viewModel::onSelectFilter,
                 onOpenSmartBrowser = onOpenSmartBrowser,
                 onOpenSources = onOpenSources,
                 onSelectCatalogItem = viewModel::onSelectCatalogItem,
@@ -131,15 +128,13 @@ fun DiscoverScreen(
 private fun DiscoverContentList(
     uiState: DiscoverUiState,
     findExistingWork: (CatalogSearchItem) -> Work?,
-    onSelectFilter: (String) -> Unit,
     onOpenSmartBrowser: (String?) -> Unit,
     onOpenSources: () -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
 ) {
-    val showHero = uiState.selectedFilter == "Smart Browser"
-    val showSources = uiState.selectedFilter != "Smart Browser" && uiState.filteredSources.isNotEmpty()
+    val showSources = uiState.filteredSources.isNotEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -151,24 +146,6 @@ private fun DiscoverContentList(
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item(key = "filter_chips") {
-            CapsaFilterChipRow(
-                options = DiscoverFilterOptions,
-                selected = uiState.selectedFilter,
-                onSelect = onSelectFilter,
-            )
-        }
-
-        if (showHero) {
-            item(key = "smart_browser_hero") {
-                SmartBrowserHeroCard(
-                    onOpen = { onOpenSmartBrowser(null) },
-                    onOpenPreset = onOpenSmartBrowser,
-                    showPresets = uiState.selectedFilter == "Smart Browser",
-                )
-            }
-        }
-
         if (showSources) {
             item(key = "your_sources") {
                 YourSourcesSection(

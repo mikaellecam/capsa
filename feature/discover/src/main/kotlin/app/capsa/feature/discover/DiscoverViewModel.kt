@@ -24,19 +24,11 @@ import kotlinx.coroutines.launch
 import java.net.URLEncoder
 import java.util.Locale
 
-internal val DiscoverFilterOptions = listOf(
-    "All",
-    "Smart Browser",
-    "Plugins",
-    "OPDS & Servers",
-)
-
 internal data class SourceStripCard(
     val id: String,
     val title: String,
     val subtitle: String,
     val badge: String,
-    val category: String,
     val icon: ImageVector,
     val browserUrl: String? = null,
     val opensSources: Boolean = false,
@@ -48,7 +40,6 @@ internal val DefaultSourceStripCards = listOf(
         title = "Standard Ebooks OPDS",
         subtitle = "Public domain EPUBs",
         badge = "OPDS",
-        category = "OPDS & Servers",
         icon = Icons.AutoMirrored.Rounded.MenuBook,
         browserUrl = "https://standardebooks.org/ebooks",
     ),
@@ -57,7 +48,6 @@ internal val DefaultSourceStripCards = listOf(
         title = "Local SAF Folder",
         subtitle = "Device files · Security Gate",
         badge = "LOCAL",
-        category = "OPDS & Servers",
         icon = Icons.Rounded.FolderOpen,
         opensSources = true,
     ),
@@ -66,7 +56,6 @@ internal val DefaultSourceStripCards = listOf(
         title = "Kavita · Komga · Suwayomi",
         subtitle = "Connect personal servers",
         badge = "SERVER",
-        category = "OPDS & Servers",
         icon = Icons.Rounded.Dns,
         opensSources = true,
     ),
@@ -75,7 +64,6 @@ internal val DefaultSourceStripCards = listOf(
         title = "QuickJS Plugins",
         subtitle = "Sandboxed · Allowlisted",
         badge = "PLUGIN",
-        category = "Plugins",
         icon = Icons.Rounded.Extension,
         opensSources = true,
     ),
@@ -84,7 +72,6 @@ internal val DefaultSourceStripCards = listOf(
         title = "+ Manage Sources",
         subtitle = "Add OPDS, folders & plugins",
         badge = "CLEAN",
-        category = "All",
         icon = Icons.Rounded.Add,
         opensSources = true,
     ),
@@ -92,7 +79,6 @@ internal val DefaultSourceStripCards = listOf(
 
 internal data class DiscoverUiState(
     val searchQuery: String = "",
-    val selectedFilter: String = DiscoverFilterOptions.first(),
     val catalogItems: List<CatalogSearchItem> = emptyList(),
     val catalogRows: List<List<CatalogSearchItem>> = emptyList(),
     val filteredSources: List<SourceStripCard> = DefaultSourceStripCards,
@@ -130,7 +116,7 @@ internal class DiscoverViewModel(
     fun onSearchQueryChange(query: String) {
         searchJob?.cancel()
         val trimmed = query.trim()
-        val sources = filterSources(_uiState.value.selectedFilter, query)
+        val sources = filterSources(query)
 
         if (trimmed.isEmpty()) {
             _uiState.update {
@@ -168,16 +154,6 @@ internal class DiscoverViewModel(
         }
     }
 
-    fun onSelectFilter(filter: String) {
-        val sources = filterSources(filter, _uiState.value.searchQuery)
-        _uiState.update {
-            it.copy(
-                selectedFilter = filter,
-                filteredSources = sources,
-            )
-        }
-    }
-
     fun onSelectCatalogItem(item: CatalogSearchItem?) {
         _uiState.update { it.copy(selectedCatalogItem = item) }
     }
@@ -200,22 +176,9 @@ internal class DiscoverViewModel(
             ?: map[item.title.trim().lowercase(Locale.ROOT)]
     }
 
-    private fun filterSources(
-        selectedFilter: String,
-        query: String,
-    ): List<SourceStripCard> {
+    private fun filterSources(query: String): List<SourceStripCard> {
         val needle = query.trim()
-        return DefaultSourceStripCards.filter { source ->
-            matchesSourceFilter(source, selectedFilter) && matchesSourceQuery(source, needle)
-        }
-    }
-
-    private fun matchesSourceFilter(
-        source: SourceStripCard,
-        selectedFilter: String,
-    ): Boolean {
-        if (selectedFilter == "All" || source.category == "All") return true
-        return source.category == selectedFilter
+        return DefaultSourceStripCards.filter { matchesSourceQuery(it, needle) }
     }
 
     private fun matchesSourceQuery(
