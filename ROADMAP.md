@@ -69,7 +69,8 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 ---
 
 ## Milestone 3 — v0.3: Trackers, Importers & Self-Hosted Servers
-- [ ] OPDS 1.2 / 2.0 catalog browser & downloader (logins encrypted with an Android Keystore key and kept out of backups)
+- [x] OPDS 1.2 catalog browser, search & downloader over HTTPS (logins encrypted with an Android Keystore key and kept out of backups)
+- [ ] OPDS 2.0 (JSON) catalogs and plain-HTTP servers on the local network
 - [ ] Native Kavita, Komga, and Suwayomi server connectors
 - [ ] Bulk importers: Goodreads CSV, StoryGraph CSV, MAL XML, Mihon/Tachiyomi backup
 - [ ] Two-way tracker sync: AniList, Hardcover, MyAnimeList + Open Library metadata enrichment

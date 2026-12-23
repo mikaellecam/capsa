@@ -5,6 +5,8 @@ import app.capsa.core.model.FindingSeverity
 import app.capsa.core.model.SecurityFinding
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
+import java.io.File
+import java.io.InputStream
 import java.net.URI
 import java.util.Locale
 
@@ -137,4 +139,22 @@ internal fun isReadingMimeOrDisposition(
     val lowerDisp = contentDisposition?.lowercase(Locale.ROOT).orEmpty()
     return ReadingMimeTokens.any { lowerMime.contains(it) } ||
         ReadingDispositionExtensions.any { lowerDisp.contains(it) }
+}
+
+internal fun streamWithSizeLimit(
+    input: InputStream,
+    destination: File,
+    maxBytes: Long,
+) {
+    var totalBytes = 0L
+    destination.outputStream().use { output ->
+        val buffer = ByteArray(16_384)
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            totalBytes += read
+            if (totalBytes > maxBytes) error("File exceeds 250 MB safety download limit")
+            output.write(buffer, 0, read)
+        }
+    }
 }

@@ -43,6 +43,7 @@ fun DiscoverScreen(
     repository: CapsaRepository,
     onOpenSmartBrowser: (String?) -> Unit,
     onOpenSearchSites: () -> Unit,
+    onOpenServers: () -> Unit,
     onOpenNextReads: () -> Unit,
     onOpenWork: (String) -> Unit,
 ) {
@@ -92,6 +93,7 @@ fun DiscoverScreen(
             DiscoverSources(
                 repository = repository,
                 onOpenSearchSites = onOpenSearchSites,
+                onOpenServers = onOpenServers,
                 onBrowseWeb = { onOpenSmartBrowser(null) },
             )
         }
@@ -129,6 +131,7 @@ fun DiscoverScreen(
 private fun DiscoverSources(
     repository: CapsaRepository,
     onOpenSearchSites: () -> Unit,
+    onOpenServers: () -> Unit,
     onBrowseWeb: () -> Unit,
 ) {
     Column(
@@ -141,6 +144,7 @@ private fun DiscoverSources(
         SourceConnections(
             viewModel = viewModel(factory = SourcesPluginsViewModel.factory(repository)),
             onOpenSearchSites = onOpenSearchSites,
+            onOpenServers = onOpenServers,
         )
         SourceTypeRow(
             icon = Icons.Rounded.TravelExplore,

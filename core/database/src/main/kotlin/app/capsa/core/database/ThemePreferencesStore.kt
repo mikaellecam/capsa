@@ -1,6 +1,7 @@
 package app.capsa.core.database
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -21,13 +22,16 @@ import app.capsa.core.model.BookReaderTheme
 import app.capsa.core.model.ImageReaderPreferences
 import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
+import app.capsa.core.model.OpdsServer
 import app.capsa.core.model.ReaderStatusBarConfig
 import app.capsa.core.model.ReaderStatusBarItem
 import app.capsa.core.model.SearchSite
 import app.capsa.core.model.SearchSites
 import app.capsa.core.model.ThemePreferences
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -78,6 +82,22 @@ class ThemePreferencesStore(
             .orEmpty(),
         defaultTemplate = prefs[KEY_DEFAULT_SEARCH_SITE],
     )
+
+    val opdsServers: Flow<List<OpdsServer>> = safePreferences.map(::readOpdsServers).flowOn(Dispatchers.IO)
+
+    suspend fun updateOpdsServers(transform: (List<OpdsServer>) -> List<OpdsServer>) {
+        dataStore.edit { mutable ->
+            val updated = transform(readOpdsServers(mutable))
+            mutable[KEY_OPDS_SERVERS] = KeystoreCipher.encrypt(Json.encodeToString(updated))
+        }
+    }
+
+    private fun readOpdsServers(prefs: Preferences): List<OpdsServer> {
+        val encrypted = prefs[KEY_OPDS_SERVERS] ?: return emptyList()
+        return runCatching { Json.decodeFromString<List<OpdsServer>>(KeystoreCipher.decrypt(encrypted)) }
+            .onFailure { Log.w("CapsaPreferences", "Saved servers can't be decrypted and must be added again", it) }
+            .getOrDefault(emptyList())
+    }
 
     suspend fun updateTheme(preferences: ThemePreferences) {
         dataStore.edit { mutable ->
@@ -250,6 +270,7 @@ class ThemePreferencesStore(
         val KEY_APP_FONT_ID = stringPreferencesKey("theme_app_font_id")
         val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
         val KEY_CUSTOM_SEARCH_SITES = stringPreferencesKey("custom_search_sites")
+        val KEY_OPDS_SERVERS = stringPreferencesKey("opds_servers_encrypted")
         val KEY_DEFAULT_SEARCH_SITE = stringPreferencesKey("default_search_site")
 
         val KEY_BOOK_FONT_FAMILY = stringPreferencesKey("book_font_family")

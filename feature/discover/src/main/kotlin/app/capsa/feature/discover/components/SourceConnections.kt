@@ -51,6 +51,7 @@ private val ImportableMimeTypes = arrayOf(
 internal fun SourceConnections(
     viewModel: SourcesPluginsViewModel,
     onOpenSearchSites: () -> Unit,
+    onOpenServers: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -90,9 +91,9 @@ internal fun SourceConnections(
     )
     SourceTypeRow(
         icon = Icons.Rounded.Dns,
-        title = "Your server",
-        subtitle = "Kavita, Komga, Suwayomi or OPDS",
-        onClick = null,
+        title = "Libraries and servers",
+        subtitle = "Project Gutenberg, or your own Calibre, Kavita or Komga",
+        onClick = onOpenServers,
     )
 }
 

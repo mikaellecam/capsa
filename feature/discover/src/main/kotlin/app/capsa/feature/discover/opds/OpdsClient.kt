@@ -1,0 +1,115 @@
+package app.capsa.feature.discover.opds
+
+import android.util.Log
+import app.capsa.core.model.OpdsServer
+import app.capsa.feature.discover.MAX_BROWSER_DOWNLOAD_BYTES
+import app.capsa.feature.discover.streamWithSizeLimit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Credentials
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okio.Buffer
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** [message] is written for the user. */
+internal class OpdsException(override val message: String) : IOException(message)
+
+internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) {
+
+    suspend fun fetchFeed(server: OpdsServer, url: String): OpdsFeed = withContext(Dispatchers.IO) {
+        execute(server, url) { response ->
+            val bytes = response.readLimited()
+            try {
+                parseOpdsFeed(bytes, response.request.url)
+            } catch (e: Exception) {
+                Log.w("CapsaOpds", "Unreadable catalog", e)
+                throw OpdsException("This address is not an OPDS catalog.")
+            }
+        }
+    }
+
+    suspend fun search(server: OpdsServer, root: OpdsFeed, query: String): OpdsFeed {
+        val base = server.url.toHttpUrl()
+        val template = server.searchTemplate ?: root.searchTemplate ?: root.searchDescriptionUrl?.let { url ->
+            withContext(Dispatchers.IO) {
+                execute(server, url) { runCatching { parseSearchDescription(it.readLimited()) }.getOrNull() }
+            }
+        }
+        val url = template?.let { buildSearchUrl(it, query, base) }
+            ?: throw OpdsException("This catalog can't be searched.")
+        return fetchFeed(server, url)
+    }
+
+    suspend fun download(server: OpdsServer, url: String, destination: File) = withContext(Dispatchers.IO) {
+        execute(server, url) { response ->
+            val body = response.body ?: throw OpdsException("The server sent an empty file.")
+            body.byteStream().use { streamWithSizeLimit(it, destination, MAX_BROWSER_DOWNLOAD_BYTES) }
+        }
+    }
+
+    private fun <T> execute(server: OpdsServer, url: String, read: (Response) -> T): T {
+        val target = url.toHttpUrlOrNull()?.takeIf { it.isHttps }
+            ?: throw OpdsException("Only https:// addresses are supported.")
+        val request = Request.Builder().url(target).header("User-Agent", "Capsa/1.0 (FOSS Android Reading Hub)")
+        authorizationFor(server, target)?.let { request.header("Authorization", it) }
+        return try {
+            httpClient.newCall(request.build()).execute().use { read(it.requireSuccess()) }
+        } catch (e: IOException) {
+            throw e as? OpdsException ?: unreachable(target, e)
+        }
+    }
+
+    private fun Response.requireSuccess(): Response = when {
+        isSuccessful -> this
+        code == 401 || code == 403 -> throw OpdsException("The server refused the login.")
+        else -> throw OpdsException("The server answered with error $code.")
+    }
+
+    private fun unreachable(target: HttpUrl, cause: IOException): OpdsException {
+        Log.w("CapsaOpds", "Request to ${target.host} failed", cause)
+        return OpdsException("Couldn't reach ${target.host}.")
+    }
+
+    private fun Response.readLimited(): ByteArray {
+        val buffer = Buffer()
+        val source = body?.source() ?: throw OpdsException("The server sent an empty page.")
+        while (source.read(buffer, 16_384L) != -1L) {
+            if (buffer.size > MAX_FEED_BYTES) throw OpdsException("This catalog page is too large.")
+        }
+        return buffer.readByteArray()
+    }
+
+    private companion object {
+        const val MAX_FEED_BYTES = 8L * 1024L * 1024L
+
+        val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .followSslRedirects(false)
+                .build()
+        }
+    }
+}
+
+/** A catalog can link anywhere, so the login goes only to the server it was entered for. */
+internal fun authorizationFor(server: OpdsServer, target: HttpUrl): String? {
+    val home = server.url.toHttpUrlOrNull() ?: return null
+    val username = server.username?.takeIf { it.isNotBlank() } ?: return null
+    val isSameServer = home.scheme == target.scheme && home.host == target.host && home.port == target.port
+    return if (isSameServer) Credentials.basic(username, server.password.orEmpty(), Charsets.UTF_8) else null
+}
+
+/** Adds the missing https://. Null when [input] is not an address Capsa can use. */
+internal fun normalizeServerUrl(input: String): String? {
+    val trimmed = input.trim()
+    val withScheme = if ("://" in trimmed) trimmed else "https://$trimmed"
+    return withScheme.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString()
+}

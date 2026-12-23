@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +49,7 @@ private enum class SourceStep {
 fun SourcesPluginsScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
+    onOpenServers: () -> Unit,
     startOnSearchSites: Boolean = false,
 ) {
     val firstStep = if (startOnSearchSites) SourceStep.SEARCH_SITES else SourceStep.PICKER
@@ -91,6 +93,7 @@ fun SourcesPluginsScreen(
                 SourceConnections(
                     viewModel = viewModel,
                     onOpenSearchSites = { step = SourceStep.SEARCH_SITES },
+                    onOpenServers = onOpenServers,
                 )
                 SourceTypeRow(
                     icon = Icons.Rounded.Extension,
@@ -110,7 +113,7 @@ fun SourcesPluginsScreen(
 }
 
 @Composable
-private fun SourcesPluginsTopHeader(
+internal fun SourcesPluginsTopHeader(
     title: String,
     onBack: () -> Unit,
 ) {
@@ -141,6 +144,8 @@ private fun SourcesPluginsTopHeader(
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = (-0.4).sp,
             ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

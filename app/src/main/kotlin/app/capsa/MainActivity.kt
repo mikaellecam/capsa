@@ -59,6 +59,7 @@ import app.capsa.feature.discover.DiscoverScreen
 import app.capsa.feature.discover.NextReadsScreen
 import app.capsa.feature.discover.SmartBrowserScreen
 import app.capsa.feature.discover.SourcesPluginsScreen
+import app.capsa.feature.discover.opds.OpdsScreen
 import app.capsa.feature.library.LibraryScreen
 import app.capsa.feature.library.WorkDetailsScreen
 import app.capsa.feature.rankings.ActivityStatsScreen
@@ -183,6 +184,7 @@ private object CapsaRoutes {
     const val SMART_BROWSER = "smart_browser?query={query}"
     const val SOURCES_PLUGINS = "sources_plugins"
     const val SEARCH_SITES = "search_sites"
+    const val SERVERS = "servers"
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
     const val EBOOK_READING_SETTINGS = "ebook_reading_settings"
@@ -268,6 +270,7 @@ private fun CapsaAppRoot(
                         repository = repository,
                         onOpenSmartBrowser = { query -> navController.navigate(CapsaRoutes.smartBrowser(query)) },
                         onOpenSearchSites = { navController.navigate(CapsaRoutes.SEARCH_SITES) },
+                        onOpenServers = { navController.navigate(CapsaRoutes.SERVERS) },
                         onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
                     )
@@ -395,10 +398,18 @@ private fun CapsaAppRoot(
                     )
                 }
 
+                composable(CapsaRoutes.SERVERS) {
+                    OpdsScreen(
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                    )
+                }
+
                 composable(CapsaRoutes.SEARCH_SITES) {
                     SourcesPluginsScreen(
                         repository = repository,
                         onBack = { navController.popBackStack() },
+                        onOpenServers = { navController.navigate(CapsaRoutes.SERVERS) },
                         startOnSearchSites = true,
                     )
                 }
@@ -407,6 +418,7 @@ private fun CapsaAppRoot(
                     SourcesPluginsScreen(
                         repository = repository,
                         onBack = { navController.popBackStack() },
+                        onOpenServers = { navController.navigate(CapsaRoutes.SERVERS) },
                     )
                 }
 

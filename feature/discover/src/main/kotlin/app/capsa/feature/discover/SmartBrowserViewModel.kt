@@ -25,8 +25,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
-import java.io.InputStream
 
 internal data class BrowserImportToast(
     val report: SecurityReport,
@@ -286,30 +284,10 @@ internal class SmartBrowserViewModel(
             }
             val body = response.body ?: error("Empty response body")
             body.byteStream().use { input ->
-                streamWithSizeLimit(input, tempFile)
+                streamWithSizeLimit(input, tempFile, MAX_BROWSER_DOWNLOAD_BYTES)
             }
         }
         return null
-    }
-
-    private fun streamWithSizeLimit(
-        input: InputStream,
-        destination: File,
-    ) {
-        var totalBytes = 0L
-        FileOutputStream(destination).use { output ->
-            val buffer = ByteArray(16_384)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                totalBytes += read
-                if (totalBytes > MAX_BROWSER_DOWNLOAD_BYTES) {
-                    error("File exceeds 250 MB safety download limit")
-                }
-                output.write(buffer, 0, read)
-            }
-            output.flush()
-        }
     }
 
     companion object {
