@@ -51,6 +51,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     suspend fun findBooks(server: OpdsServer, query: String): List<OpdsEntry> {
         val root = if (server.searchTemplate != null) OpdsFeed("", emptyList()) else fetchFeed(server, server.url)
         return booksIn(search(server, root, query).entries, server.bookFeedPattern)
+            .filter { matchesClosely(query, it.title, it.subtitle) }
     }
 
     suspend fun resolveDownload(server: OpdsServer, entry: OpdsEntry): OpdsDownload =
