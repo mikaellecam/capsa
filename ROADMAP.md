@@ -47,7 +47,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Portable JSON backup export/import
 - [x] GitHub Actions CI + automated signed Staging APK pre-releases (`app.capsa.staging`) for Obtainium OTA updates
 - [x] Release workflow (`v*.*.*`) + IzzyOnDroid / F-Droid Fastlane metadata (`fastlane/metadata/android/en-US/`)
-- [ ] Choose and add root FOSS `LICENSE` file (e.g., GPL-3.0 or Apache-2.0)
+- [x] Root FOSS `LICENSE` file (GPL-3.0-or-later)
 - [ ] Update `staging-release.yml` tags to semver prerelease format (`0.1.0-staging.<N>`) for zero-config Obtainium version detection
 - [ ] Tag and publish `v0.1.0` stable release & submit to IzzyOnDroid
 
