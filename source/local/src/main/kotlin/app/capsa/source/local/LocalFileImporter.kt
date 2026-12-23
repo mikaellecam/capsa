@@ -17,6 +17,7 @@ import app.capsa.core.model.UuidV7
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.security.PreImportSecurityGate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -33,35 +34,36 @@ class LocalFileImporter(
         val startMs = System.currentTimeMillis()
         val displayName = LocalImportSupport.resolveDisplayName(context, uri)
         val workspace = prepareImportWorkspace(context, startMs)
+        try {
+            importIntoLibrary(context, uri, displayName, workspace, repository, startMs)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            workspace.deleteStoredFiles()
+            buildStorageErrorReport(displayName, e.message, startMs)
+        } finally {
+            workspace.tempFile.delete()
+        }
+    }
 
+    private suspend fun importIntoLibrary(
+        context: Context,
+        uri: Uri,
+        displayName: String,
+        workspace: ImportWorkspace,
+        repository: CapsaRepository,
+        startMs: Long,
+    ): SecurityReport {
         val copiedBytes = LocalImportSupport.copyUriToFile(context, uri, workspace.tempFile)
-        if (copiedBytes <= 0L) {
-            workspace.cleanupTempFiles()
-            return@withContext buildUnreadableReport(displayName, startMs)
-        }
+        if (copiedBytes <= 0L) return buildUnreadableReport(displayName, startMs)
 
-        val gateReport = securityGate.verifyAndSanitize(
-            inputFile = workspace.tempFile,
-            displayName = displayName,
-            sanitizedOutputFile = workspace.sanitizedCandidate,
-        )
-        if (gateReport.status == SecurityStatus.REJECTED) {
-            workspace.cleanupTempFiles()
-            return@withContext gateReport
-        }
+        val gateReport = securityGate.verify(inputFile = workspace.tempFile, displayName = displayName)
+        if (gateReport.status == SecurityStatus.REJECTED) return gateReport
 
         val format = gateReport.detectedFormat ?: FileFormat.EPUB
-        val finalLibraryFile = when (val storeResult = persistVerifiedFile(workspace, format)) {
-            is StoreResult.Stored -> storeResult.file
-            is StoreResult.Failed -> {
-                return@withContext buildStorageErrorReport(
-                    displayName = displayName,
-                    format = format,
-                    errorMessage = storeResult.errorMessage,
-                    startMs = startMs,
-                )
-            }
-        }
+        val extension = LocalImportSupport.formatExtension(format)
+        val finalLibraryFile = File(workspace.libraryDir, "${workspace.workId}.$extension")
+        LocalImportSupport.moveFileReplacing(workspace.tempFile, finalLibraryFile)
 
         val finalReport = gateReport.copy(outputFilePath = finalLibraryFile.absolutePath)
         val coverTargetFile = File(workspace.coversDir, "${workspace.workId}.jpg")
@@ -77,7 +79,7 @@ class LocalFileImporter(
             finalReport = finalReport,
             extracted = extracted,
         )
-        finalReport
+        return finalReport
     }
 
     suspend fun importSafFolder(
@@ -107,32 +109,7 @@ class LocalFileImporter(
             libraryDir = libraryDir,
             coversDir = coversDir,
             tempFile = File(stagingDir, "stage_$workId.tmp"),
-            sanitizedCandidate = File(libraryDir, "${workId}_sanitized.epub"),
         )
-    }
-
-    private fun persistVerifiedFile(
-        workspace: ImportWorkspace,
-        format: FileFormat,
-    ): StoreResult {
-        val extension = LocalImportSupport.formatExtension(format)
-        val finalLibraryFile = File(workspace.libraryDir, "${workspace.workId}.$extension")
-        return try {
-            val useSanitized = workspace.sanitizedCandidate.exists() &&
-                workspace.sanitizedCandidate.length() > 0L
-            if (useSanitized) {
-                LocalImportSupport.moveFileReplacing(workspace.sanitizedCandidate, finalLibraryFile)
-                workspace.tempFile.delete()
-            } else {
-                workspace.sanitizedCandidate.delete()
-                LocalImportSupport.moveFileReplacing(workspace.tempFile, finalLibraryFile)
-            }
-            StoreResult.Stored(finalLibraryFile)
-        } catch (e: Exception) {
-            workspace.cleanupTempFiles()
-            finalLibraryFile.delete()
-            StoreResult.Failed(e.message)
-        }
     }
 
     private fun extractMetadata(
@@ -203,9 +180,10 @@ class LocalFileImporter(
         )
 
         val chapters = buildChapters(workId, sourceId, extracted, now)
-        repository.upsertWork(work)
+        // The work goes last: it is what makes the book visible, so a failed import leaves nothing in the library.
         repository.upsertSource(source)
         repository.upsertChapters(chapters)
+        repository.upsertWork(work)
     }
 
     private fun buildChapters(
@@ -270,12 +248,11 @@ class LocalFileImporter(
 
     private fun buildStorageErrorReport(
         displayName: String,
-        format: FileFormat,
         errorMessage: String?,
         startMs: Long,
     ): SecurityReport = SecurityReport(
         fileName = displayName,
-        detectedFormat = format,
+        detectedFormat = null,
         status = SecurityStatus.REJECTED,
         headline = "Blocked · Failed to store imported file",
         summary = errorMessage ?: "Could not save verified file to local library storage.",
@@ -320,17 +297,11 @@ class LocalFileImporter(
         val libraryDir: File,
         val coversDir: File,
         val tempFile: File,
-        val sanitizedCandidate: File,
     ) {
-        fun cleanupTempFiles() {
-            tempFile.delete()
-            sanitizedCandidate.delete()
+        fun deleteStoredFiles() {
+            libraryDir.listFiles { file -> file.nameWithoutExtension == workId }?.forEach { it.delete() }
+            File(coversDir, "$workId.jpg").delete()
         }
-    }
-
-    private sealed interface StoreResult {
-        data class Stored(val file: File) : StoreResult
-        data class Failed(val errorMessage: String?) : StoreResult
     }
 
     companion object {

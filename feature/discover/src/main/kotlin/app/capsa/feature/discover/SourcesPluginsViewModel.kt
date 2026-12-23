@@ -115,7 +115,7 @@ internal class SourcesPluginsViewModel(
                         detectedFormat = null,
                         status = SecurityStatus.CHECKING,
                         headline = "Scanning via Pre-Import Security Gate…",
-                        summary = "Checking magic bytes, archive paths, and stripping embedded scripts.",
+                        summary = "Checking magic bytes, archive paths, and embedded scripts.",
                     ),
                 )
             }

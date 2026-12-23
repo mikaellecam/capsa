@@ -100,8 +100,8 @@ internal object SecurityReportFactory {
     ): SecurityReport = SecurityReport(
         fileName = displayName,
         detectedFormat = detectedFormat,
-        status = if (scan.needsSanitization) SecurityStatus.SANITIZED else SecurityStatus.VERIFIED,
-        headline = if (scan.needsSanitization) "Imported safely · Sanitized" else "Verified clean · Ready to read",
+        status = if (scan.hasActiveContent) SecurityStatus.SANITIZED else SecurityStatus.VERIFIED,
+        headline = if (scan.hasActiveContent) "Imported safely · Sanitized" else "Verified clean · Ready to read",
         summary = buildArchiveSummary(detectedFormat, scan),
         findings = buildArchiveFindings(detectedFormat, isEpub, scan),
         outputFilePath = finalPath,
@@ -113,33 +113,34 @@ internal object SecurityReportFactory {
         isEpub: Boolean,
         scan: ZipScanSummary,
     ): List<SecurityFinding> = buildList {
-        if (scan.scriptsStripped > 0) {
+        if (scan.scriptsFound > 0) {
             add(
                 SecurityFinding(
                     "EPUB_SCRIPT_STRIPPED",
-                    "Embedded scripts stripped",
-                    "Removed ${scan.scriptsStripped} embedded <script>/<iframe>/<object> tag(s).",
+                    "Embedded scripts blocked",
+                    "${scan.scriptsFound} embedded <script>/<iframe>/<object> tag(s) never run while reading.",
                     FindingSeverity.SANITIZED,
                 ),
             )
         }
-        if (scan.eventHandlersStripped > 0) {
+        if (scan.eventHandlersFound > 0) {
             add(
                 SecurityFinding(
                     "EPUB_INLINE_JS_STRIPPED",
-                    "Inline JS event handlers removed",
-                    "Stripped ${scan.eventHandlersStripped} inline JS attribute(s) (onload/onerror/onclick).",
+                    "Inline JS event handlers blocked",
+                    "${scan.eventHandlersFound} inline JS attribute(s) (onload/onerror/onclick) " +
+                        "never run while reading.",
                     FindingSeverity.SANITIZED,
                 ),
             )
         }
-        if (scan.trackersBlocked > 0) {
+        if (scan.trackersFound > 0) {
             add(
                 SecurityFinding(
                     "EPUB_TRACKERS_BLOCKED",
                     "External trackers blocked",
-                    "Neutralized ${scan.trackersBlocked} remote http(s):// tracking pixel " +
-                        "or external resource link(s).",
+                    "${scan.trackersFound} remote http(s):// tracking pixel " +
+                        "or external resource link(s) never load while reading.",
                     FindingSeverity.SANITIZED,
                 ),
             )
@@ -167,13 +168,13 @@ internal object SecurityReportFactory {
     }
 
     private fun buildArchiveSummary(detectedFormat: FileFormat, scan: ZipScanSummary): String {
-        if (scan.needsSanitization) {
-            val totalScripts = scan.scriptsStripped + scan.eventHandlersStripped
+        if (scan.hasActiveContent) {
+            val totalScripts = scan.scriptsFound + scan.eventHandlersFound
             val parts = buildList {
-                if (scan.trackersBlocked > 0) add("blocked ${scan.trackersBlocked} external tracker(s)")
-                if (totalScripts > 0) add("stripped $totalScripts embedded script(s)")
+                if (scan.trackersFound > 0) add("${scan.trackersFound} external tracker(s)")
+                if (totalScripts > 0) add("$totalScripts embedded script(s)")
             }
-            return parts.joinToString(" and ").replaceFirstChar { it.uppercase() } + " before saving."
+            return "Blocks " + parts.joinToString(" and ") + " while reading. Your file is unchanged."
         }
         return when (detectedFormat) {
             FileFormat.EPUB -> "Valid EPUB archive · 0 scripts · 0 external trackers."

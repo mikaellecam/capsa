@@ -2,6 +2,7 @@ package app.capsa.core.security
 
 import app.capsa.core.model.FileFormat
 import app.capsa.core.model.SecurityStatus
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -32,7 +33,7 @@ class PreImportSecurityGateTest {
             zos.closeEntry()
         }
 
-        val report = gate.verifyAndSanitize(fakeEpub)
+        val report = gate.verify(fakeEpub)
         assertEquals(SecurityStatus.REJECTED, report.status)
         assertTrue(report.headline.contains("APK", ignoreCase = true))
     }
@@ -46,7 +47,7 @@ class PreImportSecurityGateTest {
             zos.closeEntry()
         }
 
-        val report = gate.verifyAndSanitize(slipZip)
+        val report = gate.verify(slipZip)
         assertEquals(SecurityStatus.REJECTED, report.status)
         assertTrue(report.headline.contains("Zip Slip", ignoreCase = true))
     }
@@ -63,39 +64,49 @@ class PreImportSecurityGateTest {
             zos.closeEntry()
         }
 
-        val report = gate.verifyAndSanitize(cleanEpub)
+        val report = gate.verify(cleanEpub)
         assertEquals(SecurityStatus.VERIFIED, report.status)
         assertEquals(FileFormat.EPUB, report.detectedFormat)
     }
 
     @Test
-    fun `sanitizes EPUB embedded scripts and remote tracking pixels`() {
+    fun `flags EPUB active content and leaves the file untouched`() {
         val dirtyEpub = tempFolder.newFile("dirty.epub")
-        val cleanedOut = File(tempFolder.root, "dirty-cleaned.epub")
-        ZipOutputStream(FileOutputStream(dirtyEpub)).use { zos ->
-            zos.putNextEntry(ZipEntry("mimetype"))
-            zos.write("application/epub+zip".toByteArray())
-            zos.closeEntry()
-            zos.putNextEntry(ZipEntry("OEBPS/ch1.xhtml"))
-            zos.write(
-                """
-                <html><body onload="evil()">
-                  <p>Readable prose.</p>
-                  <script>alert('xss')</script>
-                  <img src="https://tracker.evil.example/pixel.png" />
-                </body></html>
-                """.trimIndent().toByteArray(),
-            )
-            zos.closeEntry()
-        }
+        writeEpub(
+            dirtyEpub,
+            """
+            <html><body onload="evil()">
+              <p>Readable prose.</p>
+              <script>alert('xss')</script>
+              <img src="https://tracker.evil.example/pixel.png" />
+            </body></html>
+            """.trimIndent().toByteArray(),
+        )
+        val originalBytes = dirtyEpub.readBytes()
 
-        val report = gate.verifyAndSanitize(dirtyEpub, sanitizedOutputFile = cleanedOut)
+        val report = gate.verify(dirtyEpub)
         assertEquals(SecurityStatus.SANITIZED, report.status)
-        assertTrue(cleanedOut.exists())
+        assertEquals(dirtyEpub.absolutePath, report.outputFilePath)
+        assertArrayEquals(originalBytes, dirtyEpub.readBytes())
+    }
 
-        // Re-verify the sanitized output is now clean!
-        val recheck = gate.verifyAndSanitize(cleanedOut)
-        assertEquals(SecurityStatus.VERIFIED, recheck.status)
+    @Test
+    fun `prose that looks like an event handler is not active content`() {
+        val epub = tempFolder.newFile("python.epub")
+        writeEpub(epub, "<html><body><pre>retry once = True and only = 5</pre></body></html>".toByteArray())
+
+        assertEquals(SecurityStatus.VERIFIED, gate.verify(epub).status)
+    }
+
+    @Test
+    fun `rejects archive with duplicate entry names instead of throwing`() {
+        val epub = tempFolder.newFile("duplicate.epub")
+        writeEpub(epub, "<html><body><script>x()</script></body></html>".toByteArray(), secondEntry = "OEBPS/ch2.xhtml")
+        // ZipOutputStream refuses duplicates, so rename the second entry in place (same length).
+        val renamed = epub.readBytes().toString(Charsets.ISO_8859_1).replace("OEBPS/ch2.xhtml", "OEBPS/ch1.xhtml")
+        epub.writeBytes(renamed.toByteArray(Charsets.ISO_8859_1))
+
+        assertEquals(SecurityStatus.REJECTED, gate.verify(epub).status)
     }
 
     @Test
@@ -113,5 +124,18 @@ class PreImportSecurityGateTest {
         val epubUrl = "https://standardebooks.org/ebooks/marcus-aurelius/" +
             "meditations/downloads/meditations.epub"
         assertTrue(BrowserSecurityGuard.isInterceptableReadingDownload(epubUrl))
+    }
+
+    private fun writeEpub(file: File, chapter: ByteArray, secondEntry: String? = null) {
+        ZipOutputStream(FileOutputStream(file)).use { zos ->
+            zos.putNextEntry(ZipEntry("mimetype"))
+            zos.write("application/epub+zip".toByteArray())
+            zos.closeEntry()
+            for (name in listOfNotNull("OEBPS/ch1.xhtml", secondEntry)) {
+                zos.putNextEntry(ZipEntry(name))
+                zos.write(chapter)
+                zos.closeEntry()
+            }
+        }
     }
 }

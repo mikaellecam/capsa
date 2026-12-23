@@ -1,6 +1,7 @@
 package app.capsa.feature.reader.book
 
 import android.util.Xml
+import app.capsa.core.security.EpubMarkupSanitizer
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -51,17 +52,6 @@ internal object EpubXmlParsers {
         val stack = ArrayDeque<NcxFrame>()
         var inNavLabel = false
     }
-
-    private val dangerousBlockTags = listOf(
-        "script",
-        "iframe",
-        "object",
-        "embed",
-        "applet",
-        "form",
-        "style",
-        "head",
-    )
 
     internal fun parseContainerOpfPath(containerXml: String): String? = runCatching {
         val parser = newSafeXmlParser(containerXml)
@@ -242,33 +232,12 @@ internal object EpubXmlParsers {
     }
 
     internal fun sanitizeChapterHtml(html: String): String {
-        var clean = html
-        val blockOptions = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
-        for (tag in dangerousBlockTags) {
-            clean = clean.replace(Regex("""<$tag\b[^>]*>.*?</$tag>""", blockOptions), "")
-            clean = clean.replace(Regex("""<$tag\b[^>]*/?>""", RegexOption.IGNORE_CASE), "")
-        }
-        clean = clean.replace(
-            Regex("""<(?:link|meta|base)\b[^>]*/?>""", RegexOption.IGNORE_CASE),
-            "",
-        )
-        clean = clean.replace(
-            Regex("""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE),
-            "",
-        )
-        clean = clean.replace(
-            Regex(
-                """(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript):[^"']*\2""",
-                RegexOption.IGNORE_CASE,
-            ),
-            "$1=$2#$2",
-        )
+        val clean = EpubMarkupSanitizer.sanitize(html).sanitizedHtml
         // Normalize self-closing XHTML anchor markers (e.g. <a id="page18"/>) for HTML5 parsing.
-        clean = clean.replace(
+        return clean.replace(
             Regex("""<a\b([^>]*?)\s*/>""", RegexOption.IGNORE_CASE),
             "<a$1></a>",
         )
-        return clean
     }
 
     internal fun stripHtmlToPlainText(html: String): String = html

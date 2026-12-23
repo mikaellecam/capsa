@@ -212,6 +212,7 @@ Every file entering Capsa—whether via Local Import, Smart Browser download, OP
 3. **EPUB & XML Sanitization:**
    * Disables DTD & XML External Entities (XXE) on all XML parsers (`container.xml`, `.opf`, `.ncx`, `ComicInfo.xml`).
    * Scans EPUB XHTML documents for embedded `<script>` tags, inline JS event handlers (`onload`, `onerror`, `onclick`), `<iframe>`/`<object>` tags, and external `http(s)://` resource links (tracking pixels / remote CSS).
+   * Stores the original file unmodified; active content is stripped from each chapter in memory when the reader displays it.
    * Enforces a **strict network-isolated WebView CSP** (`default-src 'self'`) inside the EPUB reader so books can never phone home or execute untrusted scripts.
 4. **Static PDF Rendering:** Renders PDFs strictly as static pages with embedded PDF JavaScript and auto-launch actions disabled; prompts the user before opening any external link.
 
@@ -219,7 +220,7 @@ Every file entering Capsa—whether via Local Import, Smart Browser download, OP
 Users always see the Security Gate working when downloading or importing a source:
 * **In Progress:** Compact banner/notification step: *"Checking file integrity & safety…"*
 * **Clean Pass (`VERIFIED`):** Subtle confirmation toast/badge: *"Verified clean · Ready to read"*.
-* **Auto-Sanitized (`SANITIZED`):** Informative notice with expandable details (e.g., *"Imported safely — blocked 3 external trackers and stripped 1 embedded script"*).
+* **Auto-Sanitized (`SANITIZED`):** Informative notice with expandable details (e.g., *"Imported safely — blocks 3 external trackers and 1 embedded script while reading"*).
 * **Blocked (`REJECTED`):** Clear quarantine alert explaining why the file was rejected (e.g., *"Blocked: file is a disguised Android APK, not an EPUB"* or *"Blocked: archive exceeds safety limits"*), deleting the temp file automatically.
 
 ### 6.3 Hardened In-App Browser

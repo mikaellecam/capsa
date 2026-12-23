@@ -179,17 +179,15 @@ private suspend fun scanDocumentUri(
         .ifBlank { "file" }
     val stamp = System.currentTimeMillis()
     val tempInput = File(context.cacheDir, "gate_probe_${stamp}_$safeName")
-    val tempSanitized = File(context.cacheDir, "gate_clean_${stamp}_$safeName")
     try {
         context.contentResolver.openInputStream(uri)?.use { input ->
             tempInput.outputStream().use { output ->
                 input.copyTo(output)
             }
         }
-        gate.verifyAndSanitize(
+        gate.verify(
             inputFile = tempInput,
             displayName = displayName,
-            sanitizedOutputFile = tempSanitized,
         )
     } catch (err: Exception) {
         SecurityReport(
@@ -209,7 +207,6 @@ private suspend fun scanDocumentUri(
         )
     } finally {
         tempInput.delete()
-        tempSanitized.delete()
     }
 }
 

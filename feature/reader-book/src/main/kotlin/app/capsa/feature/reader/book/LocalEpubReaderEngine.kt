@@ -6,11 +6,11 @@ import app.capsa.core.model.BookChapterEntry
 import app.capsa.core.model.BookReaderEngine
 import app.capsa.core.model.BookResource
 import app.capsa.core.model.BookSearchHit
+import app.capsa.core.security.EpubMarkupSanitizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -55,8 +55,8 @@ class LocalEpubReaderEngine private constructor(
         val rawHtml = readEntryText(zipEntry, MAX_CHAPTER_BYTES)
         val bodyHtml = EpubXmlParsers.extractBodyHtml(rawHtml)
         val baseDir = entry.href.substringBeforeLast('/', missingDelimiterValue = "")
-        val rewrittenHtml = rewriteLocalImageUrls(bodyHtml, baseDir)
-        val sanitized = EpubXmlParsers.sanitizeChapterHtml(rewrittenHtml)
+        // Sanitize first: it blanks remote URLs, and rewritten local images use an https:// origin.
+        val sanitized = rewriteLocalImageUrls(EpubXmlParsers.sanitizeChapterHtml(bodyHtml), baseDir)
         synchronized(chapterHtmlCache) {
             chapterHtmlCache[safeIndex] = sanitized
         }
@@ -161,7 +161,7 @@ class LocalEpubReaderEngine private constructor(
 
     private fun readEntryText(entry: ZipEntry, maxBytes: Int): String {
         val bytes = readEntryBytes(entry, maxBytes) ?: return ""
-        return String(bytes, StandardCharsets.UTF_8)
+        return EpubMarkupSanitizer.decodeMarkup(bytes)
     }
 
     private fun readEntryBytes(entry: ZipEntry, maxBytes: Int): ByteArray? {

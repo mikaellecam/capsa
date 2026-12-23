@@ -239,7 +239,7 @@ class LibraryViewModel(
                         detectedFormat = null,
                         status = SecurityStatus.CHECKING,
                         headline = "Scanning file in Security Gate…",
-                        summary = "Verifying magic bytes, archive boundaries, and sanitizing active content.",
+                        summary = "Verifying magic bytes, archive boundaries, and active content.",
                     ),
                 )
             }

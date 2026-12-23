@@ -1,5 +1,6 @@
 package app.capsa.source.local
 
+import app.capsa.core.security.EpubMarkupSanitizer
 import app.capsa.core.security.PreImportSecurityGate
 import org.xmlpull.v1.XmlPullParser
 import java.net.URLDecoder
@@ -77,7 +78,7 @@ internal object EpubTocAndPageExtractor {
             return null to 1
         }
         val raw = runCatching {
-            zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+            zip.getInputStream(entry).use { EpubMarkupSanitizer.decodeMarkup(it.readBytes()) }
         }.getOrNull() ?: return null to 1
 
         val body = BODY_REGEX.find(raw)?.groupValues?.getOrNull(1) ?: raw
@@ -144,7 +145,7 @@ internal object EpubTocAndPageExtractor {
             ?: return null
         if (entry.isDirectory || entry.size > maxBytes) return null
         return runCatching {
-            zip.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
+            zip.getInputStream(entry).use { EpubMarkupSanitizer.decodeMarkup(it.readBytes()) }
         }.getOrNull()
     }
 

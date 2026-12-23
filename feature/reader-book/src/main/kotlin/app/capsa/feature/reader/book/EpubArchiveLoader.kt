@@ -1,6 +1,7 @@
 package app.capsa.feature.reader.book
 
 import app.capsa.core.model.BookChapterEntry
+import app.capsa.core.security.EpubMarkupSanitizer
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -75,7 +76,7 @@ internal object EpubArchiveLoader {
         val bytes = zip.getInputStream(entry).use {
             EpubXmlParsers.readBoundedBytes(it, maxBytes)
         } ?: return null
-        return String(bytes, StandardCharsets.UTF_8)
+        return EpubMarkupSanitizer.decodeMarkup(bytes)
     }
 
     private fun locateOpfPath(zip: ZipFile, entries: Map<String, ZipEntry>): String? {

@@ -18,17 +18,19 @@ data class SecurityGateLimits(
  * 1. Magic-byte verification (rejects disguised APKs, executables, HTML error pages).
  * 2. Archive safety limits (Zip Slip path traversal, Zip Bomb size/ratio/count caps).
  * 3. Strict image-magic allowlist for comic archives (CBZ).
- * 4. EPUB XHTML sanitization (strips <script>, inline JS handlers, <iframe>/<object>, remote http(s) trackers).
+ * 4. EPUB active-content scan (<script>, inline JS handlers, <iframe>/<object>, remote http(s) trackers).
+ *
+ * The gate only inspects: accepted files are stored byte for byte, and the reader strips active content
+ * from each chapter as it is displayed.
  */
 class PreImportSecurityGate(
     limits: SecurityGateLimits = SecurityGateLimits(),
 ) {
     private val archiveValidator = ArchiveSafetyValidator(limits)
 
-    fun verifyAndSanitize(
+    fun verify(
         inputFile: File,
         displayName: String = inputFile.name,
-        sanitizedOutputFile: File? = null,
     ): SecurityReport {
         val startMs = System.currentTimeMillis()
         if (!inputFile.exists() || !inputFile.isFile || inputFile.length() == 0L) {
@@ -62,7 +64,7 @@ class PreImportSecurityGate(
         val lowerName = displayName.lowercase(Locale.ROOT)
         return when {
             isPdfMagic(header) -> verifyPdf(inputFile, displayName, startMs)
-            isZipMagic(header) -> verifyZipBased(inputFile, displayName, lowerName, sanitizedOutputFile, startMs)
+            isZipMagic(header) -> verifyZipBased(inputFile, displayName, lowerName, startMs)
             isRarMagic(header) -> SecurityReportFactory.verifiedSimpleArchive(
                 inputFile = inputFile,
                 displayName = displayName,
@@ -94,9 +96,6 @@ class PreImportSecurityGate(
         }
     }
 
-    internal fun inspectAndSanitizeMarkup(html: String): MarkupSanitizationResult =
-        EpubMarkupSanitizer.inspectAndSanitizeMarkup(html)
-
     private fun verifyPdf(inputFile: File, displayName: String, startMs: Long): SecurityReport {
         val probe = MagicByteInspector.readHeaderBytes(inputFile, PDF_PROBE_BYTES).toString(Charsets.ISO_8859_1)
         val hasJs = probe.contains("/JavaScript") || probe.contains("/JS ") || probe.contains("/Launch")
@@ -107,7 +106,6 @@ class PreImportSecurityGate(
         inputFile: File,
         displayName: String,
         lowerName: String,
-        sanitizedOutputFile: File?,
         startMs: Long,
     ): SecurityReport {
         val scan = when (val outcome = archiveValidator.scanArchive(inputFile, displayName, startMs)) {
@@ -145,18 +143,11 @@ class PreImportSecurityGate(
             )
         }
 
-        val finalPath = if (isEpub && scan.needsSanitization && sanitizedOutputFile != null) {
-            archiveValidator.rewriteSanitizedEpub(inputFile, sanitizedOutputFile)
-            sanitizedOutputFile.absolutePath
-        } else {
-            inputFile.absolutePath
-        }
-
         return SecurityReportFactory.zipArchiveReport(
             displayName = displayName,
             detectedFormat = detectedFormat,
             isEpub = isEpub,
-            finalPath = finalPath,
+            finalPath = inputFile.absolutePath,
             scan = scan,
             startMs = startMs,
         )

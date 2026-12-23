@@ -17,6 +17,7 @@ import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.security.PreImportSecurityGate
 import app.capsa.source.local.EpubMetadataExtractor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -39,39 +40,38 @@ internal suspend fun linkLocalFileToWork(
 
     val sourceId = UuidV7.generate(startMs)
     val tempFile = File(stagingDir, "link_$sourceId.tmp")
-    val sanitizedCandidate = File(libraryDir, "${sourceId}_sanitized.epub")
-
-    if (copyUriBytes(context, uri, tempFile) <= 0L) {
+    try {
+        linkVerifiedFile(context, uri, work, existingChapterCount, repository, tempFile, sourceId, displayName, startMs)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        runCatching { repository.softDeleteSource(sourceId) }
+        libraryDir.listFiles { file -> file.nameWithoutExtension == sourceId }?.forEach { it.delete() }
+        buildStorageErrorReport(displayName, e.message, startMs)
+    } finally {
         tempFile.delete()
-        sanitizedCandidate.delete()
-        return@withContext buildUnreadableUriReport(displayName, startMs)
     }
+}
 
-    val gateReport = PreImportSecurityGate().verifyAndSanitize(
-        inputFile = tempFile,
-        displayName = displayName,
-        sanitizedOutputFile = sanitizedCandidate,
-    )
-    if (gateReport.status == SecurityStatus.REJECTED) {
-        tempFile.delete()
-        sanitizedCandidate.delete()
-        return@withContext gateReport
-    }
+private suspend fun linkVerifiedFile(
+    context: Context,
+    uri: Uri,
+    work: Work,
+    existingChapterCount: Int,
+    repository: CapsaRepository,
+    tempFile: File,
+    sourceId: String,
+    displayName: String,
+    startMs: Long,
+): SecurityReport {
+    if (copyUriBytes(context, uri, tempFile) <= 0L) return buildUnreadableUriReport(displayName, startMs)
+
+    val gateReport = PreImportSecurityGate().verify(inputFile = tempFile, displayName = displayName)
+    if (gateReport.status == SecurityStatus.REJECTED) return gateReport
 
     val format = gateReport.detectedFormat ?: FileFormat.EPUB
-    val finalFile = File(libraryDir, "$sourceId.${fileExtensionFor(format)}")
-    val stored = storeVerifiedFile(tempFile, sanitizedCandidate, finalFile)
-    if (stored.isFailure) {
-        tempFile.delete()
-        sanitizedCandidate.delete()
-        finalFile.delete()
-        return@withContext buildStorageErrorReport(
-            displayName = displayName,
-            format = format,
-            message = stored.exceptionOrNull()?.message,
-            startMs = startMs,
-        )
-    }
+    val finalFile = File(File(context.filesDir, "library"), "$sourceId.${fileExtensionFor(format)}")
+    moveReplacing(tempFile, finalFile)
 
     persistLinkedSource(
         repository = repository,
@@ -84,7 +84,7 @@ internal suspend fun linkLocalFileToWork(
         gateReport = gateReport,
         existingChapterCount = existingChapterCount,
     )
-    gateReport.copy(outputFilePath = finalFile.absolutePath)
+    return gateReport.copy(outputFilePath = finalFile.absolutePath)
 }
 
 private suspend fun persistLinkedSource(
@@ -174,20 +174,6 @@ private fun buildInitialChaptersForLinkedFile(
     )
 }
 
-private fun storeVerifiedFile(
-    tempFile: File,
-    sanitizedCandidate: File,
-    finalFile: File,
-): Result<Unit> = runCatching {
-    if (sanitizedCandidate.exists() && sanitizedCandidate.length() > 0L) {
-        moveReplacing(sanitizedCandidate, finalFile)
-        tempFile.delete()
-    } else {
-        sanitizedCandidate.delete()
-        moveReplacing(tempFile, finalFile)
-    }
-}
-
 private fun fileExtensionFor(format: FileFormat): String = when (format) {
     FileFormat.EPUB -> "epub"
     FileFormat.CBZ -> "cbz"
@@ -220,12 +206,11 @@ private fun buildUnreadableUriReport(
 
 private fun buildStorageErrorReport(
     displayName: String,
-    format: FileFormat,
     message: String?,
     startMs: Long,
 ): SecurityReport = SecurityReport(
     fileName = displayName,
-    detectedFormat = format,
+    detectedFormat = null,
     status = SecurityStatus.REJECTED,
     headline = "Blocked · Failed to store file",
     summary = message ?: "Could not save file to local storage.",

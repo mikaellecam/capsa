@@ -2,17 +2,15 @@ package app.capsa.core.security
 
 import app.capsa.core.model.SecurityReport
 import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
-import java.util.zip.ZipOutputStream
 
 internal class ZipScanSummary {
+    val entryNames = HashSet<String>()
     var entryCount: Int = 0
     var totalUncompressed: Long = 0L
     var hasEpubMimetype: Boolean = false
@@ -20,12 +18,12 @@ internal class ZipScanSummary {
     var hasAndroidApkMarkers: Boolean = false
     var validImageCount: Int = 0
     var ignoredNonImageCount: Int = 0
-    var scriptsStripped: Int = 0
-    var trackersBlocked: Int = 0
-    var eventHandlersStripped: Int = 0
+    var scriptsFound: Int = 0
+    var trackersFound: Int = 0
+    var eventHandlersFound: Int = 0
 
-    val needsSanitization: Boolean
-        get() = scriptsStripped > 0 || eventHandlersStripped > 0 || trackersBlocked > 0
+    val hasActiveContent: Boolean
+        get() = scriptsFound > 0 || eventHandlersFound > 0 || trackersFound > 0
 }
 
 internal sealed interface ZipScanOutcome {
@@ -46,21 +44,6 @@ internal class ArchiveSafetyValidator(
             if (rejection != null) ZipScanOutcome.Rejected(rejection) else ZipScanOutcome.Scanned(state)
         } catch (e: Exception) {
             ZipScanOutcome.Rejected(SecurityReportFactory.corruptZip(displayName, e.message, startMs))
-        }
-    }
-
-    fun rewriteSanitizedEpub(source: File, destination: File) {
-        destination.parentFile?.mkdirs()
-        ZipInputStream(BufferedInputStream(FileInputStream(source))).use { zis ->
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(destination))).use { zos ->
-                val buffer = ByteArray(IO_BUFFER_SIZE)
-                var entry = zis.nextEntry
-                while (entry != null) {
-                    copyZipEntry(zis, zos, entry, buffer)
-                    zis.closeEntry()
-                    entry = zis.nextEntry
-                }
-            }
         }
     }
 
@@ -97,6 +80,11 @@ internal class ArchiveSafetyValidator(
         }
         if (isZipSlipPath(entry.name)) {
             return SecurityReportFactory.zipSlip(displayName, entry.name, startMs)
+        }
+
+        // Android's ZipFile refuses these archives, so the readers could never open the book.
+        if (!state.entryNames.add(entry.name)) {
+            return SecurityReportFactory.corruptZip(displayName, "duplicate entry '${entry.name}'", startMs)
         }
 
         val lowerEntry = entry.name.lowercase(Locale.ROOT)
@@ -162,33 +150,13 @@ internal class ArchiveSafetyValidator(
 
         when {
             EpubMarkupSanitizer.isMarkupEntry(lowerEntry) -> {
-                val stats = EpubMarkupSanitizer.inspectAndSanitizeMarkup(sampleBytes.toString(Charsets.UTF_8))
-                state.scriptsStripped += stats.scriptsRemoved
-                state.eventHandlersStripped += stats.eventHandlersRemoved
-                state.trackersBlocked += stats.externalTrackersRemoved
+                val stats = EpubMarkupSanitizer.sanitize(EpubMarkupSanitizer.decodeMarkup(sampleBytes))
+                state.scriptsFound += stats.scriptsRemoved
+                state.eventHandlersFound += stats.eventHandlersRemoved
+                state.trackersFound += stats.externalTrackersRemoved
             }
             MagicByteInspector.isSupportedImageMagic(sampleBytes) -> state.validImageCount++
             !isKnownMetadataOrAssetEntry(lowerEntry) -> state.ignoredNonImageCount++
-        }
-    }
-
-    private fun copyZipEntry(zis: ZipInputStream, zos: ZipOutputStream, entry: ZipEntry, buffer: ByteArray) {
-        if (isZipSlipPath(entry.name)) return
-        zos.putNextEntry(ZipEntry(entry.name))
-        if (!entry.isDirectory) writeEntryContent(zis, zos, entry.name.lowercase(Locale.ROOT), buffer)
-        zos.closeEntry()
-    }
-
-    private fun writeEntryContent(zis: ZipInputStream, zos: ZipOutputStream, lowerName: String, buffer: ByteArray) {
-        if (EpubMarkupSanitizer.isMarkupEntry(lowerName)) {
-            val sanitized = EpubMarkupSanitizer.inspectAndSanitizeMarkup(zis.readBytes().toString(Charsets.UTF_8))
-            zos.write(sanitized.sanitizedHtml.toByteArray(Charsets.UTF_8))
-            return
-        }
-        var read = zis.read(buffer)
-        while (read > 0) {
-            zos.write(buffer, 0, read)
-            read = zis.read(buffer)
         }
     }
 
