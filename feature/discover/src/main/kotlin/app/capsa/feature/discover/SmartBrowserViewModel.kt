@@ -24,7 +24,6 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.util.concurrent.TimeUnit
 
 internal data class BrowserImportToast(
     val report: SecurityReport,
@@ -263,15 +262,12 @@ internal class SmartBrowserViewModel(
         tempFile: File,
         startMs: Long,
     ): BrowserImportToast? {
-        val cookieHeader = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
-        val requestBuilder = Request.Builder()
+        val request = Request.Builder()
             .url(url)
             .header("User-Agent", userAgent ?: "Capsa/1.0 (FOSS Android Reading Hub)")
-        if (!cookieHeader.isNullOrBlank()) {
-            requestBuilder.header("Cookie", cookieHeader)
-        }
+            .build()
 
-        httpClient.newCall(requestBuilder.build()).execute().use { response ->
+        httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 return buildHttpErrorToast(fileName, response.code, startMs)
             }
@@ -305,11 +301,7 @@ internal class SmartBrowserViewModel(
 
     companion object {
         private val defaultBrowserHttpClient: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(45, TimeUnit.SECONDS)
-                .followRedirects(true)
-                .build()
+            browserHttpClient { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() }
         }
 
         fun factory(
