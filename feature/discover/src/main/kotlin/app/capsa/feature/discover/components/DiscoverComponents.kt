@@ -41,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
-import app.capsa.feature.discover.shortBadge
 
 @Composable
 internal fun DiscoverSearchBar(
@@ -171,7 +170,7 @@ internal fun CatalogGridCard(
                 author = item.authors.firstOrNull(),
                 coverLocalPath = null,
                 coverRemoteUrl = item.coverUrl,
-                formatBadge = item.mediaType.shortBadge(),
+                formatBadge = null,
                 modifier = Modifier.fillMaxWidth(),
             )
 

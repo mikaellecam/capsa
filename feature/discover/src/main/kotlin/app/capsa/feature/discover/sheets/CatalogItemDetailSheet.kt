@@ -42,7 +42,6 @@ import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
-import app.capsa.feature.discover.shortBadge
 import java.util.Locale
 
 @Composable
@@ -113,7 +112,7 @@ private fun CatalogItemSheetHeader(item: CatalogSearchItem) {
             author = item.authors.firstOrNull(),
             coverLocalPath = null,
             coverRemoteUrl = item.coverUrl,
-            formatBadge = item.mediaType.shortBadge(),
+            formatBadge = null,
             modifier = Modifier.width(96.dp),
         )
 

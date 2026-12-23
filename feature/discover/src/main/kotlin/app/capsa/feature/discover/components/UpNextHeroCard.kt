@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.Work
-import app.capsa.feature.discover.shortBadge
 
 @Composable
 internal fun UpNextHeroCard(
@@ -166,7 +165,7 @@ private fun UpNextCardBody(work: Work) {
             author = work.authors.firstOrNull(),
             coverLocalPath = work.coverLocalPath,
             coverRemoteUrl = work.coverRemoteUrl,
-            formatBadge = work.mediaType.shortBadge(),
+            formatBadge = null,
             modifier = Modifier.width(88.dp),
         )
 

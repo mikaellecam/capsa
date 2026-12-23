@@ -66,7 +66,7 @@ internal fun CatalogWishlistResultRow(
             author = item.authors.firstOrNull(),
             coverLocalPath = null,
             coverRemoteUrl = item.coverUrl,
-            formatBadge = item.mediaType.shortBadge(),
+            formatBadge = null,
             modifier = Modifier.width(52.dp),
         )
 
