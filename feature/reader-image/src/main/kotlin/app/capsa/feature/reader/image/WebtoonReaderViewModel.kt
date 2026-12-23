@@ -10,6 +10,7 @@ import app.capsa.core.model.MediaType
 import app.capsa.core.model.ReadingSession
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
+import app.capsa.core.model.computeResumeChapterIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,12 +69,7 @@ class WebtoonReaderViewModel(
                 latestChapters = chapters
                 if (!autoResumeApplied && chapters.isNotEmpty()) {
                     autoResumeApplied = true
-                    val resumeIdx = chapters.withIndex()
-                        .filter { it.value.lastReadAt != null }
-                        .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
-                        ?.index
-                        ?: chapters.indexOfFirst { !it.isRead }.takeIf { it >= 0 }
-                        ?: 0
+                    val resumeIdx = computeResumeChapterIndex(chapters)
                     _uiState.update { it.copy(activeChapterIndex = resumeIdx) }
                 }
                 recomputeDerivedState(forceScrollSync = false)
@@ -142,7 +138,8 @@ class WebtoonReaderViewModel(
         val realTiles = current.archiveSource?.webtoonTiles.orEmpty()
         val stripCount = resolveStripCount(realTiles.size)
 
-        val chapterChanged = activeChapter?.id != lastInitializedChapterId
+        // The saved page can only be restored once the file is open and its length is known.
+        val chapterChanged = stripCount > 0 && activeChapter?.id != lastInitializedChapterId
         val nextTargetStrip = if (chapterChanged) {
             lastInitializedChapterId = activeChapter?.id
             resolveSavedStripIndex(activeChapter, stripCount)
@@ -173,8 +170,9 @@ class WebtoonReaderViewModel(
         viewModelScope.launch { repository.markWorkStarted(workId) }
     }
 
-    fun onProgressChanged(currentStripIndex: Int, episodeProgress: Float) {
-        if (_uiState.value.stripCount <= 0) return
+    /** [syncToken] is the last restore request the list has carried out; until it is current, its strip is stale. */
+    fun onProgressChanged(currentStripIndex: Int, episodeProgress: Float, syncToken: Int) {
+        if (_uiState.value.stripCount <= 0 || syncToken != _uiState.value.scrollSyncToken) return
         if (initialProgressSnapshot == null) {
             initialProgressSnapshot = episodeProgress
         }
@@ -195,21 +193,16 @@ class WebtoonReaderViewModel(
             episodeProgress.coerceIn(0f, 1f)
         }
         val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Episode 1"
-        val shouldUpdateChapter = chapter != null &&
-            !chapter.isRead &&
-            (currentStripNumber > chapter.currentPage || reachedEnd || chapter.lastReadAt == null)
         val shouldUpdateWork = overallFraction > highWaterProgress
         if (shouldUpdateWork) {
             highWaterProgress = overallFraction
         }
-        if (!shouldUpdateChapter && !shouldUpdateWork) return
-
         viewModelScope.launch {
-            if (shouldUpdateChapter && chapter != null) {
+            if (chapter != null) {
                 repository.updateChapterProgress(
                     chapterId = chapter.id,
                     currentPage = currentStripNumber,
-                    isRead = reachedEnd,
+                    isRead = chapter.isRead || reachedEnd,
                     progressLocator = "strip:$currentStripNumber/$stripCount",
                 )
             }

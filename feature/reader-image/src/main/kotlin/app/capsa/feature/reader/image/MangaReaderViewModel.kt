@@ -11,6 +11,7 @@ import app.capsa.core.model.MediaType
 import app.capsa.core.model.ReadingSession
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
+import app.capsa.core.model.computeResumeChapterIndex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -70,12 +71,7 @@ class MangaReaderViewModel(
                 latestChapters = chapters
                 if (!autoResumeApplied && chapters.isNotEmpty()) {
                     autoResumeApplied = true
-                    val resumeIdx = chapters.withIndex()
-                        .filter { it.value.lastReadAt != null }
-                        .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
-                        ?.index
-                        ?: chapters.indexOfFirst { !it.isRead }.takeIf { it >= 0 }
-                        ?: 0
+                    val resumeIdx = computeResumeChapterIndex(chapters)
                     _uiState.update { it.copy(activeChapterIndex = resumeIdx) }
                 }
                 recomputeDerivedState(syncPager = false)
@@ -125,7 +121,8 @@ class MangaReaderViewModel(
         val totalPages = resolveTotalPages(current.archiveSource)
         val spreads = buildMangaSpreads(totalPages, current.prefs.layoutMode)
 
-        val chapterChanged = activeChapter?.id != lastInitializedChapterId
+        // The saved page can only be restored once the file is open and its length is known.
+        val chapterChanged = totalPages > 0 && activeChapter?.id != lastInitializedChapterId
         val nextPageZeroBased = if (chapterChanged) {
             lastInitializedChapterId = activeChapter?.id
             val restored = resolveSavedPageZeroBased(activeChapter, totalPages)
@@ -154,8 +151,10 @@ class MangaReaderViewModel(
         }
     }
 
-    fun onSpreadSettled(spreadIndex: Int) {
+    /** [syncToken] is the last restore request the pager has carried out; until it is current, its page is stale. */
+    fun onSpreadSettled(spreadIndex: Int, syncToken: Int) {
         val state = _uiState.value
+        if (syncToken != state.pagerSyncToken) return
         val spread = state.spreads.getOrNull(spreadIndex) ?: return
         val newPageIdx = spread.firstPageIndex
         if (spreadIndex > state.targetSpreadIndex) markStarted()
@@ -192,21 +191,16 @@ class MangaReaderViewModel(
             chapterFraction.coerceIn(0f, 1f)
         }
         val chapterLabel = chapter?.title ?: latestWork?.currentChapterLabel ?: "Chapter 1"
-        val shouldUpdateChapter = chapter != null &&
-            !chapter.isRead &&
-            (pageNumber > chapter.currentPage || pageNumber >= totalPages || chapter.lastReadAt == null)
         val shouldUpdateWork = overallFraction > highWaterProgress
         if (shouldUpdateWork) {
             highWaterProgress = overallFraction
         }
-        if (!shouldUpdateChapter && !shouldUpdateWork) return
-
         viewModelScope.launch {
-            if (shouldUpdateChapter && chapter != null) {
+            if (chapter != null) {
                 repository.updateChapterProgress(
                     chapterId = chapter.id,
                     currentPage = pageNumber,
-                    isRead = pageNumber >= totalPages,
+                    isRead = chapter.isRead || pageNumber >= totalPages,
                     progressLocator = "page:$pageNumber/$totalPages",
                 )
             }

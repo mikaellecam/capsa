@@ -129,13 +129,14 @@ internal class RoomWorkRepository(
                         ch.copy(
                             isRead = true,
                             currentPage = safePages,
-                            lastReadAt = now,
                             updatedAt = now,
                         )
                     } else {
                         ch.copy(
                             isRead = false,
                             currentPage = 0,
+                            // Reading resumes at the most recent chapter, so that is the first one left.
+                            lastReadAt = if (idx == readCount) now else ch.lastReadAt,
                             updatedAt = now,
                         )
                     }

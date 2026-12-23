@@ -18,8 +18,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,9 +63,15 @@ fun WebtoonReaderScreen(
 
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = uiState.targetStripIndex)
 
-    LaunchedEffect(uiState.scrollSyncToken) {
+    // Until the list reaches the restored strip, the strip it shows is not one the reader chose.
+    var syncedToken by remember { mutableIntStateOf(-1) }
+    val syncToken = uiState.scrollSyncToken
+    val syncTarget = uiState.targetStripIndex
+
+    LaunchedEffect(syncToken) {
         val maxIdx = (uiState.stripCount - 1).coerceAtLeast(0)
-        listState.scrollToItem(uiState.targetStripIndex.coerceIn(0, maxIdx))
+        listState.scrollToItem(syncTarget.coerceIn(0, maxIdx))
+        syncedToken = syncToken
     }
 
     LaunchedEffect(uiState.autoScrollPlaying, uiState.autoScrollSpeed, uiState.activeChapterId) {
@@ -92,8 +100,9 @@ fun WebtoonReaderScreen(
         uiState.activeChapterId,
         uiState.chapters.size,
         uiState.stripCount,
+        syncedToken,
     ) {
-        viewModel.onProgressChanged(currentStripIndex, episodeProgress)
+        viewModel.onProgressChanged(currentStripIndex, episodeProgress, syncedToken)
     }
 
     DisposableEffect(viewModel) {

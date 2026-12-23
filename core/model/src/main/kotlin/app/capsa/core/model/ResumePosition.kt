@@ -1,12 +1,13 @@
 package app.capsa.core.model
 
 /**
- * Single source of truth for picking which chapter "Continue Reading" opens across Library
- * and Book Details: prefers the first unread in-progress chapter, then the first unread chapter,
- * falling back to 0 when everything is read or the list is empty.
+ * Single source of truth for picking which chapter "Continue Reading" opens: the one that was open
+ * last, even when it is finished or earlier than others already read. A work that was never opened
+ * starts at its first unread chapter.
  */
-fun computeResumeChapterIndex(chapters: List<Chapter>): Int {
-    val inProgress = chapters.indexOfFirst { !it.isRead && it.currentPage > 0 }
-    if (inProgress >= 0) return inProgress
-    return chapters.indexOfFirst { !it.isRead }.takeIf { it >= 0 } ?: 0
-}
+fun computeResumeChapterIndex(chapters: List<Chapter>): Int =
+    chapters.withIndex()
+        .filter { it.value.lastReadAt != null }
+        .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
+        ?.index
+        ?: chapters.indexOfFirst { !it.isRead }.coerceAtLeast(0)

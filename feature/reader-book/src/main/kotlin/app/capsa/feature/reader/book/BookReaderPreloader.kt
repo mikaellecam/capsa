@@ -172,9 +172,13 @@ object BookReaderPreloader {
         workId: String,
         requestedChapterIndex: Int,
     ): PreloadedBookSession? {
-        if (requestedChapterIndex >= 0) return null
         val current = sessionRef.get() ?: return null
         if (current.work.id != workId) return null
+        if (requestedChapterIndex >= 0) {
+            // Reading from another chapter moves the resume position, so this session is out of date.
+            clear()
+            return null
+        }
         return if (sessionRef.compareAndSet(current, null)) current else null
     }
 

@@ -241,12 +241,12 @@ class WorkDetailsViewModel(
                 if (chapters.isEmpty() || !syncedEpubSources.add(epubSource.id)) return@collect
                 val localPath = epubSource.localCachePath ?: return@collect
                 delay(EPUB_BACKFILL_DELAY_MS)
-                syncEpubStructureAndBackfill(localPath, chapters)
+                syncEpubStructureAndBackfill(localPath)
             }
         }
     }
 
-    private suspend fun syncEpubStructureAndBackfill(localPath: String, chapters: List<Chapter>) {
+    private suspend fun syncEpubStructureAndBackfill(localPath: String) {
         val summaries = withContext(Dispatchers.IO) {
             EpubMetadataExtractor.extractChapterSummaries(File(localPath))
         }
@@ -254,6 +254,8 @@ class WorkDetailsViewModel(
         chapterParentMapFlow.value = summaries
             .mapNotNull { s -> s.parentIndex?.let { parent -> s.index to parent } }
             .toMap()
+        // Read after the slow parsing above, so pages turned meanwhile are not overwritten.
+        val chapters = repository.getChaptersForWork(workId)
         if (!chaptersNeedEpubBackfill(chapters)) return
         val now = System.currentTimeMillis()
         val updated = chapters.mapIndexedNotNull { idx, chapter ->

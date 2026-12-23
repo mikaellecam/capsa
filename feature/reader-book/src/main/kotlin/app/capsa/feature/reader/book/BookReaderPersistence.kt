@@ -76,30 +76,22 @@ internal object BookReaderPersistence {
         repository.upsertAnnotation(record)
     }
 
-    internal fun resolveAdvancedChapter(
+    /** Records where the reader is now, which may be earlier than before. A finished chapter stays finished. */
+    internal fun chapterAtPosition(
         chapter: Chapter,
-        unitLabel: String,
         safeIndex: Int,
         safePageNum: Int,
         safeTotal: Int,
         progress: Float,
         now: Long,
-    ): Chapter? {
-        if (chapter.isRead) return null
-        val advancing = safePageNum > chapter.currentPage ||
-            safePageNum >= safeTotal ||
-            chapter.lastReadAt == null
-        if (!advancing) return null
-        return chapter.copy(
-            title = unitLabel.ifBlank { chapter.title },
-            pageCount = safeTotal,
-            currentPage = safePageNum.coerceAtLeast(chapter.currentPage),
-            isRead = safePageNum >= safeTotal,
-            progressLocator = buildLocatorJson(safeIndex + 1, progress),
-            lastReadAt = now,
-            updatedAt = now,
-        )
-    }
+    ): Chapter = chapter.copy(
+        pageCount = safeTotal,
+        currentPage = safePageNum,
+        isRead = chapter.isRead || safePageNum >= safeTotal,
+        progressLocator = buildLocatorJson(safeIndex + 1, progress),
+        lastReadAt = now,
+        updatedAt = now,
+    )
 
     internal suspend fun saveLightweightProgress(
         repository: CapsaRepository,
@@ -112,21 +104,20 @@ internal object BookReaderPersistence {
         currentWorkProgress: Float,
         unitLabel: String,
     ): Chapter? {
-        if (progress > currentWorkProgress) {
-            repository.updateWorkProgress(workId, progress, unitLabel)
-        }
+        // The percentage never drops, but the chapter shown in the library follows the reader back.
+        val furthest = maxOf(progress, currentWorkProgress)
+        if (furthest > 0f) repository.updateWorkProgress(workId, furthest, unitLabel)
         if (chapter == null) return null
         val safeTotal = totalVirtualPages.coerceAtLeast(1)
         val safePageNum = (virtualPageIndex + 1).coerceIn(1, safeTotal)
-        val updated = resolveAdvancedChapter(
+        val updated = chapterAtPosition(
             chapter = chapter,
-            unitLabel = unitLabel,
             safeIndex = safeIndex,
             safePageNum = safePageNum,
             safeTotal = safeTotal,
             progress = progress,
             now = System.currentTimeMillis(),
-        ) ?: return null
+        )
         repository.upsertChapters(listOf(updated))
         return updated
     }
@@ -138,13 +129,18 @@ internal object BookReaderPersistence {
     ) = withContext(Dispatchers.IO) {
         if (dbChapters.isEmpty() || engine.chapters.isEmpty()) return@withContext
         val now = System.currentTimeMillis()
-        val updated = dbChapters.mapIndexedNotNull { idx, chapter ->
+        // Estimating takes a while, so do it before reading the rows again: pages turned meanwhile must survive.
+        val estimates = dbChapters.mapIndexed { idx, chapter ->
+            if (chapter.pageCount <= 1) engine.estimateChapterPageCount(idx).coerceAtLeast(1) else 1
+        }
+        val current = repository.getChaptersForWork(dbChapters.first().workId)
+        val updated = current.mapIndexedNotNull { idx, chapter ->
             val parsed = engine.chapters.getOrNull(idx) ?: return@mapIndexedNotNull null
             val needsTitle = chapter.title.startsWith("Chapter ", ignoreCase = true) &&
                 parsed.title != chapter.title
             val needsPageEstimate = chapter.pageCount <= 1
             val estimatedPages = if (needsPageEstimate) {
-                engine.estimateChapterPageCount(idx).coerceAtLeast(1)
+                estimates.getOrElse(idx) { 1 }
             } else {
                 chapter.pageCount
             }
@@ -179,8 +175,10 @@ internal object BookReaderPersistence {
         val progressToSave = state.overallProgressFraction
         val indexToSave = state.currentIndex
         val delta = (progressToSave - initialProgressFraction).coerceAtLeast(0.01f)
-        val safeTotalPages = state.totalVirtualPages.coerceAtLeast(1)
-        val safePageNum = (state.currentVirtualPage + 1).coerceIn(1, safeTotalPages)
+        val isPdf = state.activeContent is ActiveBookContent.Pdf
+        val safeTotalPages = (if (isPdf) state.totalUnits else state.totalVirtualPages).coerceAtLeast(1)
+        val pageIndex = if (isPdf) state.currentIndex else state.currentVirtualPage
+        val safePageNum = (pageIndex + 1).coerceIn(1, safeTotalPages)
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
@@ -188,9 +186,8 @@ internal object BookReaderPersistence {
                     repository.updateWorkProgress(workId, progressToSave, state.unitLabel)
                 }
                 val updatedChapter = matchingChapter?.let {
-                    resolveAdvancedChapter(
+                    chapterAtPosition(
                         chapter = it,
-                        unitLabel = state.unitLabel.ifBlank { it.title },
                         safeIndex = indexToSave,
                         safePageNum = safePageNum,
                         safeTotal = safeTotalPages,

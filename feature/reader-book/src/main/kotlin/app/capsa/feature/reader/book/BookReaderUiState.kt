@@ -401,28 +401,25 @@ internal fun resolveInitialBookResume(
     isPdf: Boolean,
 ): Pair<Int, Int> {
     val maxUnit = (totalUnits - 1).coerceAtLeast(0)
-    if (requestedChapterIndex >= 0) {
-        val safeIndex = requestedChapterIndex.coerceIn(0, maxUnit)
-        val chapter = dbChapters.getOrNull(safeIndex)
-        val hasSavedInProgressPage = chapter != null && !chapter.isRead && chapter.currentPage > 1
-        val pageOffset = if (!isPdf && hasSavedInProgressPage) chapter.currentPage - 1 else 0
-        return safeIndex to pageOffset
-    }
     if (isPdf) {
-        val latest = dbChapters.withIndex()
-            .filter { it.value.lastReadAt != null }
-            .maxWithOrNull(compareBy<IndexedValue<Chapter>> { it.value.lastReadAt }.thenBy { it.index })
-        val locatorPage = latest?.value?.progressLocator?.let(::extractChapterFromLocator)?.minus(1)
+        // A PDF is stored as one chapter, so a requested chapter says nothing about the page.
+        val saved = dbChapters.firstOrNull()?.takeIf { it.lastReadAt != null }
+        val savedPage = saved?.progressLocator?.let(::extractChapterFromLocator)?.minus(1)
         val progressFallback = ((work?.progressPercent ?: 0f) * maxUnit).toInt()
-        val resolvedPage = (locatorPage ?: latest?.index ?: progressFallback).coerceIn(0, maxUnit)
-        return resolvedPage to 0
+        return (savedPage ?: progressFallback).coerceIn(0, maxUnit) to 0
     }
-    if (dbChapters.isNotEmpty()) {
-        val safeIndex = computeResumeChapterIndex(dbChapters).coerceIn(0, maxUnit)
+    val resumeIndex = computeResumeChapterIndex(dbChapters)
+    if (requestedChapterIndex >= 0 && requestedChapterIndex != resumeIndex) {
+        val safeIndex = requestedChapterIndex.coerceIn(0, maxUnit)
         val chapter = dbChapters.getOrNull(safeIndex)
         val hasSavedInProgressPage = chapter != null && !chapter.isRead && chapter.currentPage > 1
         val pageOffset = if (hasSavedInProgressPage) chapter.currentPage - 1 else 0
         return safeIndex to pageOffset
+    }
+    if (dbChapters.isNotEmpty()) {
+        val safeIndex = resumeIndex.coerceIn(0, maxUnit)
+        val savedPage = dbChapters.getOrNull(safeIndex)?.currentPage ?: 0
+        return safeIndex to (savedPage - 1).coerceAtLeast(0)
     }
     val labelMatch = work?.currentChapterLabel?.takeIf { it.isNotBlank() }?.let { label ->
         dbChapters.indexOfFirst { it.title.equals(label, ignoreCase = true) }.takeIf { it >= 0 }

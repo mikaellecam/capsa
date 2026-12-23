@@ -224,7 +224,13 @@ internal class BookReaderViewModel(
         }
     }
 
+    /** A PDF is stored as one chapter covering all its pages. */
+    private fun storedChapterAt(index: Int, content: ActiveBookContent): Chapter? =
+        latestDbChapters.getOrNull(if (content is ActiveBookContent.Pdf) 0 else index)
+
     fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
+        // The previous chapter stays on screen while the next one loads; its pages must not count for the new one.
+        if (chapterLoadJob?.isActive == true) return
         val safeTotal = totalPages.coerceAtLeast(1)
         val safePage = pageIndex.coerceIn(0, safeTotal - 1)
         inChapterScrollFraction = if (safeTotal <= 1) {
@@ -344,7 +350,7 @@ internal class BookReaderViewModel(
             initialProgressFraction = initialProgressFraction,
             currentWorkProgress = highWaterProgress,
             mediaType = latestWork?.mediaType ?: MediaType.BOOK,
-            matchingChapter = latestDbChapters.getOrNull(state.currentIndex),
+            matchingChapter = storedChapterAt(state.currentIndex, state.activeContent),
             state = state,
         )
     }
@@ -590,9 +596,9 @@ internal class BookReaderViewModel(
                     val updated = BookReaderPersistence.saveLightweightProgress(
                         repository = repository,
                         workId = workId,
-                        chapter = latestDbChapters.getOrNull(safeIndex),
+                        chapter = storedChapterAt(safeIndex, content),
                         safeIndex = safeIndex,
-                        virtualPageIndex = 0,
+                        virtualPageIndex = safeIndex,
                         totalVirtualPages = totalUnits.coerceAtLeast(1),
                         progress = progress,
                         currentWorkProgress = prevHighWater,

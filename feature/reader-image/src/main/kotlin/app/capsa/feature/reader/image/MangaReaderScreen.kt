@@ -15,7 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,16 +57,22 @@ fun MangaReaderScreen(
         pageCount = { uiState.spreads.size.coerceAtLeast(1) },
     )
 
-    LaunchedEffect(uiState.pagerSyncToken, uiState.spreads.size) {
+    // Until the pager reaches the restored page, the page it shows is not one the reader chose.
+    var syncedToken by remember { mutableIntStateOf(-1) }
+    val syncToken = uiState.pagerSyncToken
+    val syncTarget = uiState.targetSpreadIndex
+
+    LaunchedEffect(syncToken, uiState.spreads.size) {
         val maxIdx = (uiState.spreads.size - 1).coerceAtLeast(0)
-        val target = uiState.targetSpreadIndex.coerceIn(0, maxIdx)
+        val target = syncTarget.coerceIn(0, maxIdx)
         if (pagerState.currentPage != target) {
             pagerState.scrollToPage(target)
         }
+        syncedToken = syncToken
     }
 
-    LaunchedEffect(pagerState.currentPage, uiState.spreads, uiState.activeChapterId) {
-        viewModel.onSpreadSettled(pagerState.currentPage)
+    LaunchedEffect(pagerState.currentPage, uiState.spreads, uiState.activeChapterId, syncedToken) {
+        viewModel.onSpreadSettled(pagerState.currentPage, syncedToken)
     }
 
     DisposableEffect(viewModel) {
