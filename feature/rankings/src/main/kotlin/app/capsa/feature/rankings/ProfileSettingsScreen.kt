@@ -208,7 +208,7 @@ fun ProfileSettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Rounded.Backup,
                         title = "Data, Trackers & Backup",
-                        subtitle = ".capsa.zip backup, WebDAV sync & CSV import",
+                        subtitle = ".capsa.zip backup & CSV import",
                         onClick = onOpenDataBackup,
                     )
                     SettingsRowDivider()

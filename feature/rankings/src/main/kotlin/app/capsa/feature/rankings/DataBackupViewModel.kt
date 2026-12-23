@@ -55,34 +55,18 @@ internal enum class BulkImportKind(
     ),
 }
 
-internal data class ProviderConfigTarget(
-    val id: String,
-    val name: String,
-    val fieldLabel: String,
-    val placeholder: String,
-    val helper: String,
-)
-
 internal data class DataBackupUiState(
     val worksCount: Int = 0,
     val collectionsCount: Int = 0,
     val sessionsCount: Int = 0,
     val isBusy: Boolean = false,
     val bannerState: BackupBannerState? = null,
-    val configuredProviders: Map<String, String> = mapOf(
-        "open_library" to "Public API · Zero login required",
-    ),
-    val activeConfigTarget: ProviderConfigTarget? = null,
     val dateStamp: String = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE),
 )
 
 private data class BackupControlState(
     val isBusy: Boolean = false,
     val bannerState: BackupBannerState? = null,
-    val configuredProviders: Map<String, String> = mapOf(
-        "open_library" to "Public API · Zero login required",
-    ),
-    val activeConfigTarget: ProviderConfigTarget? = null,
 )
 
 internal class DataBackupViewModel(
@@ -104,8 +88,6 @@ internal class DataBackupViewModel(
             sessionsCount = sessions.size,
             isBusy = control.isBusy,
             bannerState = control.bannerState,
-            configuredProviders = control.configuredProviders,
-            activeConfigTarget = control.activeConfigTarget,
             dateStamp = dateStamp,
         )
     }.stateIn(
@@ -207,42 +189,6 @@ internal class DataBackupViewModel(
                 )
             },
         )
-    }
-
-    fun openProviderConfig(target: ProviderConfigTarget) {
-        controls.update { it.copy(activeConfigTarget = target) }
-    }
-
-    fun dismissProviderConfig() {
-        controls.update { it.copy(activeConfigTarget = null) }
-    }
-
-    fun saveProviderConfig(target: ProviderConfigTarget, rawValue: String) {
-        val trimmed = rawValue.trim()
-        controls.update { state ->
-            if (trimmed.isBlank()) {
-                state.copy(activeConfigTarget = null)
-            } else {
-                state.copy(
-                    configuredProviders = state.configuredProviders + (target.id to trimmed),
-                    bannerState = BackupBannerState(
-                        isError = false,
-                        title = "${target.name} updated",
-                        detail = "Saved local configuration for ${target.name}.",
-                    ),
-                    activeConfigTarget = null,
-                )
-            }
-        }
-    }
-
-    fun disconnectProvider(targetId: String) {
-        controls.update { state ->
-            state.copy(
-                configuredProviders = state.configuredProviders - targetId,
-                activeConfigTarget = null,
-            )
-        }
     }
 
     private fun runBackupTask(

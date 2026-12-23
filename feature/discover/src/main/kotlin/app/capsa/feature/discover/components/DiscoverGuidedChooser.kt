@@ -65,7 +65,7 @@ internal fun DiscoverGuidedChooser(
                 modifier = Modifier.padding(bottom = 12.dp),
             )
             GuidedChoice(Icons.Rounded.Search, "Find a book or manga", onTrackBook)
-            GuidedChoice(Icons.Rounded.FolderOpen, "Add files or a server", onConnectSource)
+            GuidedChoice(Icons.Rounded.FolderOpen, "Add your own files", onConnectSource)
             GuidedChoice(Icons.Rounded.Language, "Browse the web", onBrowseImport)
         }
     }

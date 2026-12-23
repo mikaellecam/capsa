@@ -30,7 +30,6 @@ import app.capsa.feature.rankings.components.BulkImportersSectionCard
 import app.capsa.feature.rankings.components.ExternalTrackersSectionCard
 import app.capsa.feature.rankings.components.PortableBackupCard
 import app.capsa.feature.rankings.components.SyncProvidersSectionCard
-import app.capsa.feature.rankings.dialogs.ProviderConfigDialog
 
 @Composable
 fun DataTrackersBackupScreen(
@@ -122,17 +121,11 @@ fun DataTrackersBackupScreen(
             }
 
             item(key = "sync_section") {
-                SyncProvidersSectionCard(
-                    configuredProviders = uiState.configuredProviders,
-                    onSelectTarget = viewModel::openProviderConfig,
-                )
+                SyncProvidersSectionCard()
             }
 
             item(key = "trackers_section") {
-                ExternalTrackersSectionCard(
-                    configuredProviders = uiState.configuredProviders,
-                    onSelectTarget = viewModel::openProviderConfig,
-                )
+                ExternalTrackersSectionCard()
             }
 
             item(key = "importers_section") {
@@ -144,18 +137,5 @@ fun DataTrackersBackupScreen(
                 )
             }
         }
-    }
-
-    uiState.activeConfigTarget?.let { target ->
-        val canDisconnect = uiState.configuredProviders.containsKey(target.id) &&
-            target.id != "open_library"
-        ProviderConfigDialog(
-            target = target,
-            initialValue = uiState.configuredProviders[target.id].orEmpty(),
-            canDisconnect = canDisconnect,
-            onDismiss = viewModel::dismissProviderConfig,
-            onDisconnect = { viewModel.disconnectProvider(target.id) },
-            onSave = { value -> viewModel.saveProviderConfig(target, value) },
-        )
     }
 }

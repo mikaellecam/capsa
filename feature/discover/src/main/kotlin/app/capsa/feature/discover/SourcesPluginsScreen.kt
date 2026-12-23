@@ -18,12 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Extension
@@ -55,8 +52,6 @@ import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.feature.discover.components.QuickJsSandboxSection
 import app.capsa.feature.discover.components.SearchSitesContent
-import app.capsa.feature.discover.components.ServerConnectionCard
-import app.capsa.feature.discover.dialogs.ServerConfigDialog
 
 private val ImportableMimeTypes = arrayOf(
     "application/epub+zip",
@@ -68,7 +63,6 @@ private val ImportableMimeTypes = arrayOf(
 
 private enum class SourceStep {
     PICKER,
-    SERVERS,
     PLUGINS,
     SEARCH_SITES,
 }
@@ -106,7 +100,6 @@ fun SourcesPluginsScreen(
         SourcesPluginsTopHeader(
             title = when (step) {
                 SourceStep.PICKER -> "Sources"
-                SourceStep.SERVERS -> "Servers & OPDS"
                 SourceStep.PLUGINS -> "JS Plugins"
                 SourceStep.SEARCH_SITES -> "Search sites"
             },
@@ -127,7 +120,6 @@ fun SourcesPluginsScreen(
                 onDismissReport = viewModel::dismissSecurityReport,
                 onImportFile = { singleFileLauncher.launch(ImportableMimeTypes) },
                 onMountFolder = { folderLauncher.launch(null) },
-                onOpenServers = { step = SourceStep.SERVERS },
                 onOpenPlugins = { step = SourceStep.PLUGINS },
                 onOpenSearchSites = { step = SourceStep.SEARCH_SITES },
             )
@@ -137,23 +129,6 @@ fun SourcesPluginsScreen(
                 onAdd = viewModel::addSearchSite,
                 onRemove = viewModel::removeSearchSite,
             )
-            SourceStep.SERVERS -> LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "opds_header") {
-                    OpdsSectionHeader(onAddOpds = viewModel::openAddCustomOpdsDialog)
-                }
-                items(uiState.serverConnections, key = { it.id }) { server ->
-                    ServerConnectionCard(
-                        server = server,
-                        onConfigure = { viewModel.openConfigureServerDialog(server) },
-                    )
-                }
-            }
             SourceStep.PLUGINS -> LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -167,18 +142,6 @@ fun SourcesPluginsScreen(
             }
         }
     }
-
-    uiState.editingServer?.let { server ->
-        ServerConfigDialog(
-            server = server,
-            serverUrlDraft = uiState.serverUrlDraft,
-            serverTestStatus = uiState.serverTestStatus,
-            isTestingServer = uiState.isTestingServer,
-            onUrlDraftChange = viewModel::onServerUrlDraftChange,
-            onSaveAndTest = viewModel::saveAndTestServer,
-            onDismiss = viewModel::dismissServerDialog,
-        )
-    }
 }
 
 @Composable
@@ -187,7 +150,6 @@ private fun SourceTypePickerContent(
     onDismissReport: () -> Unit,
     onImportFile: () -> Unit,
     onMountFolder: () -> Unit,
-    onOpenServers: () -> Unit,
     onOpenPlugins: () -> Unit,
     onOpenSearchSites: () -> Unit,
 ) {
@@ -240,8 +202,8 @@ private fun SourceTypePickerContent(
             SourceTypeRow(
                 icon = Icons.Rounded.Dns,
                 title = "Server or OPDS Feed",
-                subtitle = "Connect Kavita, Komga, or a custom feed",
-                onClick = onOpenServers,
+                subtitle = "Kavita, Komga, Suwayomi & OPDS catalogs",
+                onClick = null,
             )
         }
 
@@ -265,12 +227,13 @@ private fun SourceTypePickerContent(
     }
 }
 
+/** A row without [onClick] is a source type that is planned but not built yet. */
 @Composable
 private fun SourceTypeRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val colors = LocalCapsaColors.current
     val shape = RoundedCornerShape(16.dp)
@@ -281,7 +244,7 @@ private fun SourceTypeRow(
             .clip(shape)
             .background(colors.surface)
             .border(1.dp, colors.border, shape)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -317,12 +280,20 @@ private fun SourceTypeRow(
             )
         }
 
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = colors.muted,
-            modifier = Modifier.size(20.dp),
-        )
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = colors.muted,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            Text(
+                text = "Coming soon",
+                color = colors.muted,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
     }
 }
 
@@ -359,44 +330,5 @@ private fun SourcesPluginsTopHeader(
                 letterSpacing = (-0.4).sp,
             ),
         )
-    }
-}
-
-@Composable
-private fun OpdsSectionHeader(onAddOpds: () -> Unit) {
-    val colors = LocalCapsaColors.current
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "OPDS & SELF-HOSTED SERVERS",
-            color = colors.muted,
-            style = MaterialTheme.typography.labelMedium,
-        )
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.surfaceHigh)
-                .border(0.75.dp, colors.border, CircleShape)
-                .clickable(onClick = onAddOpds)
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = null,
-                tint = colors.onSurface,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(
-                text = "Add OPDS",
-                color = colors.onSurface,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            )
-        }
     }
 }

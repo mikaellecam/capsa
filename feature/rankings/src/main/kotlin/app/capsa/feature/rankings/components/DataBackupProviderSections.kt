@@ -33,103 +33,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.feature.rankings.BulkImportKind
-import app.capsa.feature.rankings.ProviderConfigTarget
 
-internal val SyncProviderTargets = listOf(
-    ProviderConfigTarget(
-        id = "webdav",
-        name = "WebDAV",
-        fieldLabel = "WebDAV Endpoint URL",
-        placeholder = "https://cloud.example.com/remote.php/dav/files/user/Capsa/",
-        helper = "Sync .capsa.zip snapshots with Nextcloud, Koofr, or any WebDAV server.",
-    ),
-    ProviderConfigTarget(
-        id = "s3_r2",
-        name = "S3 / Cloudflare R2",
-        fieldLabel = "Bucket & Endpoint",
-        placeholder = "s3://my-capsa-vault (r2.cloudflarestorage.com)",
-        helper = "Zero-server encrypted object sync using your own S3-compatible bucket.",
-    ),
-    ProviderConfigTarget(
-        id = "syncthing",
-        name = "Syncthing Folder",
-        fieldLabel = "Shared Local Folder Path",
-        placeholder = "/storage/emulated/0/Sync/CapsaVault",
-        helper = "Peer-to-peer local folder mirror with zero cloud intermediary.",
-    ),
+private data class Provider(
+    val icon: ImageVector,
+    val name: String,
+    val description: String,
+    /** False for providers that are planned but not built yet. */
+    val isActive: Boolean = false,
 )
 
-internal val TrackerProviderTargets = listOf(
-    ProviderConfigTarget(
-        id = "anilist",
-        name = "AniList",
-        fieldLabel = "AniList Username / OAuth Handle",
-        placeholder = "@reader_handle",
-        helper = "Two-way chapter progress & score sync for Manga and Webtoons.",
-    ),
-    ProviderConfigTarget(
-        id = "hardcover",
-        name = "Hardcover",
-        fieldLabel = "Hardcover API Token",
-        placeholder = "Bearer token from hardcover.app/account/api",
-        helper = "Track books, reading dates, and personal lists.",
-    ),
-    ProviderConfigTarget(
-        id = "mal",
-        name = "MyAnimeList",
-        fieldLabel = "MAL Username",
-        placeholder = "mal_username",
-        helper = "Sync manga chapter counts and 10-point scores.",
-    ),
-    ProviderConfigTarget(
-        id = "open_library",
-        name = "Open Library",
-        fieldLabel = "Open Library Account (Optional)",
-        placeholder = "Public API · Zero login required",
-        helper = "Free open book metadata, covers, and ISBN lookup.",
-    ),
+private val SyncProviders = listOf(
+    Provider(Icons.Rounded.CloudSync, "WebDAV", "Sync with Nextcloud, Koofr, or any WebDAV server."),
+    Provider(Icons.Rounded.Storage, "S3 / Cloudflare R2", "Sync with your own S3-compatible bucket."),
+    Provider(Icons.Rounded.FolderShared, "Syncthing Folder", "Mirror a local folder between your devices."),
+)
+
+private val TrackerProviders = listOf(
+    Provider(Icons.Rounded.Link, "AniList", "Chapter progress & score sync for manga and webtoons."),
+    Provider(Icons.Rounded.Link, "Hardcover", "Track books, reading dates, and personal lists."),
+    Provider(Icons.Rounded.Link, "MyAnimeList", "Sync manga chapter counts and 10-point scores."),
+    Provider(Icons.Rounded.Link, "Open Library", "Public book catalog · No login required", isActive = true),
 )
 
 @Composable
-internal fun SyncProvidersSectionCard(
-    configuredProviders: Map<String, String>,
-    onSelectTarget: (ProviderConfigTarget) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ProviderGroupCard(
-        header = "SERVERLESS SYNC",
-        targets = SyncProviderTargets,
-        configuredProviders = configuredProviders,
-        activeLabel = "Configured",
-        inactiveLabel = "Set up",
-        iconForTarget = { target ->
-            when (target.id) {
-                "webdav" -> Icons.Rounded.CloudSync
-                "s3_r2" -> Icons.Rounded.Storage
-                else -> Icons.Rounded.FolderShared
-            }
-        },
-        onSelectTarget = onSelectTarget,
-        modifier = modifier,
-    )
+internal fun SyncProvidersSectionCard(modifier: Modifier = Modifier) {
+    ProviderGroupCard(header = "SERVERLESS SYNC", providers = SyncProviders, modifier = modifier)
 }
 
 @Composable
-internal fun ExternalTrackersSectionCard(
-    configuredProviders: Map<String, String>,
-    onSelectTarget: (ProviderConfigTarget) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    ProviderGroupCard(
-        header = "EXTERNAL TRACKERS",
-        targets = TrackerProviderTargets,
-        configuredProviders = configuredProviders,
-        activeLabel = "Active",
-        inactiveLabel = "Connect",
-        iconForTarget = { Icons.Rounded.Link },
-        onSelectTarget = onSelectTarget,
-        modifier = modifier,
-    )
+internal fun ExternalTrackersSectionCard(modifier: Modifier = Modifier) {
+    ProviderGroupCard(header = "EXTERNAL TRACKERS", providers = TrackerProviders, modifier = modifier)
 }
 
 @Composable
@@ -179,12 +112,7 @@ internal fun BulkImportersSectionCard(
 @Composable
 private fun ProviderGroupCard(
     header: String,
-    targets: List<ProviderConfigTarget>,
-    configuredProviders: Map<String, String>,
-    activeLabel: String,
-    inactiveLabel: String,
-    iconForTarget: (ProviderConfigTarget) -> ImageVector,
-    onSelectTarget: (ProviderConfigTarget) -> Unit,
+    providers: List<Provider>,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -205,17 +133,16 @@ private fun ProviderGroupCard(
                 .background(colors.surface)
                 .border(1.dp, colors.border, RoundedCornerShape(16.dp)),
         ) {
-            targets.forEachIndexed { idx, target ->
-                val savedValue = configuredProviders[target.id]
+            providers.forEachIndexed { idx, provider ->
                 ProviderRow(
-                    icon = iconForTarget(target),
-                    title = target.name,
-                    subtitle = savedValue ?: target.helper,
-                    statusLabel = if (savedValue != null) activeLabel else inactiveLabel,
-                    isActive = savedValue != null,
-                    onClick = { onSelectTarget(target) },
+                    icon = provider.icon,
+                    title = provider.name,
+                    subtitle = provider.description,
+                    statusLabel = if (provider.isActive) "Active" else "Coming soon",
+                    isActive = provider.isActive,
+                    onClick = null,
                 )
-                if (idx < targets.lastIndex) {
+                if (idx < providers.lastIndex) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 58.dp),
                         color = colors.border,
@@ -234,13 +161,13 @@ private fun ProviderRow(
     subtitle: String,
     statusLabel: String,
     isActive: Boolean,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
 ) {
     val colors = LocalCapsaColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -309,11 +236,13 @@ private fun ProviderRow(
             )
         }
 
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = colors.muted,
-            modifier = Modifier.size(18.dp),
-        )
+        if (onClick != null) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = colors.muted,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
