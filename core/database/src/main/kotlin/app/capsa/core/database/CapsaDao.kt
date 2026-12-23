@@ -48,10 +48,15 @@ interface WorkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertWorks(works: List<WorkEntity>)
 
+    /** Any progress means the book was started, so it also leaves the not-started statuses. */
     @Query(
         """
         UPDATE works
         SET progressPercent = :progressPercent,
+            status = CASE
+                WHEN :progressPercent > 0 AND status IN ('PLAN_TO_READ', 'UNTRACKED') THEN 'READING'
+                ELSE status
+            END,
             currentChapterLabel = COALESCE(:chapterLabel, currentChapterLabel),
             startedAt = COALESCE(startedAt, :nowMs),
             lastReadAt = :nowMs,

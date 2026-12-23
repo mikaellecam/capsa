@@ -7,7 +7,6 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.Chapter
 import app.capsa.core.model.FileFormat
 import app.capsa.core.model.FindingSeverity
-import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityFinding
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
@@ -128,10 +127,6 @@ private suspend fun persistLinkedSource(
             now = now,
         )
         repository.upsertChapters(chaptersToInsert)
-    }
-
-    if (work.status == ReadingStatus.PLAN_TO_READ) {
-        repository.updateWorkStatus(work.id, ReadingStatus.READING)
     }
 }
 

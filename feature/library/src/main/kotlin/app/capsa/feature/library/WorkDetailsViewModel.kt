@@ -96,7 +96,7 @@ class WorkDetailsViewModel(
     fun toggleNextReads() {
         val current = uiState.value.work ?: return
         val nextStatus = if (current.status == ReadingStatus.PLAN_TO_READ) {
-            ReadingStatus.READING
+            current.statusOffNextReads()
         } else {
             ReadingStatus.PLAN_TO_READ
         }

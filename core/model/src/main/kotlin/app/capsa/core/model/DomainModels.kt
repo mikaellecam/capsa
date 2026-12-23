@@ -93,6 +93,10 @@ data class Work(
     /** Only a planned book without a file stays out of the library; Next Reads lists it. */
     fun isInLibrary(workIdsWithFile: Set<String>): Boolean =
         status != ReadingStatus.PLAN_TO_READ || id in workIdsWithFile
+
+    /** The status a book gets when it is taken off Next Reads. */
+    fun statusOffNextReads(): ReadingStatus =
+        if (progressPercent > 0f) ReadingStatus.READING else ReadingStatus.UNTRACKED
 }
 
 @Serializable

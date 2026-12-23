@@ -173,7 +173,7 @@ class LocalFileImporter(
             description = extracted.description,
             tags = extracted.tags,
             coverLocalPath = extracted.coverLocalPath,
-            status = ReadingStatus.READING,
+            status = ReadingStatus.PLAN_TO_READ,
             progressPercent = 0f,
             currentChapterLabel = extracted.initialChapterLabel,
             externalSourceLabel = "Local Storage",

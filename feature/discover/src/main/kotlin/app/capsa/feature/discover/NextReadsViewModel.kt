@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.MediaType
-import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.Work
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -83,7 +82,7 @@ internal class NextReadsViewModel(
             if (repository.getSourcesForWork(workId).isEmpty()) {
                 repository.softDeleteWork(workId)
             } else {
-                repository.updateWorkStatus(workId, ReadingStatus.READING)
+                repository.getWork(workId)?.let { repository.updateWorkStatus(workId, it.statusOffNextReads()) }
             }
         }
     }
