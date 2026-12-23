@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -208,22 +209,19 @@ internal class DataBackupViewModel(
         }
     }
 
-    private suspend fun importBulkPayload(kind: BulkImportKind, bytes: ByteArray): String =
-        when (kind) {
-            BulkImportKind.GOODREADS_CSV,
-            BulkImportKind.STORYGRAPH_CSV,
-            -> {
-                val source = if (kind == BulkImportKind.GOODREADS_CSV) "Goodreads" else "StoryGraph"
-                val importedWorks = parseBookCsvToWorks(bytes.toString(Charsets.UTF_8), source)
-                importedWorks.forEach { repository.upsertWork(it) }
-                "Imported ${importedWorks.size} book(s) from ${kind.title}."
-            }
-            BulkImportKind.MAL_XML -> {
-                val importedManga = parseMalXmlToWorks(bytes.toString(Charsets.UTF_8))
-                importedManga.forEach { repository.upsertWork(it) }
-                "Imported ${importedManga.size} manga title(s) from MAL XML."
-            }
+    private suspend fun importBulkPayload(kind: BulkImportKind, bytes: ByteArray): String {
+        val text = bytes.toString(Charsets.UTF_8)
+        val imported = when (kind) {
+            BulkImportKind.GOODREADS_CSV -> parseBookCsvToWorks(text, "Goodreads")
+            BulkImportKind.STORYGRAPH_CSV -> parseBookCsvToWorks(text, "StoryGraph")
+            BulkImportKind.MAL_XML -> parseMalXmlToWorks(text)
         }
+        val newWorks = selectNewWorks(imported, existing = repository.observeAllWorks().first())
+        newWorks.forEach { repository.upsertWork(it) }
+        val skippedCount = imported.size - newWorks.size
+        return "Added ${newWorks.size} title(s) from ${kind.title}." +
+            if (skippedCount > 0) " Skipped $skippedCount already in your library." else ""
+    }
 
     private fun restoreDetail(summary: RestoreSummary): String = buildString {
         append("Restored ${summary.booksRestored} of ${summary.booksInBackup} book(s).")

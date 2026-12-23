@@ -11,6 +11,8 @@ import java.util.zip.ZipInputStream
 
 internal const val MAX_RESTORE_BYTES = 64 * 1024 * 1024
 
+private const val BYTE_ORDER_MARK = '\uFEFF'
+private val WhitespaceRegex = Regex("\\s+")
 private val ZipMagicHeader = listOf<Byte>(0x50, 0x4B, 0x03, 0x04)
 
 internal fun readBoundedBytes(input: InputStream, maxBytes: Int): ByteArray {
@@ -61,16 +63,35 @@ internal fun extractBackupJsonFromBytes(rawBytes: ByteArray): String {
 }
 
 internal fun parseBookCsvToWorks(csvText: String, sourceLabel: String): List<Work> {
-    val lines = csvText.lineSequence().filter { it.isNotBlank() }.toList()
-    if (lines.size < 2) return emptyList()
+    val records = parseCsvRecords(csvText)
+    if (records.size < 2) return emptyList()
 
-    val headers = splitCsvLine(lines.first()).map { it.trim().lowercase(Locale.ROOT) }
+    val headers = records.first().map { it.trim().lowercase(Locale.ROOT) }
     val columns = resolveCsvColumns(headers)
 
-    return lines.drop(1).mapNotNull { line ->
-        parseCsvWorkRow(splitCsvLine(line), columns, sourceLabel)
-    }
+    return records.drop(1).mapNotNull { parseCsvWorkRow(it, columns, sourceLabel) }
 }
+
+/**
+ * Drops the [imported] works that are already in [existing] or appear earlier in the file. Works match on title and
+ * first author, or on title alone when either has no author. Books and comics never match each other.
+ */
+internal fun selectNewWorks(imported: List<Work>, existing: List<Work>): List<Work> {
+    val authorsByTitle = HashMap<Pair<Boolean, String>, MutableSet<String>>()
+    fun addIfNew(work: Work): Boolean {
+        val author = comparisonKey(work.authors.firstOrNull().orEmpty())
+        val title = (work.mediaType == MediaType.BOOK) to comparisonKey(work.title)
+        val known = authorsByTitle.getOrPut(title) { HashSet() }
+        val isNew = known.isEmpty() || (author.isNotEmpty() && "" !in known && author !in known)
+        known += author
+        return isNew
+    }
+    existing.forEach(::addIfNew)
+    return imported.filter(::addIfNew)
+}
+
+private fun comparisonKey(text: String): String =
+    text.trim().lowercase(Locale.ROOT).replace(WhitespaceRegex, " ")
 
 internal fun parseMalXmlToWorks(xmlText: String): List<Work> {
     val blockRegex = Regex(
@@ -199,34 +220,44 @@ private fun parseMalStatus(statusText: String): ReadingStatus =
         else -> ReadingStatus.PLAN_TO_READ
     }
 
-private fun splitCsvLine(line: String): List<String> {
-    val result = mutableListOf<String>()
-    val current = StringBuilder()
+/** Splits CSV text into records. Quoted fields, such as reviews, may contain commas and line breaks. */
+private fun parseCsvRecords(text: String): List<List<String>> {
+    val records = mutableListOf<List<String>>()
+    var fields = mutableListOf<String>()
+    val field = StringBuilder()
     var inQuotes = false
-    var i = 0
-    while (i < line.length) {
-        val c = line[i]
+
+    fun endField() {
+        fields += field.toString()
+        field.setLength(0)
+    }
+
+    fun endRecord() {
+        endField()
+        if (fields.any { it.isNotBlank() }) records += fields
+        fields = mutableListOf()
+    }
+
+    var i = if (text.startsWith(BYTE_ORDER_MARK)) 1 else 0
+    while (i < text.length) {
+        val c = text[i]
         when {
-            isEscapedQuote(line, i, inQuotes) -> {
-                current.append('"')
+            inQuotes && c == '"' && text.getOrNull(i + 1) == '"' -> {
+                field.append('"')
                 i++
             }
-            c == '"' -> inQuotes = !inQuotes
-            c == ',' && !inQuotes -> {
-                result.add(current.toString())
-                current.setLength(0)
-            }
-            else -> current.append(c)
+            inQuotes && c == '"' -> inQuotes = false
+            inQuotes -> field.append(c)
+            // A quote in the middle of a field is ordinary text, so it cannot swallow the records after it.
+            c == '"' && field.isEmpty() -> inQuotes = true
+            c == ',' -> endField()
+            c == '\n' || c == '\r' -> endRecord()
+            else -> field.append(c)
         }
         i++
     }
-    result.add(current.toString())
-    return result
-}
-
-private fun isEscapedQuote(line: String, index: Int, inQuotes: Boolean): Boolean {
-    if (!inQuotes || line[index] != '"') return false
-    return index + 1 < line.length && line[index + 1] == '"'
+    endRecord()
+    return records
 }
 
 private fun isZipHeader(rawBytes: ByteArray): Boolean =
