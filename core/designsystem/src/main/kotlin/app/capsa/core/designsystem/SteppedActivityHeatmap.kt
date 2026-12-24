@@ -29,6 +29,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Thirteen weeks at this size just fill a narrow phone, and each day stays large enough to tap. */
+private val HeatmapCellSize = 18.dp
+
 @Composable
 fun SteppedActivityHeatmap(
     dailyMinutes: List<Int>,
@@ -106,7 +109,7 @@ private fun HeatmapWeekColumn(
                     onCellClick = onCellClick,
                 )
             } else {
-                Spacer(modifier = Modifier.size(12.dp))
+                Spacer(modifier = Modifier.size(HeatmapCellSize))
             }
         }
     }
@@ -139,7 +142,7 @@ private fun HeatmapDayCell(
 
     Box(
         modifier = Modifier
-            .size(12.dp)
+            .size(HeatmapCellSize)
             .clip(cellShape)
             .background(steps[level])
             .then(borderModifier)

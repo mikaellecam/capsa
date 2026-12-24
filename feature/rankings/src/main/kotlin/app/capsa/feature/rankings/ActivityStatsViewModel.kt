@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,12 +35,13 @@ internal data class ActivityStatsUiState(
     val heatmapDailyMinutes: List<Int> = emptyList(),
     val metrics: ReadingMetricsSummary = ReadingMetricsSummary(),
     val currentlyReadingCount: Int = 0,
+    val sessionsTitle: String = "Recent Sessions",
     val totalSessionCount: Int = 0,
     val recentSessions: List<SessionRowItem> = emptyList(),
 )
 
 internal class ActivityStatsViewModel(
-    repository: CapsaRepository,
+    private val repository: CapsaRepository,
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
@@ -53,12 +55,14 @@ internal class ActivityStatsViewModel(
     val uiState: StateFlow<ActivityStatsUiState> = combine(
         repository.observeReadingSessions(),
         repository.observeAllWorks(),
+        repository.observeVolumeLabels(),
         selectedTimeframe,
         selectedHeatmapIndex,
-    ) { sessions, works, timeframe, heatmapIndex ->
+    ) { sessions, works, volumeLabels, timeframe, heatmapIndex ->
         buildUiState(
             sessions = sessions,
             works = works,
+            volumeLabels = volumeLabels,
             timeframe = timeframe,
             heatmapIndex = heatmapIndex,
         )
@@ -77,9 +81,14 @@ internal class ActivityStatsViewModel(
         selectedHeatmapIndex.value = index
     }
 
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch { repository.deleteSession(sessionId) }
+    }
+
     private fun buildUiState(
         sessions: List<ReadingSession>,
         works: List<Work>,
+        volumeLabels: Map<String, String>,
         timeframe: StatsTimeframe,
         heatmapIndex: Int?,
     ): ActivityStatsUiState {
@@ -107,10 +116,14 @@ internal class ActivityStatsViewModel(
             "Last ${timeframe.days} days · tap any day to inspect"
         }
 
-        val recentSessions = sessions
-            .sortedByDescending { it.endedAt }
-            .take(15)
-            .map { session -> mapSessionRow(session, worksById) }
+        val shownSessions = if (selectedBucket != null) {
+            sessions.filter { Instant.ofEpochMilli(it.endedAt).atZone(zone).toLocalDate() == selectedBucket.date }
+        } else {
+            sessions
+        }.sortedByDescending { it.endedAt }
+        val sessionRows = shownSessions
+            .take(if (selectedBucket != null) shownSessions.size else RECENT_SESSION_COUNT)
+            .map { session -> mapSessionRow(session, worksById, volumeLabels) }
 
         return ActivityStatsUiState(
             yearLabel = "${today.year}",
@@ -120,23 +133,26 @@ internal class ActivityStatsViewModel(
             heatmapDailyMinutes = heatmapBuckets.map { it.minutes },
             metrics = metrics,
             currentlyReadingCount = works.count { it.status == ReadingStatus.READING },
-            totalSessionCount = sessions.size,
-            recentSessions = recentSessions,
+            sessionsTitle = selectedBucket?.let { "Sessions on ${it.date.format(dateFormatter)}" } ?: "Recent Sessions",
+            totalSessionCount = shownSessions.size,
+            recentSessions = sessionRows,
         )
     }
 
     private fun mapSessionRow(
         session: ReadingSession,
         worksById: Map<String, Work>,
+        volumeLabels: Map<String, String>,
     ): SessionRowItem {
         val workTitle = worksById[session.workId]?.title ?: "Library Work"
+        val volumeSuffix = volumeLabels[session.workId]?.let { " · $it" }.orEmpty()
         val dateLabel = Instant.ofEpochMilli(session.endedAt)
             .atZone(zone)
             .format(sessionTimeFormatter)
         val durationMins = ((session.durationSeconds + 30L) / 60L).toInt().coerceAtLeast(1)
         return SessionRowItem(
             id = session.id,
-            workTitle = workTitle,
+            workTitle = workTitle + volumeSuffix,
             subtitle = "$dateLabel · ${session.mediaType.name}",
             durationLabel = formatDurationMinutes(durationMins),
             progressLabel = sessionProgressLabel(session),
@@ -144,6 +160,8 @@ internal class ActivityStatsViewModel(
     }
 
     companion object {
+        private const val RECENT_SESSION_COUNT = 15
+
         fun factory(repository: CapsaRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")

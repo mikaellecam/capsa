@@ -18,6 +18,7 @@ interface ReaderContentRepository {
     suspend fun upsertChapters(chapters: List<Chapter>)
     suspend fun upsertAnnotation(annotation: Annotation)
     suspend fun recordSession(session: ReadingSession)
+    suspend fun deleteSession(sessionId: String)
     suspend fun softDeleteAnnotation(annotationId: String)
     suspend fun updateChapterProgress(
         chapterId: String,
@@ -73,6 +74,10 @@ internal class RoomReaderContentRepository(
 
     override suspend fun recordSession(session: ReadingSession) {
         sessionDao.insertSession(session.toEntity())
+    }
+
+    override suspend fun deleteSession(sessionId: String) {
+        sessionDao.deleteSession(sessionId)
     }
 
     override suspend fun softDeleteAnnotation(annotationId: String) {

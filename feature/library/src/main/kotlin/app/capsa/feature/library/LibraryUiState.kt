@@ -26,6 +26,7 @@ data class LibraryUiState(
     val activeCollectionWorkIds: Set<String> = emptySet(),
     val activeSecurityReport: SecurityReport? = null,
     val lastImportedWorkId: String? = null,
+    val volumeLabels: Map<String, String> = emptyMap(),
 ) {
     val isInCollectionView: Boolean
         get() = activeCollectionId != null

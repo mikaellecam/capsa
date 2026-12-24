@@ -56,10 +56,15 @@ class LibraryViewModel(
     }.conflate().flowOn(Dispatchers.Default)
 
     // The search field must echo each keystroke at once, or fast typing would lose characters.
-    val uiState: StateFlow<LibraryUiState> = combine(contentFlow, controls) { content, control ->
+    val uiState: StateFlow<LibraryUiState> = combine(
+        contentFlow,
+        controls,
+        repository.observeVolumeLabels(),
+    ) { content, control, volumeLabels ->
         content.copy(
             searchExpanded = control.searchExpanded,
             searchQuery = control.searchQuery,
+            volumeLabels = volumeLabels,
         )
     }.stateIn(
         scope = viewModelScope,

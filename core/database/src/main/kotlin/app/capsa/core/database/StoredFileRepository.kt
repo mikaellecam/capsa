@@ -5,9 +5,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+/** Chapter 1 is left out: it is also what a comic without any number gets. */
+internal fun volumeLabel(volume: Float?, number: Float?): String? = listOfNotNull(
+    volume?.let { "Vol. ${it.toString().removeSuffix(".0")}" },
+    number?.takeIf { it != 1f }?.let { "Ch. ${it.toString().removeSuffix(".0")}" },
+).joinToString(" · ").ifEmpty { null }
+
 interface StoredFileRepository {
     /** Works with a file on the device. They belong in the library even while planned. */
     fun observeWorkIdsWithFile(): Flow<Set<String>>
+
+    /** Work id to "Vol. 2" or "Ch. 14", for comics that would otherwise all show the same series title. */
+    fun observeVolumeLabels(): Flow<Map<String, String>>
 
     /** Sources with a stored file whose work is still in the library. */
     suspend fun getLiveFileSources(): List<WorkSource>
@@ -23,9 +32,15 @@ internal class RoomStoredFileRepository(
     database: CapsaDatabase,
 ) : StoredFileRepository {
     private val sourceDao = database.workSourceDao()
+    private val chapterDao = database.chapterDao()
 
     override fun observeWorkIdsWithFile(): Flow<Set<String>> =
         sourceDao.observeWorkIdsWithFile().map { it.toSet() }.distinctUntilChanged()
+
+    override fun observeVolumeLabels(): Flow<Map<String, String>> =
+        chapterDao.observeSeriesPositions().map { rows ->
+            rows.mapNotNull { row -> volumeLabel(row.volume, row.number)?.let { row.workId to it } }.toMap()
+        }.distinctUntilChanged()
 
     override suspend fun getLiveFileSources(): List<WorkSource> =
         sourceDao.getLiveFileSources().map { it.toDomain() }

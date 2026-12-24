@@ -173,8 +173,21 @@ interface WorkSourceDao {
     suspend fun softDeleteSource(sourceId: String, deletedAt: Long)
 }
 
+/** Where a single-file comic sits in its series. */
+data class SeriesPositionRow(val workId: String, val volume: Float?, val number: Float?)
+
 @Dao
 interface ChapterDao {
+    @Query(
+        """
+        SELECT c.workId AS workId, MAX(c.volume) AS volume, MAX(c.number) AS number FROM chapters c
+        JOIN works w ON w.id = c.workId
+        WHERE w.mediaType != 'BOOK'
+        GROUP BY c.workId HAVING COUNT(*) = 1
+        """,
+    )
+    fun observeSeriesPositions(): Flow<List<SeriesPositionRow>>
+
     @Query(
         """
         SELECT * FROM chapters
@@ -359,4 +372,7 @@ interface ReadingSessionDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSessions(sessions: List<ReadingSessionEntity>)
+
+    @Query("DELETE FROM reading_sessions WHERE id = :sessionId")
+    suspend fun deleteSession(sessionId: String)
 }

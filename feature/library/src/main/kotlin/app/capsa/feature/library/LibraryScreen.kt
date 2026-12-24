@@ -514,6 +514,7 @@ private fun LazyGridScope.libraryCollectionSection(
     } else {
         draggableShelfItems(
             items = displayedItems,
+            volumeLabels = uiState.volumeLabels,
             dragState = dragState,
             onOpenCollection = { onOpenCollection(it) },
             onOpenWork = onOpenWork,
@@ -546,6 +547,7 @@ private fun LazyGridScope.libraryHomeOrSearchSection(
         } else {
             draggableShelfItems(
                 items = displayedHomeItems,
+                volumeLabels = uiState.volumeLabels,
                 dragState = dragState,
                 onOpenCollection = onOpenCollection,
                 onOpenWork = onOpenWork,
@@ -564,13 +566,18 @@ private fun LazyGridScope.libraryHomeOrSearchSection(
         }
     } else {
         items(items = uiState.searchResults, key = { it.id }) { work ->
-            LibraryCoverGridCard(work = work, onClick = { onOpenWork(work.id) })
+            LibraryCoverGridCard(
+                work = work,
+                volumeLabel = uiState.volumeLabels[work.id],
+                onClick = { onOpenWork(work.id) },
+            )
         }
     }
 }
 
 private fun LazyGridScope.draggableShelfItems(
     items: List<LibraryShelfItem>,
+    volumeLabels: Map<String, String>,
     dragState: LibraryDragDropState,
     onOpenCollection: (String) -> Unit,
     onOpenWork: (String) -> Unit,
@@ -593,6 +600,7 @@ private fun LazyGridScope.draggableShelfItems(
                 )
                 is LibraryShelfItem.WorkTile -> LibraryCoverGridCard(
                     work = shelfItem.work,
+                    volumeLabel = volumeLabels[shelfItem.work.id],
                     onClick = {
                         if (!dragState.isDragging) onOpenWork(shelfItem.work.id)
                     },

@@ -17,8 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,6 +132,7 @@ internal fun FormatBreakdownCard(
 
 @Composable
 internal fun RecentSessionsEmptyCard(
+    text: String,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -143,7 +146,7 @@ internal fun RecentSessionsEmptyCard(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Start reading any book, manga, or webtoon to log sessions.",
+            text = text,
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -153,6 +156,7 @@ internal fun RecentSessionsEmptyCard(
 @Composable
 internal fun RecentSessionRowCard(
     item: SessionRowItem,
+    onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
@@ -162,7 +166,7 @@ internal fun RecentSessionRowCard(
             .clip(RoundedCornerShape(14.dp))
             .background(colors.surface)
             .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -230,6 +234,15 @@ internal fun RecentSessionRowCard(
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
+        }
+
+        IconButton(onClick = onDelete) {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = "Delete session",
+                tint = colors.muted,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

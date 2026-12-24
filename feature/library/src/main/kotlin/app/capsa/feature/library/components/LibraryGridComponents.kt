@@ -46,6 +46,7 @@ internal fun LibraryCoverGridCard(
     work: Work,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    volumeLabel: String? = null,
 ) {
     val colors = LocalCapsaColors.current
     val progress = work.progressPercent.coerceIn(0f, 1f)
@@ -66,7 +67,7 @@ internal fun LibraryCoverGridCard(
                 author = work.authors.firstOrNull(),
                 coverLocalPath = work.coverLocalPath,
                 coverRemoteUrl = work.coverRemoteUrl,
-                formatBadge = null,
+                formatBadge = volumeLabel,
                 modifier = Modifier
                     .coverSharedElement(work.id, CoverSlot.GRID)
                     .fillMaxWidth(),

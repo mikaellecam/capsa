@@ -14,7 +14,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +31,7 @@ import app.capsa.feature.rankings.components.RecentSessionRowCard
 import app.capsa.feature.rankings.components.RecentSessionsEmptyCard
 import app.capsa.feature.rankings.components.StatsTopBar
 import app.capsa.feature.rankings.components.TimeframeSwitcher
+import app.capsa.feature.rankings.dialogs.DeleteSessionDialog
 
 @Composable
 fun ActivityStatsScreen(
@@ -40,6 +43,18 @@ fun ActivityStatsScreen(
         factory = remember(repository) { ActivityStatsViewModel.factory(repository) },
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var pendingDelete by remember { mutableStateOf<SessionRowItem?>(null) }
+
+    pendingDelete?.let { session ->
+        DeleteSessionDialog(
+            item = session,
+            onConfirm = {
+                viewModel.deleteSession(session.id)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -94,7 +109,7 @@ fun ActivityStatsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Recent Sessions",
+                        text = uiState.sessionsTitle,
                         color = colors.onBackground,
                         style = MaterialTheme.typography.titleMedium,
                     )
@@ -108,14 +123,20 @@ fun ActivityStatsScreen(
 
             if (uiState.recentSessions.isEmpty()) {
                 item(key = "sessions_empty") {
-                    RecentSessionsEmptyCard()
+                    RecentSessionsEmptyCard(
+                        text = if (uiState.hasSelectedHeatmapDay) {
+                            "No reading on this day."
+                        } else {
+                            "Start reading any book, manga, or webtoon to log sessions."
+                        },
+                    )
                 }
             } else {
                 items(
                     items = uiState.recentSessions,
                     key = { it.id },
                 ) { sessionItem ->
-                    RecentSessionRowCard(item = sessionItem)
+                    RecentSessionRowCard(item = sessionItem, onDelete = { pendingDelete = sessionItem })
                 }
             }
         }
