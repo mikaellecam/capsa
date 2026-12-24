@@ -24,11 +24,6 @@ internal fun LazyListScope.libraryMatches(
     onDownload: (LibraryMatch) -> Unit,
     onDismissReport: () -> Unit,
 ) {
-    uiState.report?.let { report ->
-        item(key = "library_report") { SecurityGateBannerCard(report = report, onDismiss = onDismissReport) }
-    }
-    uiState.error?.let { error -> item(key = "library_error") { OpdsMessage(text = error) } }
-
     val libraries = if (uiState.servers.size == 1) uiState.servers.first().name else "your libraries"
     val search = uiState.librarySearch?.takeIf { it.query == query.trim() }
     if (search == null) {
@@ -66,6 +61,11 @@ internal fun LazyListScope.libraryMatches(
             }
         }
     }
+    // Below the header: the list keeps its first item in place, so anything added above it stays out of sight.
+    uiState.report?.let { report ->
+        item(key = "library_report") { SecurityGateBannerCard(report = report, onDismiss = onDismissReport) }
+    }
+    uiState.error?.let { error -> item(key = "library_error") { OpdsMessage(text = error) } }
     itemsIndexed(search.matches, key = { index, _ -> "library_$index" }) { _, match ->
         OpdsEntryRow(
             entry = match.entry,
