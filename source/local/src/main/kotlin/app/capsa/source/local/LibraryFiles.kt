@@ -3,12 +3,23 @@ package app.capsa.source.local
 import android.content.Context
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.SecurityReport
+import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.WorkSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.File
+
+/** Names the files a folder import refused, so they can be found again; null when there are none. */
+fun blockedFilesLabel(reports: List<SecurityReport>): String? {
+    val names = reports.filter { it.status == SecurityStatus.REJECTED }.map { it.fileName }
+    if (names.isEmpty()) return null
+    val more = names.size - MAX_BLOCKED_NAMES
+    return "Not imported: " + names.take(MAX_BLOCKED_NAMES).joinToString() + if (more > 0) " and $more more." else "."
+}
+
+private const val MAX_BLOCKED_NAMES = 5
 
 /** Capsa's own copies of imported books (`filesDir/library`) and covers (`filesDir/covers`). */
 object LibraryFiles {

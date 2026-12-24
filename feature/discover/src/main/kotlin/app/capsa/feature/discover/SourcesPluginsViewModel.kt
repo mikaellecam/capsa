@@ -12,6 +12,7 @@ import app.capsa.core.model.SearchSites
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.source.local.LocalFileImporter
+import app.capsa.source.local.blockedFilesLabel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -164,7 +165,7 @@ private fun buildSafFolderSummaryReport(
     val summary = if (reports.isEmpty()) {
         "Folder contained no EPUB, PDF, or comic files."
     } else {
-        "Scanned ${reports.size} file(s) from SAF storage via Pre-Import Security Gate."
+        listOfNotNull("Checked ${reports.size} file(s).", blockedFilesLabel(reports)).joinToString(" ")
     }
 
     return SecurityReport(

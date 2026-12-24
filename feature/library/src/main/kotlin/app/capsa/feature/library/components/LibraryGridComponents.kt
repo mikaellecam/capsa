@@ -39,6 +39,7 @@ import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.Work
 import app.capsa.feature.library.formatRatingCompact
+import app.capsa.source.local.blockedFilesLabel
 
 @Composable
 internal fun LibraryCoverGridCard(
@@ -327,6 +328,7 @@ internal fun aggregateFolderReports(
         if (duplicateCount > 0) append(" · $duplicateCount already in library")
         if (rejectedCount > 0) append(" · $rejectedCount quarantined")
         append(" from $folderName.")
+        blockedFilesLabel(reports)?.let { append(" $it") }
     }
 
     return SecurityReport(
