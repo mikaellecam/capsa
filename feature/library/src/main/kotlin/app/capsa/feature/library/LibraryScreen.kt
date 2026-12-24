@@ -657,6 +657,7 @@ private fun LibrarySecurityOverlay(
                 SecurityGateBannerCard(
                     report = report,
                     onDismiss = onDismiss,
+                    autoDismiss = true,
                     onOpenWork = lastImportedWorkId?.let { importedId ->
                         { onOpenWork(importedId) }
                     },

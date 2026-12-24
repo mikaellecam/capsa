@@ -536,6 +536,7 @@ private fun CapsaAppRoot(
             SecurityGateBannerCard(
                 report = incomingImportReport,
                 onDismiss = onDismissImportReport,
+                autoDismiss = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 48.dp, start = 16.dp, end = 16.dp),

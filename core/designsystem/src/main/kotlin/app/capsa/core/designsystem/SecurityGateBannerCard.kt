@@ -33,15 +33,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +54,9 @@ import app.capsa.core.model.FindingSeverity
 import app.capsa.core.model.SecurityFinding
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
+import kotlinx.coroutines.delay
+
+private const val AUTO_DISMISS_MS = 5_000L
 
 private data class SecurityStatusVisual(
     val color: Color,
@@ -82,17 +88,38 @@ private fun buildReportMetaText(report: SecurityReport): String = buildString {
     }
 }
 
+/**
+ * Result of a security check. With [autoDismiss], for banners floating over other content, a clean result closes by
+ * itself unless its technical log is open. Anything sanitized or blocked stays until the reader closes it.
+ */
 @Composable
 fun SecurityGateBannerCard(
     report: SecurityReport,
     onDismiss: () -> Unit,
     onOpenWork: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    autoDismiss: Boolean = false,
 ) {
     val colors = LocalCapsaColors.current
     val cardShape = RoundedCornerShape(16.dp)
     var findingsExpanded by remember(report.timestampMs, report.fileName) {
         mutableStateOf(report.status == SecurityStatus.REJECTED && report.findings.isNotEmpty())
+    }
+
+    if (autoDismiss && report.status == SecurityStatus.VERIFIED && !findingsExpanded) {
+        val currentOnDismiss by rememberUpdatedState(onDismiss)
+        val accessibilityManager = LocalAccessibilityManager.current
+        LaunchedEffect(report) {
+            delay(
+                accessibilityManager?.calculateRecommendedTimeoutMillis(
+                    originalTimeoutMillis = AUTO_DISMISS_MS,
+                    containsIcons = true,
+                    containsText = true,
+                    containsControls = true,
+                ) ?: AUTO_DISMISS_MS,
+            )
+            currentOnDismiss()
+        }
     }
 
     val statusVisual = resolveStatusVisual(report.status, colors)

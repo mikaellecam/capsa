@@ -30,6 +30,7 @@ internal fun WorkDetailsSecurityOverlay(
             SecurityGateBannerCard(
                 report = report,
                 onDismiss = onDismiss,
+                autoDismiss = true,
                 onOpenWork = if (canOpenWork) onOpenReader else null,
             )
         }

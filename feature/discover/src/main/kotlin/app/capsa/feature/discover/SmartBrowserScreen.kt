@@ -166,6 +166,7 @@ fun SmartBrowserScreen(
                     SecurityGateBannerCard(
                         report = toast.report,
                         onDismiss = viewModel::dismissToast,
+                        autoDismiss = true,
                         onOpenWork = toast.importedWorkId?.let { workId ->
                             {
                                 viewModel.dismissToast()
