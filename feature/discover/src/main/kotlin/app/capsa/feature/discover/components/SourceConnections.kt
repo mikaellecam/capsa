@@ -37,14 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.feature.discover.SourcesPluginsViewModel
-
-private val ImportableMimeTypes = arrayOf(
-    "application/epub+zip",
-    "application/pdf",
-    "application/vnd.comicbook+zip",
-    "application/x-cbz",
-    "application/zip",
-)
+import app.capsa.source.local.ImportableMimeTypes
 
 /** The ways to bring books in. The caller's column lays the rows out. */
 @Composable
@@ -74,7 +67,7 @@ internal fun SourceConnections(
     SourceTypeRow(
         icon = Icons.Rounded.UploadFile,
         title = "A file",
-        subtitle = "EPUB, PDF or CBZ",
+        subtitle = "EPUB, PDF or comic",
         onClick = { fileLauncher.launch(ImportableMimeTypes) },
     )
     SourceTypeRow(

@@ -128,7 +128,7 @@ class PreImportSecurityGateTest {
     }
 
     @Test
-    fun `refuses comic archives no reader can open`() {
+    fun `refuses comic archives that were not converted`() {
         val rar = tempFolder.newFile("comic.cbr").apply { writeBytes("Rar!\u001A\u0007".toByteArray() + ByteArray(64)) }
         val sevenZip = tempFolder.newFile("comic.cb7").apply {
             writeBytes(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C) + ByteArray(64))
@@ -137,7 +137,7 @@ class PreImportSecurityGateTest {
             val report = gate.verify(file)
             assertEquals(SecurityStatus.REJECTED, report.status)
             assertEquals(format, report.detectedFormat)
-            assertTrue(report.summary.contains("Convert this comic to CBZ"))
+            assertTrue(report.summary.contains("converts it to CBZ"))
         }
     }
 

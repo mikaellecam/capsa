@@ -31,5 +31,6 @@ dependencies {
     implementation(project(":core:database"))
     implementation(libs.androidx.documentfile)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.libarchive)
     testImplementation(libs.junit)
 }

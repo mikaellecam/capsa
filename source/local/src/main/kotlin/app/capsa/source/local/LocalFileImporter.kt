@@ -64,6 +64,8 @@ class LocalFileImporter(
         val copiedBytes = LocalImportSupport.copyUriToFile(context, uri, workspace.tempFile)
         if (copiedBytes <= 0L) return buildUnreadableReport(displayName, startMs)
 
+        ComicArchiveConverter.convertInPlace(workspace.tempFile, displayName, startMs)?.let { return it }
+
         LibraryFiles.findIdentical(workspace.tempFile, repository.getLiveFileSources())?.let { existing ->
             return LibraryFiles.duplicateReport(displayName, existing, startMs)
         }
@@ -325,7 +327,7 @@ class LocalFileImporter(
 
     companion object {
         private val importMutex = Mutex()
-        private val SUPPORTED_FOLDER_EXTENSIONS = setOf("epub", "cbz", "pdf")
+        private val SUPPORTED_FOLDER_EXTENSIONS = setOf("epub", "cbz", "cbr", "cb7", "pdf")
         private const val MAX_FOLDER_SCAN_DEPTH = 6
         private const val MAX_FOLDER_SCAN_FILES = 500
     }

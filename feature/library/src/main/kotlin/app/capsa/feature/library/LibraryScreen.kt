@@ -75,14 +75,7 @@ import app.capsa.feature.library.components.libraryDragAndDropGesture
 import app.capsa.feature.library.components.rememberLibraryDragDropState
 import app.capsa.feature.library.dialogs.AddWorksToCollectionDialog
 import app.capsa.feature.library.dialogs.CreateOrEditCollectionDialog
-
-private val SupportedImportMimeTypes = arrayOf(
-    "application/epub+zip",
-    "application/pdf",
-    "application/vnd.comicbook+zip",
-    "application/x-cbz",
-    "application/zip",
-)
+import app.capsa.source.local.ImportableMimeTypes
 
 private data class PendingDragCollection(
     val workIds: List<String> = emptyList(),
@@ -144,7 +137,7 @@ fun LibraryScreen(
             onImportMenuExpandChange = { importMenuExpanded = it },
             onImportSingleFile = {
                 importMenuExpanded = false
-                singleFileLauncher.launch(SupportedImportMimeTypes)
+                singleFileLauncher.launch(ImportableMimeTypes)
             },
             onWatchSafFolder = {
                 importMenuExpanded = false
@@ -202,7 +195,7 @@ fun LibraryScreen(
                 },
                 onOpenWork = onOpenWork,
                 onOpenReader = onOpenReader,
-                onImportFile = { singleFileLauncher.launch(SupportedImportMimeTypes) },
+                onImportFile = { singleFileLauncher.launch(ImportableMimeTypes) },
                 onImportFolder = { folderLauncher.launch(null) },
             )
 

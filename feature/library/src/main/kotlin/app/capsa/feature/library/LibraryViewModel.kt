@@ -277,7 +277,7 @@ class LibraryViewModel(
                         detectedFormat = null,
                         status = SecurityStatus.CHECKING,
                         headline = "Scanning SAF folder in Security Gate…",
-                        summary = "Checking EPUB, CBZ, and PDF files inside the selected folder.",
+                        summary = "Checking EPUB, PDF, and comic files inside the selected folder.",
                     ),
                 )
             }

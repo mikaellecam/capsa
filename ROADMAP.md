@@ -20,7 +20,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Offline EPUB embedded image streaming (covers, maps, illustrations) with two-finger pinch-to-zoom & pan
 - [x] Collapsible Table of Contents Parts with chevrons (Reader TOC & Work Details) and accurate page counts
 - [x] Draggable native word & sentence selection with Google Play Books-style floating action menu (Highlight + 4 colors, Note, Define [single-word only], in-app Translate, Copy, Search in Book)
-- [x] In-app floating translation popover (zero-setup open FOSS proxies Lingva / SimplyTranslate / MyMemory, persistent offline cache, offline StarDict fallback, target language picker, one-tap Save as Note)
+- [x] In-app floating translation popover (bilingual dictionaries first for single words, then online services Lingva / SimplyTranslate / MyMemory after a one-time notice, persistent offline cache, target language picker, one-tap Save as Note)
 - [x] Pure-Kotlin offline StarDict dictionary engine (`.ifo`/`.idx`/`.dict`/`.dict.dz`), one-tap FOSS pack catalog (WordNet 3.1, GCIDE, WikDict bilingual packs), per-book custom glossary, and external dictionary app fallback
 - [x] Static PDF reader with pinch-zoom, pan, and page controls
 - [x] Light / Sepia / Dark / AMOLED themes, font size, line height, and side margin live reflow
@@ -37,7 +37,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 ### Manga & Webtoon Readers
 - [x] Native paged Manga reader (RTL / LTR, single & double-page spread, zoom/pan, margin crop)
 - [x] Native vertical long-strip Webtoon reader (side padding, auto-scroll speed)
-- [ ] CBR / CB7 archive format support (until then, refused at import with a "convert to CBZ" message)
+- [x] CBR / CB7 comics, converted to CBZ on import (password-protected ones are refused)
 - [x] Tall-image tiled subsampling for ultra-tall Webtoon strips (`> 8192px`)
 
 ### Security, Stats, Rankings & Distribution

@@ -100,7 +100,7 @@ internal class SourcesPluginsViewModel(
                         detectedFormat = null,
                         status = SecurityStatus.CHECKING,
                         headline = "Scanning SAF folder through Security Gate…",
-                        summary = "Verifying EPUB, CBZ, and PDF files inside your local folder.",
+                        summary = "Verifying EPUB, PDF, and comic files inside your local folder.",
                     ),
                 )
             }
@@ -162,7 +162,7 @@ private fun buildSafFolderSummaryReport(
         "Imported $verifiedCount file(s) · $duplicateCount already in library · $rejectedCount blocked"
     }
     val summary = if (reports.isEmpty()) {
-        "Folder contained no EPUB, CBZ, or PDF files."
+        "Folder contained no EPUB, PDF, or comic files."
     } else {
         "Scanned ${reports.size} file(s) from SAF storage via Pre-Import Security Gate."
     }

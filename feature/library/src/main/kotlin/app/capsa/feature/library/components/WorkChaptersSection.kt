@@ -82,7 +82,7 @@ internal fun WorkChaptersEmptyCard(
     ) {
         Text(
             text = if (!hasSources) {
-                "Link an EPUB, CBZ, or PDF file to populate chapters and begin reading."
+                "Link an EPUB, PDF, or comic file to populate chapters and begin reading."
             } else {
                 "Tap Start Reading above to open this source in the reader."
             },

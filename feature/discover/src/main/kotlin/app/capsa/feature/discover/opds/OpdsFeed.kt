@@ -68,6 +68,12 @@ private val ReadableTypes = listOf(
     "application/vnd.comicbook+zip" to "cbz",
     "application/x-cbz" to "cbz",
     "application/zip" to "cbz",
+    "application/vnd.comicbook-rar" to "cbr",
+    "application/x-cbr" to "cbr",
+    "application/vnd.rar" to "cbr",
+    "application/x-rar-compressed" to "cbr",
+    "application/x-cb7" to "cb7",
+    "application/x-7z-compressed" to "cb7",
     "application/pdf" to "pdf",
 )
 private val FreeAcquisitionRels = setOf(ACQUISITION, "$ACQUISITION/open-access")

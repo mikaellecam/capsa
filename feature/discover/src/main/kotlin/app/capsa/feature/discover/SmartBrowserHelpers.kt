@@ -12,7 +12,7 @@ import java.util.Locale
 
 internal const val MAX_BROWSER_DOWNLOAD_BYTES = 250L * 1024L * 1024L
 
-private val ReadingMimeTokens = listOf("epub", "pdf", "comicbook", "cbz")
+private val ReadingMimeTokens = listOf("epub", "pdf", "comicbook", "cbz", "cbr", "cb7")
 private val ReadingDispositionExtensions = listOf(".epub", ".cbz", ".cbr", ".cb7", ".pdf")
 
 internal fun checkingDownloadReport(fileName: String): SecurityReport = SecurityReport(
@@ -31,7 +31,7 @@ internal fun unsupportedDownloadReport(
     detectedFormat = null,
     status = SecurityStatus.REJECTED,
     headline = "Blocked · Non-reading download",
-    summary = "Capsa Smart Browser only imports verified EPUB, CBZ, and PDF files.",
+    summary = "Capsa Smart Browser only imports verified EPUB, PDF, and comic files.",
     findings = listOf(
         SecurityFinding(
             code = "UNSUPPORTED_DOWNLOAD",

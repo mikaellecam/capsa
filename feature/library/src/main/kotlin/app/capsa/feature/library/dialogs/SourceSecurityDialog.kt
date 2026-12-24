@@ -85,7 +85,7 @@ internal fun SourceSecurityDialog(
                 if (sources.isEmpty()) {
                     Text(
                         text = "No local file is linked to this work yet. " +
-                            "Import an EPUB, CBZ, or PDF to run Capsa's local Pre-Import Security Gate.",
+                            "Import an EPUB, PDF, or comic to run Capsa's local Pre-Import Security Gate.",
                         color = colors.onSurface,
                         style = MaterialTheme.typography.bodyMedium,
                     )

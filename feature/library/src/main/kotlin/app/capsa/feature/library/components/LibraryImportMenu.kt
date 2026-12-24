@@ -82,7 +82,7 @@ internal fun LibraryImportMenuButton(
                             ),
                         )
                         Text(
-                            text = "EPUB, CBZ, or PDF via Security Gate",
+                            text = "EPUB, PDF, or comic via Security Gate",
                             color = colors.muted,
                             style = MaterialTheme.typography.bodySmall,
                         )

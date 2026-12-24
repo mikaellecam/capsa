@@ -55,15 +55,8 @@ import app.capsa.feature.library.dialogs.ManageWorkCollectionsDialog
 import app.capsa.feature.library.dialogs.PersonalRatingDialog
 import app.capsa.feature.library.dialogs.ReadingStatusPickerDialog
 import app.capsa.feature.library.dialogs.SourceSecurityDialog
+import app.capsa.source.local.ImportableMimeTypes
 import kotlin.math.roundToInt
-
-private val LinkableFileMimeTypes = arrayOf(
-    "application/epub+zip",
-    "application/pdf",
-    "application/vnd.comicbook+zip",
-    "application/x-cbz",
-    "application/zip",
-)
 
 @Composable
 fun WorkDetailsScreen(
@@ -119,7 +112,7 @@ fun WorkDetailsScreen(
                 onBack = onBack,
                 onToggleNextReads = viewModel::toggleNextReads,
                 onManageCollections = { showCollectionsDialog = true },
-                onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
+                onImportFile = { filePickerLauncher.launch(ImportableMimeTypes) },
                 onInspectSecurity = { showSecurityDialog = true },
                 onDeleteWork = { showDeleteDialog = true },
             )
@@ -142,7 +135,7 @@ fun WorkDetailsScreen(
                         onOpenStatusPicker = { showStatusDialog = true },
                         onOpenRatingDialog = { showRatingDialog = true },
                         onOpenProgressDialog = { showProgressDialog = true },
-                        onImportFile = { filePickerLauncher.launch(LinkableFileMimeTypes) },
+                        onImportFile = { filePickerLauncher.launch(ImportableMimeTypes) },
                         onOpenReader = onOpenReader,
                     )
 
@@ -272,7 +265,7 @@ fun WorkDetailsScreen(
                         latestReport = uiState.linkSecurityReport,
                         onImportFile = {
                             showSecurityDialog = false
-                            filePickerLauncher.launch(LinkableFileMimeTypes)
+                            filePickerLauncher.launch(ImportableMimeTypes)
                         },
                         onSetPrimarySource = viewModel::setPrimarySource,
                         onRemoveSource = { source -> viewModel.removeSource(context, source) },

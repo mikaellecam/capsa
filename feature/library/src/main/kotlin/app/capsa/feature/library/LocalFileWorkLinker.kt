@@ -15,6 +15,7 @@ import app.capsa.core.model.UuidV7
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.security.PreImportSecurityGate
+import app.capsa.source.local.ComicArchiveConverter
 import app.capsa.source.local.EpubMetadataExtractor
 import app.capsa.source.local.LibraryFiles
 import kotlinx.coroutines.CancellationException
@@ -65,6 +66,8 @@ private suspend fun linkVerifiedFile(
     startMs: Long,
 ): SecurityReport {
     if (copyUriBytes(context, uri, tempFile) <= 0L) return buildUnreadableUriReport(displayName, startMs)
+
+    ComicArchiveConverter.convertInPlace(tempFile, displayName, startMs)?.let { return it }
 
     LibraryFiles.findIdentical(tempFile, repository.getSourcesForWork(work.id))?.let { existing ->
         return LibraryFiles.duplicateReport(displayName, existing, startMs)

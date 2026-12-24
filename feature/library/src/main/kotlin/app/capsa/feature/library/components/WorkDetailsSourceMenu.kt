@@ -130,7 +130,7 @@ private fun EmptySourceMenuContent(
             ),
         )
         Text(
-            text = "Attach a local EPUB, CBZ, or PDF to start reading.",
+            text = "Attach a local EPUB, PDF, or comic to start reading.",
             color = colors.muted,
             style = MaterialTheme.typography.bodySmall,
         )

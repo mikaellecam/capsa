@@ -25,7 +25,7 @@ val hasReleaseSigning: Boolean = !releaseKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "app.capsa"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.capsa"
@@ -105,6 +105,10 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Compressed: the comic unpacker is several megabytes for each processor type.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

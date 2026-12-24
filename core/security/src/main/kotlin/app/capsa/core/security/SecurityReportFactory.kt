@@ -29,6 +29,7 @@ internal object SecurityReportFactory {
     )
 
     /** Refused because no reader can open it, not because it is unsafe. */
+    /** Imports convert these to CBZ before the gate, so only a scan on its own ends here. */
     fun unsupportedComic(
         fileName: String,
         format: FileFormat,
@@ -37,10 +38,10 @@ internal object SecurityReportFactory {
     ): SecurityReport = rejected(
         fileName = fileName,
         format = format,
-        headline = "Not imported · $format comics aren't supported yet",
-        summary = "Capsa can't open $archiveType archives. Convert this comic to CBZ, then import it again.",
+        headline = "Not scanned · $format comics are checked on import",
+        summary = "Import this comic: Capsa converts it to CBZ and checks the result.",
         code = "UNSUPPORTED_COMIC_ARCHIVE",
-        title = "Unsupported comic format",
+        title = "Comic needs converting",
         detail = "$archiveType archive signature found.",
         startMs = startMs,
     )

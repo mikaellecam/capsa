@@ -206,7 +206,7 @@ internal fun LibraryEmptyStateCard(
             text = if (hasSearchQuery) {
                 "Try a different title, author, or tag."
             } else {
-                "Import a local EPUB, CBZ, or PDF — or scan a folder. " +
+                "Import a local EPUB, PDF, or comic — or scan a folder. " +
                     "Every file is verified offline by Capsa's Security Gate."
             },
             color = colors.muted,
@@ -296,7 +296,7 @@ internal fun aggregateFolderReports(
             detectedFormat = null,
             status = SecurityStatus.UNVERIFIED,
             headline = "No supported files found",
-            summary = "No EPUB, CBZ, or PDF files were found inside $folderName.",
+            summary = "No EPUB, PDF, or comic files were found inside $folderName.",
             durationMs = durationMs,
         )
     }
