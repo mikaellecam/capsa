@@ -57,6 +57,15 @@ internal class BookReaderViewModel(
         scope = viewModelScope,
         latestAnnotationsProvider = { latestAnnotations },
         onFeedback = ::showFeedback,
+        onStateChanged = { popover ->
+            _uiState.update { state ->
+                state.copy(
+                    activeDefinition = popover,
+                    activeInlineNote = if (popover != null) null else state.activeInlineNote,
+                    hudVisible = if (popover != null) false else state.hudVisible,
+                )
+            }
+        },
     )
 
     val annotations = BookReaderAnnotationController(
@@ -89,7 +98,8 @@ internal class BookReaderViewModel(
         scope = viewModelScope,
         preferencesProvider = { latestPrefs },
         updatePreferences = ::updatePreferences,
-        offlineDictionaryLookup = dictionary::lookup,
+        bookLanguageProvider = { (_uiState.value.activeContent as? ActiveBookContent.Epub)?.engine?.language },
+        dictionary = dictionary,
         onStateChanged = { popover ->
             _uiState.update { state ->
                 state.copy(
@@ -104,7 +114,7 @@ internal class BookReaderViewModel(
     private val search = BookReaderSearchController(
         scope = viewModelScope,
         uiState = _uiState,
-        onDismissOverlays = { translation.dismiss() },
+        onDismissOverlays = { dismissPopovers() },
         onNavigateToChapter = { chapterIndex -> openUnit(index = chapterIndex, atEnd = false) },
     )
 
@@ -137,7 +147,7 @@ internal class BookReaderViewModel(
     }
 
     fun toggleHud() {
-        translation.dismiss()
+        dismissPopovers()
         search.cancelPending()
         _uiState.update {
             val nextHud = !it.hudVisible
@@ -161,7 +171,7 @@ internal class BookReaderViewModel(
     fun selectSearchResult(chapterIndex: Int) = search.selectResult(chapterIndex)
 
     fun setActiveSheet(mode: ReaderSheetMode) {
-        translation.dismiss()
+        dismissPopovers()
         if (mode != ReaderSheetMode.NONE) {
             closeInlineSearch()
         }
@@ -175,7 +185,7 @@ internal class BookReaderViewModel(
 
     fun onSelectionChanged(selection: ReaderTextSelection?) {
         if (selection == null) {
-            translation.dismiss()
+            dismissPopovers()
         }
         _uiState.update { state ->
             state.copy(
@@ -195,7 +205,7 @@ internal class BookReaderViewModel(
         val match = latestAnnotations.firstOrNull {
             it.id == annotationId && !it.noteText.isNullOrBlank()
         } ?: return
-        translation.dismiss()
+        dismissPopovers()
         _uiState.update {
             it.copy(
                 activeInlineNote = ActiveInlineNote(
@@ -214,16 +224,15 @@ internal class BookReaderViewModel(
         _uiState.update { it.copy(activeInlineNote = null) }
     }
 
+    /** Defines a word that has no selection on the page, such as a dictionary link inside the book. */
     fun lookupWord(word: String) {
+        dismissPopovers()
+        dictionary.define(ReaderTextSelection(text = word, topRatio = 0.4f, bottomRatio = 0.4f))
+    }
+
+    private fun dismissPopovers() {
         translation.dismiss()
-        _uiState.update {
-            it.copy(
-                dictionaryQuery = word,
-                activeSelection = null,
-                activeInlineNote = null,
-                activeSheet = ReaderSheetMode.DICTIONARY,
-            )
-        }
+        dictionary.dismiss()
     }
 
     /** A PDF is stored as one chapter covering all its pages. */
@@ -245,7 +254,7 @@ internal class BookReaderViewModel(
         // A new page count means the text was laid out again, which moves the page without the reader turning it.
         if (pageChanged && safeTotal == before.totalVirtualPages && before.hasReadableContent) markStarted()
         if (pageChanged) {
-            translation.dismiss()
+            dismissPopovers()
         }
         _uiState.update { state ->
             state.copy(
@@ -380,11 +389,6 @@ internal class BookReaderViewModel(
                 _uiState.update { it.copy(chapterPageCounts = pageCounts) }
             }
         }
-        viewModelScope.launch {
-            dictionary.installedPacks.collect { packs ->
-                _uiState.update { it.copy(installedDictionaries = packs) }
-            }
-        }
         observeAnnotations()
         observeEngineInputs()
     }
@@ -408,7 +412,6 @@ internal class BookReaderViewModel(
                 _uiState.update {
                     it.copy(
                         annotations = annotations,
-                        bookGlossary = extractBookGlossaryEntries(annotations),
                         isBookmarked = isBookmarked,
                         activeInlineNote = syncedInlineNote,
                         styledHtml = updatedHtml ?: it.styledHtml,
@@ -572,7 +575,7 @@ internal class BookReaderViewModel(
             content = state.activeContent,
         )
 
-        translation.dismiss()
+        dismissPopovers()
         _uiState.update {
             it.copy(
                 currentIndex = safeIndex,

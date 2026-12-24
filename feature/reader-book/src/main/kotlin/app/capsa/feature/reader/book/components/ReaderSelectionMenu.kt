@@ -284,6 +284,8 @@ internal fun SelectionNoteDialog(
     title: String = "Add Note",
     initialNoteText: String = "",
     initialColorHex: String? = null,
+    placeholder: String = "Write your note…",
+    showColors: Boolean = true,
 ) {
     val initialSwatch = remember(initialColorHex) {
         ReaderHighlightSwatches.firstOrNull { it.colorHex.equals(initialColorHex, ignoreCase = true) }
@@ -315,36 +317,38 @@ internal fun SelectionNoteDialog(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Highlight:",
-                        color = palette.muted,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    ReaderHighlightSwatches.forEach { swatch ->
-                        val isChosen = swatch == selectedSwatch
-                        Box(
-                            modifier = Modifier
-                                .size(if (isChosen) 24.dp else 20.dp)
-                                .clip(CircleShape)
-                                .background(swatch.color)
-                                .border(
-                                    width = if (isChosen) 2.dp else 1.dp,
-                                    color = if (isChosen) palette.onSurface else palette.border,
-                                    shape = CircleShape,
-                                )
-                                .clickable { selectedSwatch = swatch },
+                if (showColors) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Highlight:",
+                            color = palette.muted,
+                            style = MaterialTheme.typography.labelSmall,
                         )
+                        ReaderHighlightSwatches.forEach { swatch ->
+                            val isChosen = swatch == selectedSwatch
+                            Box(
+                                modifier = Modifier
+                                    .size(if (isChosen) 24.dp else 20.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch.color)
+                                    .border(
+                                        width = if (isChosen) 2.dp else 1.dp,
+                                        color = if (isChosen) palette.onSurface else palette.border,
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { selectedSwatch = swatch },
+                            )
+                        }
                     }
                 }
 
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    placeholder = { Text("Write your note…", color = palette.muted) },
+                    placeholder = { Text(placeholder, color = palette.muted) },
                     minLines = 3,
                     maxLines = 6,
                     colors = readerTextFieldColors(palette),

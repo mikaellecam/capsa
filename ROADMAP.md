@@ -20,7 +20,8 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Offline EPUB embedded image streaming (covers, maps, illustrations) with two-finger pinch-to-zoom & pan
 - [x] Collapsible Table of Contents Parts with chevrons (Reader TOC & Work Details) and accurate page counts
 - [x] Draggable native word & sentence selection with Google Play Books-style floating action menu (Highlight + 4 colors, Note, Define [single-word only], in-app Translate, Copy, Search in Book)
-- [x] In-app floating translation popover (bilingual dictionaries first for single words, then online services Lingva / SimplyTranslate / MyMemory after a one-time notice, persistent offline cache, target language picker, one-tap Save as Note)
+- [x] In-app floating translation popover (bilingual dictionaries first for single words, then online services Lingva / SimplyTranslate / MyMemory after a one-time notice, persistent offline cache, source language read from the EPUB, pickers for both languages, one-tap download of the missing dictionary, one-tap Save as Note)
+- [x] In-app floating Define popover (own definitions, dictionary entries, spelling suggestions), with dictionary management kept in the settings page
 - [x] Pure-Kotlin offline StarDict dictionary engine (`.ifo`/`.idx`/`.dict`/`.dict.dz`), one-tap FOSS pack catalog (WordNet 3.1, GCIDE, WikDict bilingual packs), per-book custom glossary, and external dictionary app fallback
 - [x] Static PDF reader with pinch-zoom, pan, and page controls
 - [x] Light / Sepia / Dark / AMOLED themes, font size, line height, and side margin live reflow

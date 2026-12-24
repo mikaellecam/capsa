@@ -80,7 +80,7 @@ class OpenFossTranslatorTest {
     @Test
     fun `single words use a dictionary for the target language and stay on the device`() = runBlocking {
         val result = translator(onlineAllowed = true, "wordnet-en", "wikdict-fr-en", "wikdict-en-fr")
-            .translate("star", "fr").getOrThrow()
+            .translate("star", "auto", "fr").getOrThrow()
         assertEquals("from wikdict-en-fr", result.translatedText)
         assertEquals("en", result.detectedSourceLanguage)
         assertEquals(emptyList<String>(), requestedUrls)
@@ -89,14 +89,30 @@ class OpenFossTranslatorTest {
     @Test
     fun `passages and words without a matching dictionary go online`() = runBlocking {
         val translator = translator(onlineAllowed = true, "wordnet-en", "wikdict-fr-en")
-        assertEquals("online", translator.translate("star", "fr").getOrThrow().translatedText)
-        assertEquals("online", translator.translate("silent stars", "fr").getOrThrow().translatedText)
+        assertEquals("online", translator.translate("star", "en", "fr").getOrThrow().translatedText)
+        assertEquals("online", translator.translate("silent stars", "en", "fr").getOrThrow().translatedText)
         assertEquals(2, requestedUrls.size)
+        assertTrue(requestedUrls.all { "/en/fr/" in it })
+    }
+
+    @Test
+    fun `only a dictionary for the language of the book is used`() = runBlocking {
+        val translator = translator(onlineAllowed = true, "wikdict-en-es", "wikdict-fr-es")
+        assertEquals("from wikdict-fr-es", translator.translate("pain", "fr", "es").getOrThrow().translatedText)
+        assertEquals("online", translator.translate("pain", "de", "es").getOrThrow().translatedText)
+    }
+
+    @Test
+    fun `maps the language tags books use to supported languages`() {
+        assertEquals("en", TranslationCatalog.normalizeLanguage("en-US"))
+        assertEquals("fr", TranslationCatalog.normalizeLanguage(" FRA "))
+        assertNull(TranslationCatalog.normalizeLanguage("und"))
+        assertNull(TranslationCatalog.normalizeLanguage(null))
     }
 
     @Test
     fun `nothing is sent before online translation is allowed`() = runBlocking {
-        val outcome = translator(onlineAllowed = false, "wikdict-en-fr").translate("silent stars", "fr")
+        val outcome = translator(onlineAllowed = false, "wikdict-en-fr").translate("silent stars", "en", "fr")
         assertTrue(outcome.exceptionOrNull() is OnlineTranslationNotAllowedException)
         assertEquals(emptyList<String>(), requestedUrls)
     }

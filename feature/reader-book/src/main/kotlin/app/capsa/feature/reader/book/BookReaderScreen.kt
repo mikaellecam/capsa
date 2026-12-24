@@ -66,12 +66,10 @@ import app.capsa.feature.reader.book.components.ReaderChromePalette
 import app.capsa.feature.reader.book.components.ReaderNotePopover
 import app.capsa.feature.reader.book.components.ReaderSelectionMenu
 import app.capsa.feature.reader.book.components.ReaderTopBar
-import app.capsa.feature.reader.book.components.ReaderTranslationPopover
+import app.capsa.feature.reader.book.components.ReaderWordPopovers
 import app.capsa.feature.reader.book.components.SelectionNoteDialog
 import app.capsa.feature.reader.book.components.StaticPdfCanvas
 import app.capsa.feature.reader.book.components.rememberReaderChromePalette
-import app.capsa.feature.reader.book.dictionary.ExternalDictionaryLauncher
-import app.capsa.feature.reader.book.sheets.OfflineDictionarySheet
 import app.capsa.feature.reader.book.sheets.TocAndSearchSheet
 import app.capsa.feature.reader.book.sheets.TypographySettingsSheet
 
@@ -189,6 +187,7 @@ fun BookReaderScreen(
             context = context,
             epubController = epubController,
             viewModel = viewModel,
+            onOpenDictionaries = onOpenDictionaries,
         )
 
         AnimatedVisibility(
@@ -304,7 +303,6 @@ fun BookReaderScreen(
         uiState = uiState,
         effectiveReaderPrefs = effectiveReaderPrefs,
         palette = palette,
-        context = context,
         viewModel = viewModel,
         onPreviewPreferences = { preview -> appearancePreviewPrefs = preview },
         onCommitPreviewPreferences = { committed ->
@@ -312,7 +310,6 @@ fun BookReaderScreen(
             viewModel.updatePreferences { committed }
         },
         onCancelPreviewPreferences = { appearancePreviewPrefs = null },
-        onOpenDictionaries = onOpenDictionaries,
     )
 }
 
@@ -403,12 +400,14 @@ private fun ReaderAnnotationOverlays(
     context: Context,
     epubController: PaginatedEpubController,
     viewModel: BookReaderViewModel,
+    onOpenDictionaries: () -> Unit,
 ) {
     var pendingNote by remember { mutableStateOf<PendingSelectionNote?>(null) }
     var editingInlineNote by remember { mutableStateOf<Annotation?>(null) }
 
     val activeSelection = uiState.activeSelection
-    if (activeSelection != null && uiState.activeTranslation == null) {
+    val hasWordPopover = uiState.activeTranslation != null || uiState.activeDefinition != null
+    if (activeSelection != null && !hasWordPopover) {
         ReaderSelectionMenu(
             selection = activeSelection,
             activeHighlightCssClass = activeSelection.activeHighlightCssClass,
@@ -438,13 +437,8 @@ private fun ReaderAnnotationOverlays(
                     existingAnnotation = existing,
                 )
             },
-            onDefine = {
-                epubController.clearSelection()
-                viewModel.lookupWord(activeSelection.cleanLookupWord)
-            },
-            onTranslate = {
-                viewModel.translation.translate(activeSelection)
-            },
+            onDefine = { viewModel.dictionary.define(activeSelection) },
+            onTranslate = { viewModel.translation.translate(activeSelection) },
             onCopy = {
                 copyToClipboard(context, activeSelection.text)
                 epubController.clearSelection()
@@ -475,55 +469,15 @@ private fun ReaderAnnotationOverlays(
         )
     }
 
-    val activeTranslation = uiState.activeTranslation
-    if (activeTranslation != null) {
-        ReaderTranslationPopover(
-            popover = activeTranslation,
-            containerSize = readerContainerSize,
-            palette = palette,
-            onSelectTargetLanguage = viewModel.translation::changeTargetLanguage,
-            onRetry = viewModel.translation::retry,
-            onAllowOnline = viewModel.translation::allowOnlineTranslation,
-            onSaveAsNote = { translatedText ->
-                val existing = viewModel.annotations.findExistingAnnotationForSelection(
-                    activeTranslation.selection,
-                )
-                val colorHex = existing?.colorHex ?: "#818CF8"
-                val newId = viewModel.annotations.addSelectionNote(
-                    selection = activeTranslation.selection,
-                    quote = activeTranslation.selection.text,
-                    note = translatedText,
-                    colorHex = colorHex,
-                )
-                epubController.highlightSelection(
-                    cssClass = highlightColorHexToCssClass(colorHex),
-                    annotationId = newId,
-                    hasNote = true,
-                )
-                viewModel.translation.dismiss()
-                viewModel.onSelectionChanged(null)
-            },
-            onCopy = { translatedText ->
-                copyToClipboard(context, translatedText)
-                viewModel.showFeedback("Translation copied")
-            },
-            onOpenExternal = {
-                val launched = ExternalDictionaryLauncher.launchTranslation(
-                    context = context,
-                    rawText = activeTranslation.selection.text,
-                )
-                if (!launched) viewModel.showFeedback("No translator app installed")
-                viewModel.translation.dismiss()
-                epubController.clearSelection()
-                viewModel.onSelectionChanged(null)
-            },
-            onDismiss = {
-                viewModel.translation.dismiss()
-                epubController.clearSelection()
-                viewModel.onSelectionChanged(null)
-            },
-        )
-    }
+    ReaderWordPopovers(
+        uiState = uiState,
+        readerContainerSize = readerContainerSize,
+        palette = palette,
+        context = context,
+        epubController = epubController,
+        viewModel = viewModel,
+        onOpenDictionaries = onOpenDictionaries,
+    )
 
     pendingNote?.let { target ->
         val existing = target.existingAnnotation
@@ -737,12 +691,10 @@ private fun ReaderModalSheets(
     uiState: BookReaderUiState,
     effectiveReaderPrefs: BookReaderPreferences,
     palette: ReaderChromePalette,
-    context: Context,
     viewModel: BookReaderViewModel,
     onPreviewPreferences: (BookReaderPreferences) -> Unit,
     onCommitPreviewPreferences: (BookReaderPreferences) -> Unit,
     onCancelPreviewPreferences: () -> Unit,
-    onOpenDictionaries: () -> Unit,
 ) {
     when (uiState.activeSheet) {
         ReaderSheetMode.NONE,
@@ -762,39 +714,10 @@ private fun ReaderModalSheets(
                 },
             )
         }
-        ReaderSheetMode.DICTIONARY -> {
-            OfflineDictionarySheet(
-                initialQuery = uiState.dictionaryQuery,
-                installedPacks = uiState.installedDictionaries,
-                bookGlossary = uiState.bookGlossary,
-                palette = palette,
-                onLookup = viewModel.dictionary::lookup,
-                onConfigureDictionaries = onOpenDictionaries,
-                onSaveGlossaryTerm = viewModel.dictionary::saveGlossaryTerm,
-                onDeleteGlossaryTerm = viewModel.annotations::deleteAnnotation,
-                onOpenExternalDictionary = { word ->
-                    val launched = ExternalDictionaryLauncher.launchLookup(context, word)
-                    if (!launched) {
-                        viewModel.showFeedback("No external dictionary app installed")
-                    }
-                },
-                onHighlightWord = { word, definition ->
-                    viewModel.annotations.saveDictionaryAnnotation(word, definition, asHighlight = true)
-                },
-                onAddNoteWord = { word, definition ->
-                    viewModel.annotations.saveDictionaryAnnotation(word, definition, asHighlight = false)
-                },
-                onCopyWord = { word ->
-                    copyToClipboard(context, word)
-                    viewModel.showFeedback("Copied '$word'")
-                },
-                onDismiss = { viewModel.setActiveSheet(ReaderSheetMode.NONE) },
-            )
-        }
     }
 }
 
-private fun copyToClipboard(context: Context, text: String) {
+internal fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText("Capsa Dictionary", text))
 }

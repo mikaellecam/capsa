@@ -24,6 +24,7 @@ internal object EpubXmlParsers {
 
     internal data class ParsedOpf(
         val title: String?,
+        val language: String?,
         val manifest: Map<String, ManifestItem>,
         val spineIdRefs: List<String>,
         val spineTocId: String?,
@@ -31,6 +32,7 @@ internal object EpubXmlParsers {
 
     private class OpfAccumulator {
         var title: String? = null
+        var language: String? = null
         val manifest = linkedMapOf<String, ManifestItem>()
         val spineIdRefs = mutableListOf<String>()
         var spineTocId: String? = null
@@ -87,6 +89,7 @@ internal object EpubXmlParsers {
         }
         return ParsedOpf(
             title = acc.title,
+            language = acc.language,
             manifest = acc.manifest,
             spineIdRefs = acc.spineIdRefs,
             spineTocId = acc.spineTocId,
@@ -290,6 +293,9 @@ internal object EpubXmlParsers {
         when (parser.name.orEmpty().lowercase(Locale.ROOT)) {
             "metadata" -> acc.insideMetadata = true
             "title" -> parseOpfTitle(parser, acc)
+            "language" -> if (acc.insideMetadata && acc.language == null) {
+                acc.language = parser.nextText().trim().ifEmpty { null }
+            }
             "item" -> parseOpfManifestItem(parser, opfDir, acc)
             "spine" -> acc.spineTocId = parser.getAttributeValue(null, "toc")
             "itemref" -> parseOpfItemRef(parser, acc)

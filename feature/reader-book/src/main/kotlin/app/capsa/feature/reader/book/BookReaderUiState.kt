@@ -12,7 +12,7 @@ import app.capsa.core.model.FileFormat
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
-import app.capsa.feature.reader.book.dictionary.InstalledDictionaryPack
+import app.capsa.feature.reader.book.dictionary.ActiveDefinitionPopover
 import app.capsa.feature.reader.book.translation.ActiveTranslationPopover
 import java.util.Locale
 
@@ -38,9 +38,7 @@ internal data class BookReaderUiState(
     val searchQuery: String = "",
     val searchHits: List<BookSearchHit> = emptyList(),
     val isSearching: Boolean = false,
-    val dictionaryQuery: String = "",
-    val installedDictionaries: List<InstalledDictionaryPack> = emptyList(),
-    val bookGlossary: List<BookGlossaryEntry> = emptyList(),
+    val activeDefinition: ActiveDefinitionPopover? = null,
     val statusFeedback: String? = null,
     val tocEntries: List<BookChapterEntry> = emptyList(),
     val chapterPageCounts: Map<Int, Int> = emptyMap(),
@@ -77,7 +75,6 @@ internal enum class ReaderSheetMode {
     NONE,
     TOC_AND_SEARCH,
     TYPOGRAPHY,
-    DICTIONARY,
 }
 
 internal fun buildInitialUiState(
@@ -117,7 +114,6 @@ internal fun buildInitialUiState(
         styledHtml = preloaded.styledHtml,
         readerPrefs = preloaded.preferences,
         annotations = preloaded.annotations,
-        bookGlossary = extractBookGlossaryEntries(preloaded.annotations),
         isBookmarked = findCurrentBookmark(preloaded.annotations, preloaded.resumeChapterIndex) != null,
         hudVisible = false,
         tocEntries = preloaded.engine.chapters,
@@ -259,12 +255,6 @@ internal fun highlightColorHexToCssClass(colorHex: String?): String =
         "#E06C62" -> "annotation-crimson"
         else -> "annotation-amber"
     }
-
-internal data class BookGlossaryEntry(
-    val annotationId: String,
-    val term: String,
-    val definition: String,
-)
 
 internal data class EngineInput(
     val work: Work?,
@@ -548,17 +538,3 @@ internal fun buildGlossaryLocatorJson(term: String): String {
 internal fun isGlossaryAnnotation(annotation: Annotation): Boolean =
     annotation.type == AnnotationType.NOTE &&
         annotation.locatorJson.contains(""""glossary":true""")
-
-internal fun extractBookGlossaryEntries(annotations: List<Annotation>): List<BookGlossaryEntry> =
-    annotations
-        .filter(::isGlossaryAnnotation)
-        .mapNotNull { ann ->
-            val term = ann.quoteText?.trim().orEmpty()
-            val def = ann.noteText?.trim().orEmpty()
-            if (term.isEmpty() || def.isEmpty()) {
-                null
-            } else {
-                BookGlossaryEntry(annotationId = ann.id, term = term, definition = def)
-            }
-        }
-        .sortedBy { it.term.lowercase(Locale.ROOT) }

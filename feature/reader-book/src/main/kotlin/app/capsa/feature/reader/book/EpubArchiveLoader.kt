@@ -12,6 +12,7 @@ internal object EpubArchiveLoader {
     internal data class ParsedArchive(
         val title: String,
         val chapters: List<BookChapterEntry>,
+        val language: String? = null,
     )
 
     private const val MAX_METADATA_BYTES = 1 * 1024 * 1024
@@ -59,7 +60,7 @@ internal object EpubArchiveLoader {
         val chapters = assembleChapters(zip, allEntries, opfData, tocLabels)
         val resolvedTitle = opfData.title?.takeIf { it.isNotBlank() } ?: safeFallbackTitle
 
-        return ParsedArchive(title = resolvedTitle, chapters = chapters)
+        return ParsedArchive(title = resolvedTitle, chapters = chapters, language = opfData.language)
     }
 
     private fun readZipText(

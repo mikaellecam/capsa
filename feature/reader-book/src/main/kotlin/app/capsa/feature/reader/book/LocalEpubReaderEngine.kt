@@ -29,6 +29,7 @@ class LocalEpubReaderEngine private constructor(
     private val tempFileToDelete: File?,
     override val bookTitle: String,
     override val chapters: List<BookChapterEntry>,
+    override val language: String?,
 ) : BookReaderEngine {
 
     private val zipLock = Any()
@@ -240,6 +241,7 @@ class LocalEpubReaderEngine private constructor(
                     tempFileToDelete = if (deleteOnClose) file else null,
                     bookTitle = parsed.title,
                     chapters = parsed.chapters,
+                    language = parsed.language,
                 )
             } catch (t: Throwable) {
                 runCatching { zip.close() }

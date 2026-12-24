@@ -5,6 +5,9 @@ package app.capsa.core.model
  */
 interface BookReaderEngine : AutoCloseable {
     val bookTitle: String
+
+    /** Language tag the book declares, such as "en-US"; null when it declares none. */
+    val language: String? get() = null
     val chapters: List<BookChapterEntry>
     suspend fun loadChapterHtml(chapterIndex: Int): String
     suspend fun search(query: String): List<BookSearchHit>

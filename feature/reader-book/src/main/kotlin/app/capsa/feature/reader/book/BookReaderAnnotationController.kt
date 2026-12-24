@@ -192,25 +192,6 @@ internal class BookReaderAnnotationController(
         return HighlightToggleResult(applied = true, annotationId = newId, hasNote = false)
     }
 
-    fun saveDictionaryAnnotation(word: String, definition: String, asHighlight: Boolean) {
-        val type = if (asHighlight) AnnotationType.HIGHLIGHT else AnnotationType.NOTE
-        val colorHex = if (asHighlight) DEFAULT_HIGHLIGHT_HEX else VOCAB_NOTE_HEX
-        val feedback = if (asHighlight) {
-            "Saved '$word' to Highlights"
-        } else {
-            "Added vocabulary note for '$word'"
-        }
-        scope.launch {
-            saveWithFeedback(
-                type = type,
-                quote = word,
-                note = definition.take(MAX_SAVED_DEFINITION_CHARS),
-                colorHex = colorHex,
-                feedbackMessage = feedback,
-            )
-        }
-    }
-
     fun deleteAnnotation(annotationId: String) {
         scope.launch { repository.softDeleteAnnotation(annotationId) }
     }
@@ -306,8 +287,6 @@ internal class BookReaderAnnotationController(
         .lowercase(Locale.ROOT)
 
     companion object {
-        private const val MAX_SAVED_DEFINITION_CHARS = 480
         private const val DEFAULT_HIGHLIGHT_HEX = "#D4AF6A"
-        private const val VOCAB_NOTE_HEX = "#818CF8"
     }
 }

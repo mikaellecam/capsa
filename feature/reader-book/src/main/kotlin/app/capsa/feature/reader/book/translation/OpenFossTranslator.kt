@@ -18,8 +18,10 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
 internal interface ReaderTranslator {
+    /** [sourceLanguage] is a language code or [TranslationCatalog.AUTO_DETECT]. */
     suspend fun translate(
         rawText: String,
+        sourceLanguage: String,
         targetLanguage: String,
     ): Result<TranslationResult>
 }
@@ -29,8 +31,8 @@ internal class OnlineTranslationNotAllowedException : Exception()
 
 /**
  * Layered translation engine:
- * 1. Local disk cache (instant offline hit for previously translated words/sentences).
- * 2. Installed bilingual dictionaries for the target language, for single words.
+ * 1. Installed bilingual dictionaries for the two languages, for single words.
+ * 2. Local disk cache (instant offline hit for previously translated words/sentences).
  * 3. Third-party online services (Lingva instances -> SimplyTranslate -> MyMemory), once allowed.
  * 4. Any installed StarDict dictionary when offline on single words/phrases.
  *
@@ -46,6 +48,7 @@ internal class OpenFossTranslator(
 
     override suspend fun translate(
         rawText: String,
+        sourceLanguage: String,
         targetLanguage: String,
     ): Result<TranslationResult> = withContext(Dispatchers.IO) {
         val cleaned = rawText.replace(Regex("\\s+"), " ").trim().take(MAX_TRANSLATION_CHARS)
@@ -53,17 +56,19 @@ internal class OpenFossTranslator(
             return@withContext Result.failure(IllegalArgumentException("Nothing selected to translate"))
         }
 
-        cache.get(cleaned, targetLanguage)?.let { cached ->
+        tryBilingualDictionary(cleaned, sourceLanguage, targetLanguage)?.let {
+            return@withContext Result.success(it)
+        }
+
+        cache.get(cleaned, targetLanguage, sourceLanguage)?.let { cached ->
             return@withContext Result.success(cached)
         }
 
-        tryBilingualDictionary(cleaned, targetLanguage)?.let { return@withContext Result.success(it) }
-
         if (!isOnlineAllowed()) return@withContext Result.failure(OnlineTranslationNotAllowedException())
 
-        val online = tryLingvaInstances(cleaned, targetLanguage)
-            ?: trySimplyTranslate(cleaned, targetLanguage)
-            ?: tryMyMemory(cleaned, targetLanguage)
+        val online = tryLingvaInstances(cleaned, sourceLanguage, targetLanguage)
+            ?: trySimplyTranslate(cleaned, sourceLanguage, targetLanguage)
+            ?: tryMyMemory(cleaned, sourceLanguage, targetLanguage)
 
         if (online != null) {
             cache.put(
@@ -71,6 +76,7 @@ internal class OpenFossTranslator(
                 targetLanguage = targetLanguage,
                 translatedText = online.translatedText,
                 detectedSourceLanguage = online.detectedSourceLanguage,
+                sourceLanguage = sourceLanguage,
             )
             return@withContext Result.success(online)
         }
@@ -86,10 +92,14 @@ internal class OpenFossTranslator(
         )
     }
 
-    private fun tryLingvaInstances(text: String, targetLanguage: String): TranslationResult? {
+    private fun tryLingvaInstances(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): TranslationResult? {
         val encodedPath = encodePathSegment(text)
         for (baseUrl in LINGVA_INSTANCES) {
-            val url = "$baseUrl/api/v1/auto/$targetLanguage/$encodedPath"
+            val url = "$baseUrl/api/v1/$sourceLanguage/$targetLanguage/$encodedPath"
             val body = executeGet(url) ?: continue
             val parsed = parseLingvaResponse(body, targetLanguage)
             if (parsed != null) return parsed
@@ -97,32 +107,48 @@ internal class OpenFossTranslator(
         return null
     }
 
-    private fun trySimplyTranslate(text: String, targetLanguage: String): TranslationResult? {
+    private fun trySimplyTranslate(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): TranslationResult? {
         val encodedQuery = encodeQueryParam(text)
-        val url = "$SIMPLY_TRANSLATE_BASE/api/translate/?engine=google&from=auto&to=$targetLanguage&text=$encodedQuery"
+        val url = "$SIMPLY_TRANSLATE_BASE/api/translate/?engine=google" +
+            "&from=$sourceLanguage&to=$targetLanguage&text=$encodedQuery"
         val body = executeGet(url) ?: return null
         return parseSimplyTranslateResponse(body, targetLanguage)
     }
 
-    private fun tryMyMemory(text: String, targetLanguage: String): TranslationResult? {
+    private fun tryMyMemory(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): TranslationResult? {
         val encodedQuery = encodeQueryParam(text)
-        val url = "$MY_MEMORY_BASE/get?q=$encodedQuery&langpair=autodetect%7C$targetLanguage"
+        val source = if (sourceLanguage == TranslationCatalog.AUTO_DETECT) "autodetect" else sourceLanguage
+        val url = "$MY_MEMORY_BASE/get?q=$encodedQuery&langpair=$source%7C$targetLanguage"
         val body = executeGet(url) ?: return null
         return parseMyMemoryResponse(body, targetLanguage)
     }
 
-    private suspend fun tryBilingualDictionary(text: String, targetLanguage: String): TranslationResult? {
+    private suspend fun tryBilingualDictionary(
+        text: String,
+        sourceLanguage: String,
+        targetLanguage: String,
+    ): TranslationResult? {
         if (text.any { it.isWhitespace() }) return null
         val hits = lookUpOffline(text).filter { it.translations != null }
-        val (dictionaryId, sourceLanguage) = hits.firstNotNullOfOrNull { hit ->
-            StarDictPackCatalog.sourceLanguageFor(hit.dictionaryId, targetLanguage)?.let { hit.dictionaryId to it }
+        val (dictionaryId, dictionarySource) = hits.firstNotNullOfOrNull { hit ->
+            StarDictPackCatalog.sourceLanguageFor(hit.dictionaryId, targetLanguage)
+                ?.takeIf { sourceLanguage == TranslationCatalog.AUTO_DETECT || sourceLanguage == it }
+                ?.let { hit.dictionaryId to it }
         } ?: return null
         return TranslationResult(
             translatedText = hits.filter { it.dictionaryId == dictionaryId }
                 .mapNotNull { it.translations }
                 .distinct()
                 .joinToString("\n"),
-            detectedSourceLanguage = sourceLanguage,
+            detectedSourceLanguage = dictionarySource,
             targetLanguage = targetLanguage,
             source = TranslationSource.OFFLINE_DICTIONARY,
         )

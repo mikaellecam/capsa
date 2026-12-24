@@ -30,9 +30,13 @@ internal class TranslationDiskCache(
     private var loaded = false
     private val entries = LinkedHashMap<String, CachedTranslationEntry>(64, 0.75f, true)
 
-    fun get(text: String, targetLanguage: String): TranslationResult? = synchronized(lock) {
+    fun get(
+        text: String,
+        targetLanguage: String,
+        sourceLanguage: String = TranslationCatalog.AUTO_DETECT,
+    ): TranslationResult? = synchronized(lock) {
         ensureLoaded()
-        val key = buildKey(text, targetLanguage)
+        val key = buildKey(text, sourceLanguage, targetLanguage)
         val hit = entries[key] ?: return null
         TranslationResult(
             translatedText = hit.translatedText,
@@ -47,9 +51,10 @@ internal class TranslationDiskCache(
         targetLanguage: String,
         translatedText: String,
         detectedSourceLanguage: String?,
+        sourceLanguage: String = TranslationCatalog.AUTO_DETECT,
     ) = synchronized(lock) {
         ensureLoaded()
-        val key = buildKey(text, targetLanguage)
+        val key = buildKey(text, sourceLanguage, targetLanguage)
         entries[key] = CachedTranslationEntry(
             key = key,
             translatedText = translatedText,
@@ -105,9 +110,10 @@ internal class TranslationDiskCache(
         }
     }
 
-    private fun buildKey(text: String, targetLanguage: String): String {
+    private fun buildKey(text: String, sourceLanguage: String, targetLanguage: String): String {
         val normalized = text.replace(Regex("\\s+"), " ").trim().lowercase(Locale.ROOT)
-        return "${targetLanguage.trim().lowercase(Locale.ROOT)}|$normalized"
+        val source = if (sourceLanguage == TranslationCatalog.AUTO_DETECT) "" else "$sourceLanguage>"
+        return "$source${targetLanguage.trim().lowercase(Locale.ROOT)}|$normalized"
     }
 
     companion object {

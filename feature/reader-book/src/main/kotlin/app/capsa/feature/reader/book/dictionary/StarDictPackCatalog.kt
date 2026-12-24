@@ -78,6 +78,9 @@ internal object StarDictPackCatalog {
         }
     }
 
+    fun bilingualPack(sourceLanguage: String, targetLanguage: String): CatalogDictionaryPack? =
+        packs.firstOrNull { it.id == "$WIKDICT_ID_PREFIX$sourceLanguage-$targetLanguage" }
+
     /** Source language of a catalog pack that translates into [targetLanguage], or null if it does not. */
     fun sourceLanguageFor(packId: String, targetLanguage: String): String? = packId
         .takeIf { it.startsWith(WIKDICT_ID_PREFIX) && it.endsWith("-$targetLanguage") }
