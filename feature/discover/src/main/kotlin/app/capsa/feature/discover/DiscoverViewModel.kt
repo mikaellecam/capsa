@@ -157,3 +157,10 @@ internal fun MediaType.shortBadge(): String = when (this) {
 
 internal fun buildBookSearchQuery(title: String, author: String? = null): String =
     listOfNotNull(title, author).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+
+internal val MediaType.isComic: Boolean
+    get() = this == MediaType.MANGA || this == MediaType.WEBTOON
+
+/** A web search needs to know that a comic is meant, and its author mostly narrows it to shops. */
+internal fun buildBrowserQuery(title: String, author: String?, mediaType: MediaType): String =
+    if (mediaType.isComic) "${title.trim()} ${mediaType.name.lowercase()}" else buildBookSearchQuery(title, author)

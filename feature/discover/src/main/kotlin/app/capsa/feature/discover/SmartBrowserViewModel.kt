@@ -2,6 +2,7 @@ package app.capsa.feature.discover
 
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.lifecycle.ViewModel
@@ -67,6 +68,7 @@ internal data class SmartBrowserUiState(
 
 internal class SmartBrowserViewModel(
     initialQuery: String,
+    isComic: Boolean,
     private val repository: CapsaRepository,
     private val httpClient: OkHttpClient = defaultBrowserHttpClient,
     private val importer: LocalFileImporter = LocalFileImporter(securityGate = PreImportSecurityGate()),
@@ -74,13 +76,17 @@ internal class SmartBrowserViewModel(
 
     private var searchQuery = initialQuery
 
+    /** The open page and its history, so that returning from a reader does not start the search over. */
+    var savedPages: Bundle? = null
+
     private val _uiState = MutableStateFlow(SmartBrowserUiState())
     val uiState: StateFlow<SmartBrowserUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
             val sites = repository.preferencesStore.searchSites.first()
-            val url = sites.default.searchUrl(searchQuery)
+            val site = if (isComic) sites.defaultForComics else sites.default
+            val url = site.searchUrl(searchQuery)
             _uiState.update {
                 it.copy(startUrl = url, currentUrl = url, addressInput = url, searchSites = sites)
             }
@@ -297,11 +303,12 @@ internal class SmartBrowserViewModel(
 
         fun factory(
             initialQuery: String,
+            isComic: Boolean,
             repository: CapsaRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SmartBrowserViewModel(initialQuery, repository) as T
+                SmartBrowserViewModel(initialQuery, isComic, repository) as T
         }
     }
 }

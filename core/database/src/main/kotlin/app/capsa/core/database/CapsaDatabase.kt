@@ -58,5 +58,9 @@ abstract class CapsaDatabase : RoomDatabase() {
             )
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
+
+        /** Same tables, never written to disk. */
+        fun createInMemory(context: Context): CapsaDatabase =
+            Room.inMemoryDatabaseBuilder(context.applicationContext, CapsaDatabase::class.java).build()
     }
 }

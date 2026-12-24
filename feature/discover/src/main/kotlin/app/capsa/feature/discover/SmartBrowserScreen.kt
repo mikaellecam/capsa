@@ -1,5 +1,6 @@
 package app.capsa.feature.discover
 
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +38,10 @@ import app.capsa.feature.discover.components.SmartBrowserBottomBar
 import app.capsa.feature.discover.components.SmartBrowserProgressDivider
 import app.capsa.feature.discover.components.SmartBrowserTopChrome
 import app.capsa.feature.discover.components.SmartBrowserWebView
+import app.capsa.feature.discover.components.WebChapterBar
+import kotlinx.coroutines.delay
+
+private const val PAGE_SCAN_INTERVAL_MS = 1_500L
 
 @Composable
 fun SmartBrowserScreen(
@@ -43,24 +49,30 @@ fun SmartBrowserScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
+    onReadChapter: (workId: String, isStrip: Boolean) -> Unit,
+    isComic: Boolean = false,
 ) {
     val viewModel: SmartBrowserViewModel = viewModel(
-        factory = SmartBrowserViewModel.factory(initialQuery, repository),
+        factory = SmartBrowserViewModel.factory(initialQuery, isComic, repository),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val chapterViewModel: WebChapterViewModel = viewModel(factory = WebChapterViewModel.factory(context, repository))
+    val chapterState by chapterViewModel.uiState.collectAsStateWithLifecycle()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     BackHandler(enabled = uiState.canGoBack) {
         webViewRef?.goBack()
     }
+    BackHandler(enabled = chapterState.isLoading, onBack = chapterViewModel::cancel)
 
     DisposableEffect(Unit) {
         onDispose {
             webViewRef?.apply {
+                viewModel.savedPages = Bundle().also(::saveState)
                 stopLoading()
                 webChromeClient = null
                 destroy()
@@ -68,6 +80,8 @@ fun SmartBrowserScreen(
             webViewRef = null
         }
     }
+
+    WebChapterEffects(webViewRef, chapterViewModel, chapterState.ready, onReadChapter)
 
     fun navigateToInput(rawInput: String) {
         focusManager.clearFocus()
@@ -148,6 +162,7 @@ fun SmartBrowserScreen(
             uiState.startUrl?.let { startUrl ->
                 SmartBrowserWebView(
                     startUrl = startUrl,
+                    savedPages = viewModel.savedPages,
                     mainHandler = mainHandler,
                     callbacks = webCallbacks,
                     modifier = Modifier.fillMaxSize(),
@@ -178,6 +193,12 @@ fun SmartBrowserScreen(
             }
         }
 
+        WebChapterBar(
+            state = chapterState,
+            onRead = { isStrip -> chapterViewModel.read(isStrip, webViewRef?.settings?.userAgentString) },
+            onCancel = chapterViewModel::cancel,
+        )
+
         SmartBrowserBottomBar(
             sites = uiState.searchSites.all,
             canGoBack = uiState.canGoBack,
@@ -186,5 +207,27 @@ fun SmartBrowserScreen(
             onGoForward = { webViewRef?.goForward() },
             onSelectSite = { site -> navigateToInput(viewModel.urlForSite(site)) },
         )
+    }
+}
+
+/** Looks for comic pages while a site is open, since many only appear after the page has loaded. */
+@Composable
+private fun WebChapterEffects(
+    webView: WebView?,
+    viewModel: WebChapterViewModel,
+    ready: Pair<String, Boolean>?,
+    onReadChapter: (workId: String, isStrip: Boolean) -> Unit,
+) {
+    LaunchedEffect(webView) {
+        while (webView != null) {
+            webView.evaluateJavascript(FIND_PAGES_SCRIPT) { viewModel.onPageScanned(parseFoundPages(it)) }
+            delay(PAGE_SCAN_INTERVAL_MS)
+        }
+    }
+    LaunchedEffect(ready) {
+        if (ready != null) {
+            viewModel.onOpened()
+            onReadChapter(ready.first, ready.second)
+        }
     }
 }

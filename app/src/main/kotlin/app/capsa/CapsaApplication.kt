@@ -23,7 +23,7 @@ class CapsaApplication : Application() {
 val capsaAppModule = module {
     single { CapsaDatabase.create(androidContext()) }
     single { ThemePreferencesStore(androidContext()) }
-    single { CapsaRepository(get(), get()) }
+    single { CapsaRepository(get(), get()) { CapsaDatabase.createInMemory(androidContext()) } }
     single { PreImportSecurityGate() }
     single { LocalFileImporter(get()) }
 }

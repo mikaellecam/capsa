@@ -45,7 +45,7 @@ import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 @Composable
 fun DiscoverScreen(
     repository: CapsaRepository,
-    onOpenSmartBrowser: (String?) -> Unit,
+    onOpenSmartBrowser: (query: String?, isComic: Boolean) -> Unit,
     onOpenSearchSites: () -> Unit,
     onOpenServers: () -> Unit,
     onOpenNextReads: () -> Unit,
@@ -116,7 +116,7 @@ fun DiscoverScreen(
                 repository = repository,
                 onOpenSearchSites = onOpenSearchSites,
                 onOpenServers = onOpenServers,
-                onBrowseWeb = { onOpenSmartBrowser(null) },
+                onBrowseWeb = { onOpenSmartBrowser(null, false) },
             )
         }
     }
@@ -142,7 +142,10 @@ fun DiscoverScreen(
                 },
                 onFindInBrowser = {
                     viewModel.onSelectCatalogItem(null)
-                    onOpenSmartBrowser(buildBookSearchQuery(item.title, item.authors.firstOrNull()))
+                    onOpenSmartBrowser(
+                        buildBrowserQuery(item.title, item.authors.firstOrNull(), item.mediaType),
+                        item.mediaType.isComic,
+                    )
                 },
             )
         }
@@ -182,7 +185,7 @@ private fun DiscoverResults(
     uiState: DiscoverUiState,
     libraryItems: LazyListScope.() -> Unit,
     findExistingWork: (CatalogSearchItem) -> Work?,
-    onOpenSmartBrowser: (String?) -> Unit,
+    onOpenSmartBrowser: (query: String?, isComic: Boolean) -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
@@ -210,7 +213,7 @@ private fun DiscoverResults(
             item(key = "catalog_empty") {
                 EmptyCatalogCard(
                     onSearchInBrowser = {
-                        onOpenSmartBrowser(uiState.searchQuery)
+                        onOpenSmartBrowser(uiState.searchQuery, false)
                     },
                 )
             }

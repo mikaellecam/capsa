@@ -61,7 +61,7 @@ fun NextReadsScreen(
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
     onReadWork: (Work) -> Unit,
-    onFindInBrowser: (String) -> Unit,
+    onFindInBrowser: (query: String, isComic: Boolean) -> Unit,
 ) {
     val viewModel: NextReadsViewModel = viewModel(factory = NextReadsViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -299,7 +299,7 @@ private fun LazyListScope.nextReadsUpNextSection(
     hasFile: Boolean,
     onReadWork: (Work) -> Unit,
     onOpenWork: (String) -> Unit,
-    onFindInBrowser: (String) -> Unit,
+    onFindInBrowser: (query: String, isComic: Boolean) -> Unit,
     onMoveDown: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
@@ -313,10 +313,8 @@ private fun LazyListScope.nextReadsUpNextSection(
                 onOpenWork = { onOpenWork(upNextWork.id) },
                 onFindInBrowser = {
                     onFindInBrowser(
-                        buildBookSearchQuery(
-                            upNextWork.title,
-                            upNextWork.authors.firstOrNull(),
-                        ),
+                        buildBrowserQuery(upNextWork.title, upNextWork.authors.firstOrNull(), upNextWork.mediaType),
+                        upNextWork.mediaType.isComic,
                     )
                 },
                 onMoveDown = { onMoveDown(upNextWork.id) },
@@ -336,7 +334,7 @@ private fun LazyListScope.nextReadsPriorityQueueSection(
     onOpenWork: (String) -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
-    onFindInBrowser: (String) -> Unit,
+    onFindInBrowser: (query: String, isComic: Boolean) -> Unit,
     onRemove: (String) -> Unit,
 ) {
     item(key = "queue_section_header") {
@@ -366,7 +364,8 @@ private fun LazyListScope.nextReadsPriorityQueueSection(
             onMoveDown = { onMoveDown(work.id) },
             onFindInBrowser = {
                 onFindInBrowser(
-                    buildBookSearchQuery(work.title, work.authors.firstOrNull()),
+                    buildBrowserQuery(work.title, work.authors.firstOrNull(), work.mediaType),
+                    work.mediaType.isComic,
                 )
             },
             onRemove = { onRemove(work.id) },

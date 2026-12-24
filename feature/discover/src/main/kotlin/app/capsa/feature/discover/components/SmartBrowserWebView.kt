@@ -2,6 +2,7 @@ package app.capsa.feature.discover.components
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.os.Handler
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -23,6 +24,7 @@ import java.util.Locale
 @Composable
 internal fun SmartBrowserWebView(
     startUrl: String,
+    savedPages: Bundle?,
     mainHandler: Handler,
     callbacks: SmartBrowserWebCallbacks,
     modifier: Modifier = Modifier,
@@ -48,7 +50,7 @@ internal fun SmartBrowserWebView(
                     )
                 }
                 callbacks.onWebViewCreated(this)
-                loadUrl(startUrl)
+                if (savedPages == null || restoreState(savedPages) == null) loadUrl(startUrl)
             }
         },
     )

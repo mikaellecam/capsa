@@ -181,7 +181,7 @@ private object CapsaRoutes {
     const val READER_MANGA = "reader/manga/{workId}?chapter={chapter}"
     const val READER_WEBTOON = "reader/webtoon/{workId}?chapter={chapter}"
     const val NEXT_READS = "next_reads"
-    const val SMART_BROWSER = "smart_browser?query={query}"
+    const val SMART_BROWSER = "smart_browser?query={query}&comic={comic}"
     const val SOURCES_PLUGINS = "sources_plugins"
     const val SEARCH_SITES = "search_sites"
     const val SERVERS = "servers"
@@ -197,7 +197,8 @@ private object CapsaRoutes {
     fun readerBook(workId: String, chapter: Int = -1) = "reader/book/$workId?chapter=$chapter"
     fun readerManga(workId: String, chapter: Int = -1) = "reader/manga/$workId?chapter=$chapter"
     fun readerWebtoon(workId: String, chapter: Int = -1) = "reader/webtoon/$workId?chapter=$chapter"
-    fun smartBrowser(query: String? = null): String = "smart_browser?query=${Uri.encode(query.orEmpty())}"
+    fun smartBrowser(query: String?, isComic: Boolean): String =
+        "smart_browser?query=${Uri.encode(query.orEmpty())}&comic=$isComic"
 }
 
 @Composable
@@ -268,7 +269,9 @@ private fun CapsaAppRoot(
                 composable(CapsaTab.DISCOVER.route) {
                     DiscoverScreen(
                         repository = repository,
-                        onOpenSmartBrowser = { query -> navController.navigate(CapsaRoutes.smartBrowser(query)) },
+                        onOpenSmartBrowser = { query, isComic ->
+                            navController.navigate(CapsaRoutes.smartBrowser(query, isComic))
+                        },
                         onOpenSearchSites = { navController.navigate(CapsaRoutes.SEARCH_SITES) },
                         onOpenServers = { navController.navigate(CapsaRoutes.SERVERS) },
                         onOpenNextReads = { navController.navigate(CapsaRoutes.NEXT_READS) },
@@ -345,10 +348,11 @@ private fun CapsaAppRoot(
                         },
                     ),
                 ) { entry ->
+                    val workId = entry.arguments?.getString("workId").orEmpty()
                     MangaReaderScreen(
-                        workId = entry.arguments?.getString("workId").orEmpty(),
+                        workId = workId,
                         initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
-                        repository = repository,
+                        repository = repository.forWork(workId),
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -363,10 +367,11 @@ private fun CapsaAppRoot(
                         },
                     ),
                 ) { entry ->
+                    val workId = entry.arguments?.getString("workId").orEmpty()
                     WebtoonReaderScreen(
-                        workId = entry.arguments?.getString("workId").orEmpty(),
+                        workId = workId,
                         initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
-                        repository = repository,
+                        repository = repository.forWork(workId),
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -377,7 +382,9 @@ private fun CapsaAppRoot(
                         onBack = { navController.popBackStack() },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
                         onReadWork = { work -> openReaderForWork(work) },
-                        onFindInBrowser = { query -> navController.navigate(CapsaRoutes.smartBrowser(query)) },
+                        onFindInBrowser = { query, isComic ->
+                            navController.navigate(CapsaRoutes.smartBrowser(query, isComic))
+                        },
                     )
                 }
 
@@ -388,10 +395,23 @@ private fun CapsaAppRoot(
                             type = NavType.StringType
                             defaultValue = ""
                         },
+                        navArgument("comic") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
                     ),
                 ) { entry ->
                     SmartBrowserScreen(
                         initialQuery = entry.arguments?.getString("query").orEmpty(),
+                        isComic = entry.arguments?.getBoolean("comic") == true,
+                        onReadChapter = { workId, isStrip ->
+                            val route = if (isStrip) {
+                                CapsaRoutes.readerWebtoon(workId)
+                            } else {
+                                CapsaRoutes.readerManga(workId)
+                            }
+                            navController.navigate(route)
+                        },
                         repository = repository,
                         onBack = { navController.popBackStack() },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
