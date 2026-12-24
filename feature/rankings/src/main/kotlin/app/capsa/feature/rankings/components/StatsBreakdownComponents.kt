@@ -223,7 +223,7 @@ internal fun RecentSessionRowCard(
                     ),
                 )
             }
-            item.pagesDeltaLabel?.let { delta ->
+            item.progressLabel?.let { delta ->
                 Text(
                     text = delta,
                     color = colors.muted,

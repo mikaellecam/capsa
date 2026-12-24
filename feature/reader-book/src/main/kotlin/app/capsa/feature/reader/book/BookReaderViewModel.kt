@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 internal class BookReaderViewModel(
@@ -46,8 +45,8 @@ internal class BookReaderViewModel(
 
     private var initialResumeApplied = preloadedSession != null
 
-    private val sessionStartMs = System.currentTimeMillis()
-    private val sessionRecorded = AtomicBoolean(false)
+    /** Null while the reader is off screen: time in the background or with the phone locked is not reading time. */
+    private var sessionStartMs: Long? = null
     private val fontManager = CapsaFontManager.getInstance(appContext)
 
     val dictionary = BookReaderDictionaryController(
@@ -351,13 +350,17 @@ internal class BookReaderViewModel(
         }
     }
 
-    fun persistSessionAndProgress() {
+    /** Starts a reading session when the reader comes on screen, and saves it as soon as the reader leaves it. */
+    fun onScreenVisibilityChanged(isVisible: Boolean) {
         val state = _uiState.value
-        if (!state.hasReadableContent || !sessionRecorded.compareAndSet(false, true)) return
+        val startMs = sessionStartMs
+        sessionStartMs = if (isVisible) System.currentTimeMillis() else null
+        if (isVisible && state.hasReadableContent) initialProgressFraction = state.overallProgressFraction
+        if (isVisible || startMs == null || !state.hasReadableContent) return
         BookReaderPersistence.persistSessionAsync(
             repository = repository,
             workId = workId,
-            sessionStartMs = sessionStartMs,
+            sessionStartMs = startMs,
             initialProgressFraction = initialProgressFraction,
             currentWorkProgress = highWaterProgress,
             mediaType = latestWork?.mediaType ?: MediaType.BOOK,
@@ -367,7 +370,7 @@ internal class BookReaderViewModel(
     }
 
     override fun onCleared() {
-        persistSessionAndProgress()
+        onScreenVisibilityChanged(isVisible = false)
         closeActiveBookContent(_uiState.value.activeContent)
         dictionary.close()
         super.onCleared()

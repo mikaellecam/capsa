@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 class WebtoonReaderViewModel(
     private val workId: String,
@@ -41,10 +40,10 @@ class WebtoonReaderViewModel(
     private var loadedArchivePath: String? = null
     private var lastInitializedChapterId: String? = null
 
-    private val sessionStartMs: Long = System.currentTimeMillis()
+    /** Null while the reader is off screen: time in the background or with the phone locked is not reading time. */
+    private var sessionStartMs: Long? = null
     private var initialProgressSnapshot: Float? = null
     private var maxProgressReached: Float = 0f
-    private val sessionRecorded = AtomicBoolean(false)
     private var startedMarked = false
     private var highWaterProgress: Float = 0f
 
@@ -302,31 +301,38 @@ class WebtoonReaderViewModel(
         recomputeDerivedState(forceScrollSync = true)
     }
 
-    fun onScreenDisposed() {
-        recordSessionOnce()
+    fun onScreenStarted() {
+        sessionStartMs = System.currentTimeMillis()
+    }
+
+    fun onScreenStopped() {
+        recordSession()
     }
 
     override fun onCleared() {
-        recordSessionOnce()
+        recordSession()
         _uiState.value.archiveSource?.close()
         super.onCleared()
     }
 
-    private fun recordSessionOnce() {
-        if (_uiState.value.stripCount <= 0 || !sessionRecorded.compareAndSet(false, true)) return
+    private fun recordSession() {
+        val startMs = sessionStartMs ?: return
+        sessionStartMs = null
+        if (_uiState.value.stripCount <= 0) return
         val endMs = System.currentTimeMillis()
-        val durationSec = ((endMs - sessionStartMs) / 1000L).coerceAtLeast(1L)
+        val durationSec = ((endMs - startMs) / 1000L).coerceAtLeast(1L)
         val initial = initialProgressSnapshot ?: 0f
         val progressDelta = ((maxProgressReached - initial) * 100f).coerceAtLeast(0f)
+        initialProgressSnapshot = initialProgressSnapshot?.let { maxProgressReached }
         if (durationSec < 2L && progressDelta <= 0.5f) return
 
         val session = ReadingSession(
             workId = workId,
             mediaType = latestWork?.mediaType ?: MediaType.WEBTOON,
-            startedAt = sessionStartMs,
+            startedAt = startMs,
             endedAt = endMs,
             durationSeconds = durationSec,
-            pagesOrPercentDelta = progressDelta.coerceAtLeast(1f),
+            pagesOrPercentDelta = progressDelta,
         )
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { repository.recordSession(session) }

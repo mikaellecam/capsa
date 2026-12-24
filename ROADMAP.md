@@ -48,6 +48,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Duplicate-import detection and "Delete from Library" (removing a book or source also frees its stored files)
 - [x] Theme Studio (Dark / AMOLED / Light, monochrome & calibrated accents, custom hue, surface tint)
 - [x] Personal ratings (0–10), Next Reads wishlist, Reading Activity stats & heatmap, Ranked Lists / Tier Lists
+- [x] Reading time counts only while the reader is on screen, and is saved as soon as you leave it
 - [x] Portable JSON backup export/import
 - [x] Backup restore merges by newest change, brings back deleted books, and flags books whose file must be re-imported
 - [x] Importing a file again after a restore gives it back to its book, with progress, rating and highlights kept

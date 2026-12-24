@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 class MangaReaderViewModel(
@@ -43,10 +42,10 @@ class MangaReaderViewModel(
     private var loadedArchivePath: String? = null
     private var lastInitializedChapterId: String? = null
 
-    private val sessionStartMs: Long = System.currentTimeMillis()
+    /** Null while the reader is off screen: time in the background or with the phone locked is not reading time. */
+    private var sessionStartMs: Long? = null
     private var pagesTurnedInSession: Int = 0
     private var lastTrackedPage: Int = 0
-    private val sessionRecorded = AtomicBoolean(false)
     private var startedMarked = false
     private var highWaterProgress: Float = 0f
 
@@ -293,29 +292,37 @@ class MangaReaderViewModel(
         recomputeDerivedState(syncPager = true)
     }
 
-    fun onScreenDisposed() {
-        recordSessionOnce()
+    fun onScreenStarted() {
+        sessionStartMs = System.currentTimeMillis()
+    }
+
+    fun onScreenStopped() {
+        recordSession()
     }
 
     override fun onCleared() {
-        recordSessionOnce()
+        recordSession()
         _uiState.value.archiveSource?.close()
         super.onCleared()
     }
 
-    private fun recordSessionOnce() {
-        if (_uiState.value.totalPages <= 0 || !sessionRecorded.compareAndSet(false, true)) return
+    private fun recordSession() {
+        val startMs = sessionStartMs ?: return
+        sessionStartMs = null
+        if (_uiState.value.totalPages <= 0) return
         val endMs = System.currentTimeMillis()
-        val durationSec = ((endMs - sessionStartMs) / 1000L).coerceAtLeast(1L)
-        if (durationSec < 2L && pagesTurnedInSession <= 0) return
+        val durationSec = ((endMs - startMs) / 1000L).coerceAtLeast(1L)
+        val pagesTurned = pagesTurnedInSession
+        pagesTurnedInSession = 0
+        if (durationSec < 2L && pagesTurned <= 0) return
 
         val session = ReadingSession(
             workId = workId,
             mediaType = latestWork?.mediaType ?: MediaType.MANGA,
-            startedAt = sessionStartMs,
+            startedAt = startMs,
             endedAt = endMs,
             durationSeconds = durationSec,
-            pagesOrPercentDelta = pagesTurnedInSession.coerceAtLeast(1).toFloat(),
+            pagesOrPercentDelta = pagesTurned.toFloat(),
         )
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { repository.recordSession(session) }

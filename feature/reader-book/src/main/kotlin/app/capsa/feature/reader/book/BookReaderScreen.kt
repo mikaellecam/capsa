@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -128,7 +129,6 @@ fun BookReaderScreen(
     }
 
     BookReaderSideEffects(
-        workId = workId,
         uiState = uiState,
         effectiveReaderPrefs = effectiveReaderPrefs,
         effectiveHudOverview = effectiveHudOverview,
@@ -206,7 +206,7 @@ fun BookReaderScreen(
                 isSearching = uiState.isSearching,
                 palette = palette,
                 onBack = {
-                    viewModel.persistSessionAndProgress()
+                    viewModel.onScreenVisibilityChanged(isVisible = false)
                     onBack()
                 },
                 onOpenSearch = { viewModel.openInlineSearch() },
@@ -315,7 +315,6 @@ fun BookReaderScreen(
 
 @Composable
 private fun BookReaderSideEffects(
-    workId: String,
     uiState: BookReaderUiState,
     effectiveReaderPrefs: BookReaderPreferences,
     effectiveHudOverview: Boolean,
@@ -371,8 +370,9 @@ private fun BookReaderSideEffects(
         onDispose { volumeKeyInterceptor.setHandler(null) }
     }
 
-    DisposableEffect(workId) {
-        onDispose { viewModel.persistSessionAndProgress() }
+    LifecycleStartEffect(viewModel) {
+        viewModel.onScreenVisibilityChanged(isVisible = true)
+        onStopOrDispose { viewModel.onScreenVisibilityChanged(isVisible = false) }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current

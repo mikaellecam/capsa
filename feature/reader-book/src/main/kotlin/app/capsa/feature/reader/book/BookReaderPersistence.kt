@@ -174,7 +174,7 @@ internal object BookReaderPersistence {
         val durationSeconds = ((endedAt - sessionStartMs) / 1000L).coerceAtLeast(1L)
         val progressToSave = state.overallProgressFraction
         val indexToSave = state.currentIndex
-        val delta = (progressToSave - initialProgressFraction).coerceAtLeast(0.01f)
+        val delta = (progressToSave - initialProgressFraction).coerceAtLeast(0f)
         val isPdf = state.activeContent is ActiveBookContent.Pdf
         val safeTotalPages = (if (isPdf) state.totalUnits else state.totalVirtualPages).coerceAtLeast(1)
         val pageIndex = if (isPdf) state.currentIndex else state.currentVirtualPage

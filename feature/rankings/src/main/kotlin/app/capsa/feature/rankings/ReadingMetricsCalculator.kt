@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 internal enum class StatsTimeframe(val label: String, val days: Int) {
     WEEKLY("Weekly", 7),
     MONTHLY("Monthly", 30),
-    YEARLY("Yearly", 91),
+    QUARTERLY("3 Months", 91),
 }
 
 internal data class DailyBucket(
@@ -63,7 +63,9 @@ internal fun computeReadingMetrics(
     val activeDaysCount = windowDays.coerceAtLeast(1)
     val dailyAverageMinutes = (totalMinutes.toFloat() / activeDaysCount.toFloat()).roundToInt()
     val completedWorks = works.count { it.status == ReadingStatus.COMPLETED }
-    val totalPages = windowSessions.sumOf { it.pagesOrPercentDelta.roundToInt().coerceAtLeast(0) }
+    // Books and webtoons record progress, not pages.
+    val totalPages = windowSessions.filter { it.mediaType == MediaType.MANGA }
+        .sumOf { it.pagesOrPercentDelta.roundToInt().coerceAtLeast(0) }
 
     val last7 = (6 downTo 0).map { offset ->
         val date = today.minusDays(offset.toLong())
@@ -132,6 +134,17 @@ internal fun formatDurationMinutes(minutes: Int): String {
     }
 }
 
+/** Books store the fraction of the book read, webtoons a percentage, and manga the pages turned. */
+internal fun sessionProgressLabel(session: ReadingSession): String? {
+    val delta = session.pagesOrPercentDelta
+    val (amount, unit) = when (session.mediaType) {
+        MediaType.BOOK, MediaType.AUDIOBOOK -> (delta * 100f).roundToInt() to "%"
+        MediaType.WEBTOON -> delta.roundToInt() to "%"
+        MediaType.MANGA -> delta.roundToInt() to " pg"
+    }
+    return if (amount > 0) "+$amount$unit" else null
+}
+
 internal fun LocalDate.shortWeekdayLabel(): String =
     dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ROOT)
 
@@ -139,13 +152,13 @@ private fun aggregateMinutesByDate(
     sessions: List<ReadingSession>,
     zone: ZoneId,
 ): Map<LocalDate, Int> {
-    val minutesByDate = mutableMapOf<LocalDate, Int>()
+    val secondsByDate = mutableMapOf<LocalDate, Long>()
     sessions.forEach { session ->
         val day = Instant.ofEpochMilli(session.endedAt).atZone(zone).toLocalDate()
-        val mins = ((session.durationSeconds + 30L) / 60L).toInt().coerceAtLeast(1)
-        minutesByDate[day] = (minutesByDate[day] ?: 0) + mins
+        secondsByDate[day] = (secondsByDate[day] ?: 0L) + session.durationSeconds
     }
-    return minutesByDate
+    // Rounded per day, not per session: many short sessions would otherwise add up to minutes nobody read.
+    return secondsByDate.mapValues { (_, seconds) -> ((seconds + 30L) / 60L).toInt().coerceAtLeast(1) }
 }
 
 private fun computeCurrentStreakDays(

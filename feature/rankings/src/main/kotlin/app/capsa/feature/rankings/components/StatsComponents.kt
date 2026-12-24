@@ -227,9 +227,9 @@ internal fun KeyTotalsGrid(
                 modifier = Modifier.weight(1f),
             )
             StatMetricTile(
-                label = "SESSIONS / PAGES",
+                label = "SESSIONS",
                 value = "${metrics.totalSessions}",
-                sublabel = "${metrics.totalPagesDelta} pages / eps",
+                sublabel = "${metrics.totalPagesDelta} manga pages",
                 modifier = Modifier.weight(1f),
             )
         }

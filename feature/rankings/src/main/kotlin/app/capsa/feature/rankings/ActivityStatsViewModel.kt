@@ -17,19 +17,18 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.roundToInt
 
 internal data class SessionRowItem(
     val id: String,
     val workTitle: String,
     val subtitle: String,
     val durationLabel: String,
-    val pagesDeltaLabel: String?,
+    val progressLabel: String?,
 )
 
 internal data class ActivityStatsUiState(
     val yearLabel: String = LocalDate.now().year.toString(),
-    val selectedTimeframe: StatsTimeframe = StatsTimeframe.YEARLY,
+    val selectedTimeframe: StatsTimeframe = StatsTimeframe.QUARTERLY,
     val heatmapSubtitle: String = "Last 91 days · tap any day to inspect",
     val hasSelectedHeatmapDay: Boolean = false,
     val heatmapDailyMinutes: List<Int> = emptyList(),
@@ -44,11 +43,11 @@ internal class ActivityStatsViewModel(
 ) : ViewModel() {
 
     private val zone: ZoneId = ZoneId.systemDefault()
-    private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ROOT)
+    private val dateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
     private val sessionTimeFormatter: DateTimeFormatter =
-        DateTimeFormatter.ofPattern("MMM d · HH:mm", Locale.ROOT)
+        DateTimeFormatter.ofPattern("MMM d · HH:mm", Locale.ENGLISH)
 
-    private val selectedTimeframe = MutableStateFlow(StatsTimeframe.YEARLY)
+    private val selectedTimeframe = MutableStateFlow(StatsTimeframe.QUARTERLY)
     private val selectedHeatmapIndex = MutableStateFlow<Int?>(null)
 
     val uiState: StateFlow<ActivityStatsUiState> = combine(
@@ -135,17 +134,12 @@ internal class ActivityStatsViewModel(
             .atZone(zone)
             .format(sessionTimeFormatter)
         val durationMins = ((session.durationSeconds + 30L) / 60L).toInt().coerceAtLeast(1)
-        val pagesDeltaLabel = if (session.pagesOrPercentDelta > 0f) {
-            "+${session.pagesOrPercentDelta.roundToInt()} pg"
-        } else {
-            null
-        }
         return SessionRowItem(
             id = session.id,
             workTitle = workTitle,
             subtitle = "$dateLabel · ${session.mediaType.name}",
             durationLabel = formatDurationMinutes(durationMins),
-            pagesDeltaLabel = pagesDeltaLabel,
+            progressLabel = sessionProgressLabel(session),
         )
     }
 
