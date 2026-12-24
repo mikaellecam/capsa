@@ -50,6 +50,7 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 - [x] Personal ratings (0–10), Next Reads wishlist, Reading Activity stats & heatmap, Ranked Lists / Tier Lists
 - [x] Portable JSON backup export/import
 - [x] Backup restore merges by newest change, brings back deleted books, and flags books whose file must be re-imported
+- [x] Importing a file again after a restore gives it back to its book, with progress, rating and highlights kept
 - [x] Smart Browser downloads send each site only its own cookies, including across redirects
 - [x] Library loads with a single query, with decoding and shelf building off the UI thread
 - [x] GitHub Actions CI + automated signed Staging APK pre-releases (`app.capsa.staging`) for Obtainium OTA updates

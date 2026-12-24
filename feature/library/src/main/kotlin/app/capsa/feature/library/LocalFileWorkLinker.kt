@@ -18,6 +18,7 @@ import app.capsa.core.security.PreImportSecurityGate
 import app.capsa.source.local.ComicArchiveConverter
 import app.capsa.source.local.EpubMetadataExtractor
 import app.capsa.source.local.LibraryFiles
+import app.capsa.source.local.LocalFileImporter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -91,6 +92,11 @@ private suspend fun linkVerifiedFile(
         gateReport = gateReport,
         existingChapterCount = existingChapterCount,
     )
+    if (work.coverLocalPath == null && work.coverRemoteUrl == null) {
+        LocalFileImporter().extractCover(context, format, finalFile, displayName)?.let { cover ->
+            repository.getWork(work.id)?.let { repository.upsertWork(it.copy(coverLocalPath = cover)) }
+        }
+    }
     return gateReport.copy(outputFilePath = finalFile.absolutePath, workId = work.id)
 }
 

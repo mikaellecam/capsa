@@ -228,7 +228,7 @@ internal class DataBackupViewModel(
         val keptCount = summary.booksInBackup - summary.booksRestored
         if (keptCount > 0) append(" Kept $keptCount already up to date on this device.")
         if (summary.booksMissingFile > 0) {
-            append(" ${summary.booksMissingFile} need their file imported again from the book's page.")
+            append(" Import ${summary.booksMissingFile} book file(s) again to continue where you left off.")
         }
     }
 

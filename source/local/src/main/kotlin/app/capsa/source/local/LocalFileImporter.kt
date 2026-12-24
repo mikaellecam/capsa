@@ -78,14 +78,11 @@ class LocalFileImporter(
         val finalLibraryFile = File(workspace.libraryDir, "${workspace.workId}.$extension")
         LocalImportSupport.moveFileReplacing(workspace.tempFile, finalLibraryFile)
 
-        val finalReport = gateReport.copy(
-            outputFilePath = finalLibraryFile.absolutePath,
-            workId = workspace.workId,
-        )
+        val finalReport = gateReport.copy(outputFilePath = finalLibraryFile.absolutePath)
         val coverTargetFile = File(workspace.coversDir, "${workspace.workId}.jpg")
         val extracted = extractMetadata(format, finalLibraryFile, displayName, coverTargetFile)
 
-        persistWorkRecord(
+        val savedWorkId = persistWorkRecord(
             repository = repository,
             initialStatus = initialStatus,
             workId = workspace.workId,
@@ -96,7 +93,7 @@ class LocalFileImporter(
             finalReport = finalReport,
             extracted = extracted,
         )
-        return finalReport
+        return finalReport.copy(workId = savedWorkId)
     }
 
     suspend fun importSafFolder(
@@ -116,6 +113,13 @@ class LocalFileImporter(
 
     internal fun parseComicFilename(fileName: String): ParsedComicFilename =
         ComicPdfMetadataExtractor.parseComicFilename(fileName)
+
+    /** Saves the cover found inside an already verified [libraryFile] and returns its path. */
+    fun extractCover(context: Context, format: FileFormat, libraryFile: File, displayName: String): String? {
+        val coversDir = File(context.filesDir, "covers").apply { mkdirs() }
+        val target = File(coversDir, "${libraryFile.nameWithoutExtension}.jpg")
+        return extractMetadata(format, libraryFile, displayName, target).coverLocalPath
+    }
 
     private fun prepareImportWorkspace(context: Context, startMs: Long): ImportWorkspace {
         val stagingDir = File(context.cacheDir, "import_staging").apply { mkdirs() }
@@ -156,6 +160,7 @@ class LocalFileImporter(
         )
     }
 
+    /** Returns the id of the book the file went to: a new one, or a restored one that was waiting for it. */
     private suspend fun persistWorkRecord(
         repository: CapsaRepository,
         initialStatus: ReadingStatus,
@@ -166,7 +171,7 @@ class LocalFileImporter(
         finalLibraryFile: File,
         finalReport: SecurityReport,
         extracted: ExtractedMetadata,
-    ) {
+    ): String {
         val now = System.currentTimeMillis()
         val sourceId = UuidV7.generate(now)
         val resolvedTitle = extracted.title.ifBlank { LocalImportSupport.stripExtension(displayName) }
@@ -187,9 +192,12 @@ class LocalFileImporter(
             updatedAt = now,
         )
 
+        val chapters = buildChapters(workId, sourceId, extracted, now)
+        val restored = findWorkMissingItsFile(repository, work, chapters)
+
         val source = WorkSource(
             id = sourceId,
-            workId = workId,
+            workId = restored?.id ?: workId,
             sourceType = SourceType.LOCAL_FILE,
             displayName = displayName,
             uriOrRemoteId = uri.toString(),
@@ -200,11 +208,11 @@ class LocalFileImporter(
             updatedAt = now,
         )
 
-        val chapters = buildChapters(workId, sourceId, extracted, now)
         // The work goes last: it is what makes the book visible, so a failed import leaves nothing in the library.
         repository.upsertSource(source)
-        repository.upsertChapters(chapters)
-        repository.upsertWork(work)
+        if (restored == null) repository.upsertChapters(chapters)
+        repository.upsertWork(restored?.copy(coverLocalPath = work.coverLocalPath ?: restored.coverLocalPath) ?: work)
+        return source.workId
     }
 
     private fun buildChapters(
