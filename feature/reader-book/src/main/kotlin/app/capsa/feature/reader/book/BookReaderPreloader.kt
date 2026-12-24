@@ -3,6 +3,7 @@ package app.capsa.feature.reader.book
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.MutableContextWrapper
+import androidx.annotation.MainThread
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.fonts.CapsaFontManager
 import app.capsa.core.model.Annotation
@@ -19,6 +20,7 @@ import app.capsa.feature.reader.book.components.createPrewarmedWebViewHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -160,9 +162,7 @@ object BookReaderPreloader {
                 if (existing != null && existing.cacheKey == target.cacheKey && webViewRef.get() != null) {
                     return@withLock
                 }
-                val session = buildPreloadedSession(ctx, target) ?: return@withLock
-                val oldSession = sessionRef.getAndSet(session)
-                oldSession?.engine?.close()
+                val session = preloadSession(ctx, target) ?: return@withLock
                 prewarmWebViewOnMain(ctx, session)
             }
         }
@@ -188,14 +188,18 @@ object BookReaderPreloader {
         return if (webViewRef.compareAndSet(current, null)) current else null
     }
 
+    @MainThread
     fun clear() {
+        webViewRef.getAndSet(null)?.release()
         sessionRef.getAndSet(null)?.engine?.close()
-        val handle = webViewRef.getAndSet(null) ?: return
-        handle.container.post {
-            handle.container.releaseSnapshot()
-            handle.container.webView.stopLoading()
-            handle.container.webView.destroy()
-        }
+    }
+
+    /** Runs directly: the container is not attached to a window, so work posted to it would never run. */
+    @MainThread
+    private fun PrewarmedWebViewHandle.release() {
+        container.releaseSnapshot()
+        container.webView.stopLoading()
+        container.webView.destroy()
     }
 
     private data class ContinueEpubTarget(
@@ -257,7 +261,11 @@ object BookReaderPreloader {
         )
     }
 
-    private suspend fun buildPreloadedSession(
+    /**
+     * Stores the session itself instead of leaving that to the caller: a cancelled [withContext] drops
+     * its result, which would leave the book file open with nothing left to close it.
+     */
+    private suspend fun preloadSession(
         appContext: Context,
         target: ContinueEpubTarget,
     ): PreloadedBookSession? = withContext(Dispatchers.IO) {
@@ -268,12 +276,25 @@ object BookReaderPreloader {
             pathOrUri = candidatePath,
             fallbackTitle = target.work.title,
         ) ?: return@withContext null
-        if (engine.chapters.isEmpty()) {
-            engine.close()
-            return@withContext null
+        var stored = false
+        try {
+            if (engine.chapters.isEmpty()) return@withContext null
+            val session = buildSession(appContext, target, engine)
+            ensureActive()
+            sessionRef.getAndSet(session)?.engine?.close()
+            stored = true
+            session
+        } finally {
+            if (!stored) engine.close()
         }
+    }
 
-        val totalUnits = engine.chapters.size.coerceAtLeast(1)
+    private suspend fun buildSession(
+        appContext: Context,
+        target: ContinueEpubTarget,
+        engine: LocalEpubReaderEngine,
+    ): PreloadedBookSession {
+        val totalUnits = engine.chapters.size
         val safeIndex = target.resumeChapterIndex.coerceIn(0, totalUnits - 1)
         val unitLabel = engine.chapters.getOrNull(safeIndex)?.title ?: "Ch. ${safeIndex + 1}"
 
@@ -294,7 +315,7 @@ object BookReaderPreloader {
             ),
         )
 
-        PreloadedBookSession(
+        return PreloadedBookSession(
             work = target.work,
             primarySource = target.primarySource,
             dbChapters = target.dbChapters,
@@ -330,11 +351,6 @@ object BookReaderPreloader {
             widthPx = metrics.widthPixels.coerceAtLeast(1),
             heightPx = metrics.heightPixels.coerceAtLeast(1),
         )
-        val previous = webViewRef.getAndSet(handle)
-        if (previous != null) {
-            previous.container.releaseSnapshot()
-            previous.container.webView.stopLoading()
-            previous.container.webView.destroy()
-        }
+        webViewRef.getAndSet(handle)?.release()
     }
 }

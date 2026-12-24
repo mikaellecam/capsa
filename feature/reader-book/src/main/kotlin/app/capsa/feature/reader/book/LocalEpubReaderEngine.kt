@@ -252,15 +252,15 @@ class LocalEpubReaderEngine private constructor(
             context: Context,
             pathOrUri: String,
             fallbackTitle: String,
-        ): LocalEpubReaderEngine? = withContext(Dispatchers.IO) {
-            if (pathOrUri.isBlank()) return@withContext null
+        ): LocalEpubReaderEngine? = openOnIo {
+            if (pathOrUri.isBlank()) return@openOnIo null
 
             val resolvedLocalFile = resolveLocalFile(pathOrUri)
             if (resolvedLocalFile != null) {
-                return@withContext openLocalFile(resolvedLocalFile, fallbackTitle)
+                return@openOnIo openLocalFile(resolvedLocalFile, fallbackTitle)
             }
             if (pathOrUri.startsWith("content://")) {
-                return@withContext openContentUri(context, Uri.parse(pathOrUri), fallbackTitle)
+                return@openOnIo openContentUri(context, Uri.parse(pathOrUri), fallbackTitle)
             }
             null
         }

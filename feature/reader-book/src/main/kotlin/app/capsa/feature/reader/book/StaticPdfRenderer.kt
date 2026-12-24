@@ -82,10 +82,10 @@ class StaticPdfRenderer private constructor(
             context: Context,
             pathOrUri: String,
             fallbackTitle: String,
-        ): StaticPdfRenderer? = withContext(Dispatchers.IO) {
-            if (pathOrUri.isBlank()) return@withContext null
+        ): StaticPdfRenderer? = openOnIo {
+            if (pathOrUri.isBlank()) return@openOnIo null
 
-            val pfd = openDescriptor(context, pathOrUri) ?: return@withContext null
+            val pfd = openDescriptor(context, pathOrUri) ?: return@openOnIo null
             runCatching {
                 val renderer = PdfRenderer(pfd)
                 StaticPdfRenderer(

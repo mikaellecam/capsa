@@ -16,6 +16,7 @@ import app.capsa.feature.reader.book.dictionary.BookReaderDictionaryController
 import app.capsa.feature.reader.book.translation.BookReaderTranslationController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
@@ -475,6 +477,11 @@ internal class BookReaderViewModel(
 
         val previousContent = _uiState.value.activeContent
         val resolved = resolveActiveBookContent(appContext, input)
+        if (!currentCoroutineContext().isActive) {
+            // The reader was closed while the book was opening, so onCleared never saw it.
+            closeActiveBookContent(resolved)
+            return
+        }
         val totalUnits = resolveTotalUnits(resolved, input.dbChapters)
         val (safeIndex, savedPageOffset) = if (!initialResumeApplied) {
             initialResumeApplied = true
