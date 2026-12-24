@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -60,6 +61,10 @@ import app.capsa.feature.reader.book.translation.ActiveTranslationPopover
 import app.capsa.feature.reader.book.translation.TranslationCatalog
 import kotlin.math.roundToInt
 
+private const val ONLINE_CONSENT_TEXT =
+    "To translate this, Capsa sends the selected text to online services, including Google Translate. " +
+        "If you continue, Capsa won't ask again."
+
 /**
  * Anchored in-app translation popover that renders directly over the EPUB page without
  * leaving Capsa. Supports instant target-language switching, offline cache/dictionary
@@ -72,6 +77,7 @@ internal fun ReaderTranslationPopover(
     palette: ReaderChromePalette,
     onSelectTargetLanguage: (String) -> Unit,
     onRetry: () -> Unit,
+    onAllowOnline: () -> Unit,
     onSaveAsNote: (translatedText: String) -> Unit,
     onCopy: (translatedText: String) -> Unit,
     onOpenExternal: () -> Unit,
@@ -151,14 +157,18 @@ internal fun ReaderTranslationPopover(
                 palette = palette,
             )
 
-            TranslationPopoverActions(
-                popover = popover,
-                palette = palette,
-                onRetry = onRetry,
-                onSaveAsNote = onSaveAsNote,
-                onCopy = onCopy,
-                onOpenExternal = onOpenExternal,
-            )
+            if (popover.needsOnlineConsent) {
+                OnlineConsentActions(palette = palette, onAllowOnline = onAllowOnline, onCancel = onDismiss)
+            } else {
+                TranslationPopoverActions(
+                    popover = popover,
+                    palette = palette,
+                    onRetry = onRetry,
+                    onSaveAsNote = onSaveAsNote,
+                    onCopy = onCopy,
+                    onOpenExternal = onOpenExternal,
+                )
+            }
         }
     }
 }
@@ -308,14 +318,45 @@ private fun TranslationPopoverBody(
         }
         else -> {
             Text(
-                text = popover.errorMessage ?: "Could not translate selection.",
-                color = palette.muted,
+                text = if (popover.needsOnlineConsent) {
+                    ONLINE_CONSENT_TEXT
+                } else {
+                    popover.errorMessage ?: "Could not translate selection."
+                },
+                color = if (popover.needsOnlineConsent) palette.onSurface else palette.muted,
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = FontFamily.SansSerif,
                     lineHeight = 18.sp,
                 ),
             )
         }
+    }
+}
+
+@Composable
+private fun OnlineConsentActions(
+    palette: ReaderChromePalette,
+    onAllowOnline: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        TranslationActionPill(
+            icon = Icons.Rounded.Close,
+            label = "Cancel",
+            palette = palette,
+            onClick = onCancel,
+            modifier = Modifier.weight(1f),
+        )
+        TranslationActionPill(
+            icon = Icons.Rounded.Check,
+            label = "Continue",
+            palette = palette,
+            onClick = onAllowOnline,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

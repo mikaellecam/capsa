@@ -30,7 +30,7 @@ Staging installs as a separate app, **Capsa Staging**, so it can sit alongside a
 
 Capsa has no ads, analytics or account, and it ships without scrapers or preconfigured pirate sources. Reading imported files works offline.
 
-It connects to third-party services for the features that need them: searching book and manga catalogs in Discover, browsing Project Gutenberg or a server you add (`http://` is allowed only for a server on your own network), downloading fonts and dictionaries, and translating selected text. Translation sends the selected text to a public translation service.
+It connects to third-party services for the features that need them: searching book and manga catalogs in Discover, browsing Project Gutenberg or a server you add (`http://` is allowed only for a server on your own network), downloading fonts and dictionaries, and translating selected text. Translation looks up single words in your downloaded bilingual dictionaries first. Anything else is sent to public translation services, including Google Translate, and Capsa asks before the first time.
 
 ## Build
 

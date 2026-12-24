@@ -10,8 +10,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * Coordinates in-app reader translations with local offline caching, open FOSS proxy
- * fallback, and StarDict offline fallback for [app.capsa.feature.reader.book.BookReaderViewModel].
+ * Coordinates in-app reader translations (local cache, offline dictionaries, online services) for [app.capsa.feature.reader.book.BookReaderViewModel].
  */
 internal class BookReaderTranslationController(
     appContext: Context,
@@ -27,6 +26,7 @@ internal class BookReaderTranslationController(
     private val translator: ReaderTranslator = OpenFossTranslator(
         cache = cache,
         offlineDictionaryLookup = offlineDictionaryLookup,
+        isOnlineAllowed = { preferencesProvider().onlineTranslationAccepted },
     )
 
     private var activePopover: ActiveTranslationPopover? = null
@@ -51,6 +51,11 @@ internal class BookReaderTranslationController(
     fun retry() {
         val current = activePopover ?: return
         runTranslation(current.selection, current.targetLanguage)
+    }
+
+    fun allowOnlineTranslation() {
+        updatePreferences { it.copy(onlineTranslationAccepted = true) }
+        retry()
     }
 
     fun dismiss() {
@@ -85,6 +90,7 @@ internal class BookReaderTranslationController(
                         isLoading = false,
                         result = null,
                         errorMessage = err.message ?: "Could not translate selection",
+                        needsOnlineConsent = err is OnlineTranslationNotAllowedException,
                     )
                 },
             )

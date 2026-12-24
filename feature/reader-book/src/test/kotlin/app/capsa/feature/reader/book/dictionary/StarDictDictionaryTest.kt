@@ -2,6 +2,7 @@ package app.capsa.feature.reader.book.dictionary
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -17,6 +18,15 @@ class StarDictDictionaryTest {
 
     @get:Rule
     val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `keeps only the translations of a bilingual entry, most common first`() {
+        val house = """<div>/<font color="gray">haʊs</font>/<br><div><font class="grammar">noun</font></div><ol>""" +
+            "<li>place for debates<ol><li><div>chambre</div></li><li><div>maison</div></li></ol></li>" +
+            "<li>human abode<ol><li><div>maison</div></li></ol></li></ol></div>"
+        assertEquals("noun: maison, chambre", StarDictDictionary.extractTranslations(house))
+        assertNull(StarDictDictionary.extractTranslations("<b>n.</b> A building to live in."))
+    }
 
     @Test
     fun plainStarDictExactStemmedAndPrefixLookup() {

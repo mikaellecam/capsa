@@ -22,6 +22,8 @@ internal data class StarDictHit(
     val dictionaryName: String,
     val headword: String,
     val definition: String,
+    /** Just the translations, such as "noun: maison, chambre"; null when the entry is not bilingual. */
+    val translations: String? = null,
 )
 
 /**
@@ -52,12 +54,14 @@ internal class StarDictDictionary private constructor(
             val indices = findAllMatchingIndices(candidate)
             if (indices.isNotEmpty()) {
                 return indices.take(MAX_HITS_PER_DICT).mapNotNull { idx ->
-                    readDefinitionAt(idx)?.let { def ->
+                    readPayloadAt(idx)?.let { payload ->
+                        val def = cleanDefinitionMarkup(payload).ifEmpty { return@let null }
                         StarDictHit(
                             dictionaryId = id,
                             dictionaryName = metadata.bookName,
                             headword = words[idx],
                             definition = def,
+                            translations = extractTranslations(payload),
                         )
                     }
                 }
@@ -113,19 +117,24 @@ internal class StarDictDictionary private constructor(
         return lo
     }
 
-    private fun readDefinitionAt(index: Int): String? {
+    private fun readPayloadAt(index: Int): String? {
         val rawBytes = dictReader.readRange(offsets[index], lengths[index])
         if (rawBytes.isEmpty()) return null
-        val text = decodeStarDictPayload(rawBytes, metadata.sameTypeSequence)
-        return cleanDefinitionMarkup(text).takeIf { it.isNotBlank() }
+        return decodeStarDictPayload(rawBytes, metadata.sameTypeSequence)
     }
 
     companion object {
         private const val MAX_HITS_PER_DICT = 3
         private const val MAX_IDX_BYTES = 48 * 1024 * 1024
 
-        private val HTML_BR_REGEX = Regex("""<br\s*/?>|</p>|</div>|</li>""", RegexOption.IGNORE_CASE)
+        private val HTML_BR_REGEX =
+            Regex("""<br\s*/?>|</p>|</?div\b[^>]*>|</li>|<ol\b[^>]*>""", RegexOption.IGNORE_CASE)
         private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
+
+        /** WikDict puts each translation alone in a plain `<div>`, unlike definitions and grammar labels. */
+        private val TRANSLATION_REGEX = Regex("""<div>([^<]+)</div>""")
+        private val GRAMMAR_REGEX = Regex("""class="grammar"[^>]*>([^<]+)<""")
+        private const val MAX_TRANSLATIONS = 6
         private val MULTI_BLANK_LINE_REGEX = Regex("""\n{3,}""")
 
         fun open(packId: String, directory: File): StarDictDictionary? {
@@ -303,6 +312,20 @@ internal class StarDictDictionary private constructor(
                 if (predicate(this[i])) return i
             }
             return -1
+        }
+
+        /** Translations shared by the most senses come first: "house" is "maison" before "chambre". */
+        internal fun extractTranslations(payload: String): String? {
+            val words = TRANSLATION_REGEX.findAll(payload)
+                .map { cleanDefinitionMarkup(it.groupValues[1]) }
+                .filter { it.isNotEmpty() }
+                .groupingBy { it }.eachCount().entries
+                .sortedByDescending { it.value }
+                .take(MAX_TRANSLATIONS)
+                .joinToString { it.key }
+            if (words.isEmpty()) return null
+            val grammar = GRAMMAR_REGEX.find(payload)?.groupValues?.get(1)?.trim()
+            return if (grammar.isNullOrEmpty()) words else "$grammar: $words"
         }
 
         private fun cleanDefinitionMarkup(raw: String): String = raw

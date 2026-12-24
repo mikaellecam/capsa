@@ -156,7 +156,8 @@ fun OfflineDictionariesSettingsScreen(
                             style = MaterialTheme.typography.labelMedium,
                         )
                         Text(
-                            text = "Used offline by both Define and Translate inside the book reader.",
+                            text = "Define works offline with any of these. Translate checks bilingual packs " +
+                                "first for single words, and uses online services for everything else.",
                             color = colors.muted,
                             style = MaterialTheme.typography.bodySmall,
                         )

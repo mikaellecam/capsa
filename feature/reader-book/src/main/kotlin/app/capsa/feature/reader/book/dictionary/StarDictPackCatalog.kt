@@ -23,6 +23,7 @@ internal data class CatalogDictionaryPack(
 internal object StarDictPackCatalog {
 
     private const val WIKDICT_BASE = "https://download.wikdict.com/dictionaries/stardict"
+    private const val WIKDICT_ID_PREFIX = "wikdict-"
 
     val packs: List<CatalogDictionaryPack> = listOf(
         CatalogDictionaryPack(
@@ -77,6 +78,12 @@ internal object StarDictPackCatalog {
         }
     }
 
+    /** Source language of a catalog pack that translates into [targetLanguage], or null if it does not. */
+    fun sourceLanguageFor(packId: String, targetLanguage: String): String? = packId
+        .takeIf { it.startsWith(WIKDICT_ID_PREFIX) && it.endsWith("-$targetLanguage") }
+        ?.removePrefix(WIKDICT_ID_PREFIX)
+        ?.substringBefore('-')
+
     private fun wikDict(
         from: String,
         to: String,
@@ -84,7 +91,7 @@ internal object StarDictPackCatalog {
         sizeLabel: String,
         tags: String,
     ): CatalogDictionaryPack = CatalogDictionaryPack(
-        id = "wikdict-$from-$to",
+        id = "$WIKDICT_ID_PREFIX$from-$to",
         title = title,
         subtitle = "WikDict offline Wiktionary pack",
         approxSizeLabel = sizeLabel,

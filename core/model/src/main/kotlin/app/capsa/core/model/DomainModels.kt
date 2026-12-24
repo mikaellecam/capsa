@@ -333,6 +333,7 @@ data class BookReaderPreferences(
     val horizontalMarginDp: Int = 22,
     val theme: BookReaderTheme = BookReaderTheme.DARK,
     val translationTargetLanguage: String = "",
+    val onlineTranslationAccepted: Boolean = false,
     val volumeKeysTurnPages: Boolean = false,
     val pageTurnAnimation: BookPageTurnAnimation = BookPageTurnAnimation.SLIDE,
     val progressBarMode: BookProgressBarMode = BookProgressBarMode.BOOK,

@@ -1,6 +1,8 @@
 package app.capsa.feature.reader.book.translation
 
 import app.capsa.feature.reader.book.dictionary.DictionaryLookupResult
+import app.capsa.feature.reader.book.dictionary.StarDictHit
+import app.capsa.feature.reader.book.dictionary.StarDictPackCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -22,11 +24,15 @@ internal interface ReaderTranslator {
     ): Result<TranslationResult>
 }
 
+/** The text would have to go to an online service, which the reader has not agreed to yet. */
+internal class OnlineTranslationNotAllowedException : Exception()
+
 /**
- * Layered FOSS translation engine:
+ * Layered translation engine:
  * 1. Local disk cache (instant offline hit for previously translated words/sentences).
- * 2. Open-source zero-config proxies (Lingva instances -> SimplyTranslate -> MyMemory).
- * 3. Installed offline StarDict dictionary fallback when offline on single words/phrases.
+ * 2. Installed bilingual dictionaries for the target language, for single words.
+ * 3. Third-party online services (Lingva instances -> SimplyTranslate -> MyMemory), once allowed.
+ * 4. Any installed StarDict dictionary when offline on single words/phrases.
  *
  * Future on-device neural engines (e.g., Bergamot / quantized local models) can plug into
  * [ReaderTranslator] without changing reader UI.
@@ -34,6 +40,7 @@ internal interface ReaderTranslator {
 internal class OpenFossTranslator(
     private val cache: TranslationDiskCache,
     private val offlineDictionaryLookup: suspend (String) -> DictionaryLookupResult,
+    private val isOnlineAllowed: () -> Boolean,
     private val httpClient: OkHttpClient = defaultHttpClient(),
 ) : ReaderTranslator {
 
@@ -49,6 +56,10 @@ internal class OpenFossTranslator(
         cache.get(cleaned, targetLanguage)?.let { cached ->
             return@withContext Result.success(cached)
         }
+
+        tryBilingualDictionary(cleaned, targetLanguage)?.let { return@withContext Result.success(it) }
+
+        if (!isOnlineAllowed()) return@withContext Result.failure(OnlineTranslationNotAllowedException())
 
         val online = tryLingvaInstances(cleaned, targetLanguage)
             ?: trySimplyTranslate(cleaned, targetLanguage)
@@ -100,15 +111,25 @@ internal class OpenFossTranslator(
         return parseMyMemoryResponse(body, targetLanguage)
     }
 
-    private suspend fun tryOfflineDictionaryFallback(
-        text: String,
-        targetLanguage: String,
-    ): TranslationResult? {
-        val word = text.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
-        if (word.isEmpty() || word.length > MAX_OFFLINE_DICT_QUERY_CHARS) return null
-        val lookup = runCatching { offlineDictionaryLookup(word) }.getOrNull() ?: return null
-        val topEntry = lookup.hits.firstOrNull() ?: return null
-        val definition = topEntry.definition.trim()
+    private suspend fun tryBilingualDictionary(text: String, targetLanguage: String): TranslationResult? {
+        if (text.any { it.isWhitespace() }) return null
+        val hits = lookUpOffline(text).filter { it.translations != null }
+        val (dictionaryId, sourceLanguage) = hits.firstNotNullOfOrNull { hit ->
+            StarDictPackCatalog.sourceLanguageFor(hit.dictionaryId, targetLanguage)?.let { hit.dictionaryId to it }
+        } ?: return null
+        return TranslationResult(
+            translatedText = hits.filter { it.dictionaryId == dictionaryId }
+                .mapNotNull { it.translations }
+                .distinct()
+                .joinToString("\n"),
+            detectedSourceLanguage = sourceLanguage,
+            targetLanguage = targetLanguage,
+            source = TranslationSource.OFFLINE_DICTIONARY,
+        )
+    }
+
+    private suspend fun tryOfflineDictionaryFallback(text: String, targetLanguage: String): TranslationResult? {
+        val definition = lookUpOffline(text).firstOrNull()?.definition?.trim().orEmpty()
         if (definition.isEmpty()) return null
         return TranslationResult(
             translatedText = definition.take(MAX_DICT_PREVIEW_CHARS),
@@ -116,6 +137,12 @@ internal class OpenFossTranslator(
             targetLanguage = targetLanguage,
             source = TranslationSource.OFFLINE_DICTIONARY,
         )
+    }
+
+    private suspend fun lookUpOffline(text: String): List<StarDictHit> {
+        val word = text.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }
+        if (word.isEmpty() || word.length > MAX_OFFLINE_DICT_QUERY_CHARS) return emptyList()
+        return runCatching { offlineDictionaryLookup(word) }.getOrNull()?.hits.orEmpty()
     }
 
     private fun executeGet(url: String): String? = runCatching {

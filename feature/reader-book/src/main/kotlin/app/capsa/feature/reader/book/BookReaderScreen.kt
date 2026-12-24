@@ -483,6 +483,7 @@ private fun ReaderAnnotationOverlays(
             palette = palette,
             onSelectTargetLanguage = viewModel.translation::changeTargetLanguage,
             onRetry = viewModel.translation::retry,
+            onAllowOnline = viewModel.translation::allowOnlineTranslation,
             onSaveAsNote = { translatedText ->
                 val existing = viewModel.annotations.findExistingAnnotationForSelection(
                     activeTranslation.selection,

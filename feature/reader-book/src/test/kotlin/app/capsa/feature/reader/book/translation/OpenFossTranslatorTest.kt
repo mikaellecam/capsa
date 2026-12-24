@@ -1,8 +1,16 @@
 package app.capsa.feature.reader.book.translation
 
+import app.capsa.feature.reader.book.dictionary.DictionaryLookupResult
+import app.capsa.feature.reader.book.dictionary.StarDictHit
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -51,6 +59,46 @@ class OpenFossTranslatorTest {
     fun `encodes path segments with percent 20 instead of plus`() {
         val encoded = OpenFossTranslator.encodePathSegment("silent stars / moon")
         assertEquals("silent%20stars%20%252F%20moon", encoded)
+    }
+
+    private val requestedUrls = mutableListOf<String>()
+
+    private fun translator(onlineAllowed: Boolean, vararg packIds: String) = OpenFossTranslator(
+        cache = TranslationDiskCache(File(tempFolder.root, "cache.json")),
+        offlineDictionaryLookup = { word ->
+            val hits = packIds.map { StarDictHit(it, it, word, "definition", "from $it") }
+            DictionaryLookupResult(word, hits, emptyList())
+        },
+        isOnlineAllowed = { onlineAllowed },
+        httpClient = OkHttpClient.Builder().addInterceptor { chain ->
+            requestedUrls += chain.request().url.toString()
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"translation":"online"}""".toResponseBody()).build()
+        }.build(),
+    )
+
+    @Test
+    fun `single words use a dictionary for the target language and stay on the device`() = runBlocking {
+        val result = translator(onlineAllowed = true, "wordnet-en", "wikdict-fr-en", "wikdict-en-fr")
+            .translate("star", "fr").getOrThrow()
+        assertEquals("from wikdict-en-fr", result.translatedText)
+        assertEquals("en", result.detectedSourceLanguage)
+        assertEquals(emptyList<String>(), requestedUrls)
+    }
+
+    @Test
+    fun `passages and words without a matching dictionary go online`() = runBlocking {
+        val translator = translator(onlineAllowed = true, "wordnet-en", "wikdict-fr-en")
+        assertEquals("online", translator.translate("star", "fr").getOrThrow().translatedText)
+        assertEquals("online", translator.translate("silent stars", "fr").getOrThrow().translatedText)
+        assertEquals(2, requestedUrls.size)
+    }
+
+    @Test
+    fun `nothing is sent before online translation is allowed`() = runBlocking {
+        val outcome = translator(onlineAllowed = false, "wikdict-en-fr").translate("silent stars", "fr")
+        assertTrue(outcome.exceptionOrNull() is OnlineTranslationNotAllowedException)
+        assertEquals(emptyList<String>(), requestedUrls)
     }
 
     @Test

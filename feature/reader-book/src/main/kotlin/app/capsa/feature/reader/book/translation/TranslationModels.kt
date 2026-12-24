@@ -29,6 +29,7 @@ internal data class ActiveTranslationPopover(
     val isLoading: Boolean = true,
     val result: TranslationResult? = null,
     val errorMessage: String? = null,
+    val needsOnlineConsent: Boolean = false,
 )
 
 internal object TranslationCatalog {
