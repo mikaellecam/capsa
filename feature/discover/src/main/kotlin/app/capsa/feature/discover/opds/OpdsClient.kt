@@ -27,7 +27,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
         execute(server, url) { response ->
             val bytes = response.readLimited()
             try {
-                parseOpdsFeed(bytes, response.request.url)
+                parseOpdsFeed(bytes, response.request.url.fromAlias(server.url.toHttpUrl()))
             } catch (e: Exception) {
                 Log.w("CapsaOpds", "Unreadable catalog", e)
                 throw OpdsException("This address is not an OPDS catalog.")
@@ -50,8 +50,12 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     /** Books matching [query], for a search that starts outside the catalog. */
     suspend fun findBooks(server: OpdsServer, query: String): List<OpdsEntry> {
         val root = if (server.searchTemplate != null) OpdsFeed("", emptyList()) else fetchFeed(server, server.url)
-        return booksIn(search(server, root, query).entries, server.bookFeedPattern)
-            .filter { matchesClosely(query, it.title, it.subtitle) }
+        val matches = search(server, root, query).entries.filter { matchesClosely(query, it.title, it.subtitle) }
+        val books = booksIn(matches, server.bookFeedPattern)
+        if (server.bookFeedPattern != null) return books
+        // Kavita and Komga answer with series, whose own lists hold the files.
+        val series = matches.filter { it.download == null }.mapNotNull { it.feedUrl }.take(MAX_SERIES_OPENED)
+        return books + series.flatMap { url -> fetchFeed(server, url).entries.filter { it.download != null } }
     }
 
     suspend fun resolveDownload(server: OpdsServer, entry: OpdsEntry): OpdsDownload =
@@ -67,12 +71,16 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     }
 
     private fun <T> execute(server: OpdsServer, url: String, read: (Response) -> T): T {
-        val target = url.toHttpUrlOrNull()?.takeIf { it.isHttps }
-            ?: throw OpdsException("Only https:// addresses are supported.")
-        val request = Request.Builder().url(target).header("User-Agent", "Capsa/1.0 (FOSS Android Reading Hub)")
+        val home = server.url.toHttpUrl()
+        val target = url.toHttpUrlOrNull()?.takeIf { it.isHttps || it.isSameServer(home) }
+            ?: throw OpdsException("This link isn't encrypted and leads outside the server.")
+        val client = if (target.isHttps) httpClient else httpClient.forHomeServer(home)
+        val request = Request.Builder()
+            .url(if (target.isHttps) target else target.toAlias())
+            .header("User-Agent", "Capsa/1.0 (FOSS Android Reading Hub)")
         authorizationFor(server, target)?.let { request.header("Authorization", it) }
         return try {
-            httpClient.newCall(request.build()).execute().use { read(it.requireSuccess()) }
+            client.newCall(request.build()).execute().use { read(it.requireSuccess()) }
         } catch (e: IOException) {
             throw e as? OpdsException ?: unreachable(target, e)
         }
@@ -81,6 +89,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     private fun Response.requireSuccess(): Response = when {
         isSuccessful -> this
         code == 401 || code == 403 -> throw OpdsException("The server refused the login.")
+        isRedirect -> throw OpdsException("The server moved to another address. Try it with https://.")
         else -> throw OpdsException("The server answered with error $code.")
     }
 
@@ -99,6 +108,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     }
 
     private companion object {
+        const val MAX_SERIES_OPENED = 3
         const val MAX_FEED_BYTES = 8L * 1024L * 1024L
 
         val defaultClient: OkHttpClient by lazy {
@@ -115,13 +125,13 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
 internal fun authorizationFor(server: OpdsServer, target: HttpUrl): String? {
     val home = server.url.toHttpUrlOrNull() ?: return null
     val username = server.username?.takeIf { it.isNotBlank() } ?: return null
-    val isSameServer = home.scheme == target.scheme && home.host == target.host && home.port == target.port
-    return if (isSameServer) Credentials.basic(username, server.password.orEmpty(), Charsets.UTF_8) else null
+    if (!target.isSameServer(home)) return null
+    return Credentials.basic(username, server.password.orEmpty(), Charsets.UTF_8)
 }
 
-/** Adds the missing https://. Null when [input] is not an address Capsa can use. */
+/** Adds https:// when the scheme is missing. Null when [input] is not an address Capsa can use. */
 internal fun normalizeServerUrl(input: String): String? {
     val trimmed = input.trim()
     val withScheme = if ("://" in trimmed) trimmed else "https://$trimmed"
-    return withScheme.toHttpUrlOrNull()?.takeIf { it.isHttps }?.toString()
+    return withScheme.toHttpUrlOrNull()?.toString()
 }

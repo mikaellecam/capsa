@@ -108,8 +108,8 @@ internal fun blockedUrlSecurityReport(url: String): SecurityReport = SecurityRep
 internal fun parseBrowserAddress(input: String): String? {
     val trimmed = input.trim()
     return when {
-        trimmed.startsWith("http://", ignoreCase = true) ||
-            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+        trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+        trimmed.startsWith("http://", ignoreCase = true) -> "https://" + trimmed.substring("http://".length)
         trimmed.contains('.') && !trimmed.contains(' ') -> "https://$trimmed"
         else -> null
     }

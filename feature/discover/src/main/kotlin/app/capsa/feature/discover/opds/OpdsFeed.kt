@@ -114,7 +114,7 @@ private fun Element.toOpdsEntry(baseUrl: HttpUrl): OpdsEntry {
     val hasOffer = links.any { it.rel.startsWith(ACQUISITION) }
     val authors = children("author").mapNotNull { it.childText("name") }.joinToString(", ")
     return OpdsEntry(
-        title = childText("title") ?: "Untitled",
+        title = childText("title")?.replace(ReadMarker, "") ?: "Untitled",
         subtitle = authors.ifBlank { childText("summary") ?: childText("content") },
         coverUrl = listOf("$IMAGE/thumbnail", IMAGE)
             .firstNotNullOfOrNull { rel -> links.firstOrNull { it.rel == rel }?.href?.toString() },
@@ -143,6 +143,9 @@ private fun Element.childText(name: String): String? =
     children(name).firstOrNull()?.textContent?.replace(Whitespace, " ")?.trim()?.takeIf { it.isNotEmpty() }
 
 private val Whitespace = Regex("\\s+")
+
+/** Kavita starts a title with how much of it has been read. */
+private val ReadMarker = Regex("^[\u2B58\u25D4\u25D1\u25D5\u2B24]\\s*")
 
 private fun Element.links(baseUrl: HttpUrl): List<OpdsLink> = children("link").map {
     val href = it.getAttribute("href")

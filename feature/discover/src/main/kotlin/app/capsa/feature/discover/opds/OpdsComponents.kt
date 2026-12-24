@@ -246,7 +246,13 @@ internal fun AddServerDialog(
                     label = { Text("OPDS address") },
                     placeholder = { Text("https://books.example.org/opds") },
                     isError = error != null,
-                    supportingText = error?.let { { Text(it) } },
+                    supportingText = when {
+                        error != null -> { { Text(error) } }
+                        address.trim().startsWith("http://", ignoreCase = true) -> {
+                            { Text("Not encrypted: others on your network could read your login. Works only at home.") }
+                        }
+                        else -> null
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
                 )

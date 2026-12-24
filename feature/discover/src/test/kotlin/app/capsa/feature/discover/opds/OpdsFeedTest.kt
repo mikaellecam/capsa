@@ -99,9 +99,10 @@ class OpdsFeedTest {
     }
 
     @Test
-    fun `accepts only encrypted addresses`() {
+    fun `completes the address of a server`() {
         assertEquals("https://books.home.org/opds", normalizeServerUrl(" books.home.org/opds "))
-        assertNull(normalizeServerUrl("http://192.168.1.10:8080/opds"))
+        assertEquals("http://192.168.1.10:8080/opds", normalizeServerUrl("http://192.168.1.10:8080/opds"))
+        assertNull(normalizeServerUrl("ftp://192.168.1.10/opds"))
         assertNull(normalizeServerUrl(""))
     }
 }

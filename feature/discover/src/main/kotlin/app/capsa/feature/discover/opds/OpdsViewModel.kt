@@ -217,7 +217,7 @@ internal class OpdsViewModel(
     fun addServer(name: String, address: String, username: String, password: String) {
         val url = normalizeServerUrl(address)
         if (url == null) {
-            _uiState.update { it.copy(addError = "Enter an address that starts with https://") }
+            _uiState.update { it.copy(addError = "Enter an address such as https://books.example.org/opds") }
             return
         }
         val candidate = OpdsServer(
@@ -235,7 +235,8 @@ internal class OpdsViewModel(
                 repository.preferencesStore.updateOpdsServers { saved -> saved.filter { it.url != url } + server }
                 _uiState.update { it.copy(isAdding = false, isCheckingServer = false) }
             } catch (e: OpdsException) {
-                _uiState.update { it.copy(isCheckingServer = false, addError = e.message) }
+                val hint = if ("://" in address) "" else " If it isn't encrypted, start the address with http://"
+                _uiState.update { it.copy(isCheckingServer = false, addError = e.message + hint) }
             }
         }
     }
