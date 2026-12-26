@@ -103,18 +103,22 @@ internal class OpdsViewModel(
     }
 
     /**
-     * Searches every library once. Call it only when the reader asks: Project Gutenberg blocks addresses that
+     * Searches each of [servers] once. Call it only when the reader asks: Project Gutenberg blocks addresses that
      * look automated, which searching on each keystroke would.
      */
-    fun searchLibraries(query: String) {
+    fun searchLibraries(query: String, servers: List<OpdsServer>) {
         val words = query.trim()
-        if (words.isEmpty() || _uiState.value.librarySearch?.query == words) return
-        val servers = _uiState.value.servers
+        if (words.isEmpty() || servers.isEmpty() || _uiState.value.librarySearch?.query == words) return
         librarySearchJob?.cancel()
         _uiState.update { it.copy(librarySearch = LibrarySearch(words, pending = servers.size), error = null) }
         librarySearchJob = viewModelScope.launch {
             servers.forEach { server -> launch { searchLibrary(server, words) } }
         }
+    }
+
+    fun clearLibrarySearch() {
+        librarySearchJob?.cancel()
+        _uiState.update { it.copy(librarySearch = null) }
     }
 
     private suspend fun searchLibrary(server: OpdsServer, words: String) {

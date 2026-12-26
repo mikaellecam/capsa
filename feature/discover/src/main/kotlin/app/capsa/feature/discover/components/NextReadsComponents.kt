@@ -38,6 +38,7 @@ import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.Work
+import app.capsa.feature.discover.findLabel
 import app.capsa.feature.discover.shortBadge
 import java.util.Locale
 
@@ -269,6 +270,7 @@ internal fun QueuedWishlistRow(
         }
 
         QueuedWishlistRowControls(
+            findLabel = work.mediaType.findLabel,
             canMoveUp = canMoveUp,
             canMoveDown = canMoveDown,
             onMoveUp = onMoveUp,
@@ -281,6 +283,7 @@ internal fun QueuedWishlistRow(
 
 @Composable
 private fun QueuedWishlistRowControls(
+    findLabel: String,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
@@ -328,7 +331,7 @@ private fun QueuedWishlistRowControls(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.OpenInBrowser,
-                        contentDescription = "Find in Browser",
+                        contentDescription = findLabel,
                         tint = colors.muted,
                         modifier = Modifier.size(16.dp),
                     )

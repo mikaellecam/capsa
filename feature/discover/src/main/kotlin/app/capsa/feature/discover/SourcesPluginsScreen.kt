@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.feature.discover.components.MediumSwitch
 import app.capsa.feature.discover.components.SearchSitesContent
 import app.capsa.feature.discover.components.SourceConnections
 import app.capsa.feature.discover.components.SourceTypeRow
@@ -68,7 +69,7 @@ fun SourcesPluginsScreen(
         SourcesPluginsTopHeader(
             title = when (step) {
                 SourceStep.PICKER -> "Sources"
-                SourceStep.SEARCH_SITES -> "Search sites"
+                SourceStep.SEARCH_SITES -> if (uiState.showComics == true) "Manga sites" else "Book sites"
             },
             onBack = {
                 if (step == firstStep) {
@@ -81,6 +82,7 @@ fun SourcesPluginsScreen(
 
         HorizontalDivider(thickness = 0.75.dp, color = colors.border.copy(alpha = 0.7f))
 
+        val showComics = uiState.showComics ?: false
         when (step) {
             SourceStep.PICKER -> Column(
                 modifier = Modifier
@@ -90,7 +92,9 @@ fun SourcesPluginsScreen(
                     .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                MediumSwitch(showComics = showComics, onSelect = viewModel::selectMedium)
                 SourceConnections(
+                    showComics = showComics,
                     viewModel = viewModel,
                     onOpenSearchSites = { step = SourceStep.SEARCH_SITES },
                     onOpenServers = onOpenServers,
@@ -103,6 +107,7 @@ fun SourcesPluginsScreen(
                 )
             }
             SourceStep.SEARCH_SITES -> SearchSitesContent(
+                showComics = showComics,
                 sites = uiState.searchSites,
                 onSetDefault = viewModel::setDefaultSearchSite,
                 onAdd = viewModel::addSearchSite,

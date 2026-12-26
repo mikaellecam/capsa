@@ -16,6 +16,7 @@ import app.capsa.source.local.blockedFilesLabel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,6 +25,9 @@ internal data class SourcesPluginsUiState(
     val activeSecurityReport: SecurityReport? = null,
     val isImporting: Boolean = false,
     val mountedFolderLabel: String? = null,
+    /** Which side of Discover is open; null until the last choice has loaded. */
+    val showComics: Boolean? = null,
+    /** The sites of that side. */
     val searchSites: SearchSites = SearchSites(),
 )
 
@@ -37,8 +41,10 @@ internal class SourcesPluginsViewModel(
 
     init {
         viewModelScope.launch {
-            repository.preferencesStore.searchSites.collect { sites ->
-                _uiState.update { it.copy(searchSites = sites) }
+            repository.preferencesStore.discoverShowsComics.collectLatest { comics ->
+                repository.preferencesStore.searchSites(comics).collect { sites ->
+                    _uiState.update { it.copy(showComics = comics, searchSites = sites) }
+                }
             }
         }
         viewModelScope.launch {
@@ -124,7 +130,12 @@ internal class SourcesPluginsViewModel(
     fun removeSearchSite(site: SearchSite) = updateSearchSites { it.copy(custom = it.custom - site) }
 
     private fun updateSearchSites(transform: (SearchSites) -> SearchSites) {
-        viewModelScope.launch { repository.preferencesStore.updateSearchSites(transform) }
+        val comics = _uiState.value.showComics ?: return
+        viewModelScope.launch { repository.preferencesStore.updateSearchSites(comics, transform) }
+    }
+
+    fun selectMedium(comics: Boolean) {
+        viewModelScope.launch { repository.preferencesStore.setDiscoverShowsComics(comics) }
     }
 
     fun dismissSecurityReport() {

@@ -30,6 +30,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
+import app.capsa.core.model.MediaType
+import app.capsa.core.model.OpdsServer
 import app.capsa.core.model.Work
 import app.capsa.feature.discover.components.CatalogGridRow
 import app.capsa.feature.discover.components.CatalogSectionHeader
@@ -45,7 +47,7 @@ import app.capsa.feature.discover.sheets.CatalogItemDetailSheet
 @Composable
 fun DiscoverScreen(
     repository: CapsaRepository,
-    onOpenSmartBrowser: (query: String?, isComic: Boolean) -> Unit,
+    onOpenSmartBrowser: (query: String?, mediaType: MediaType) -> Unit,
     onOpenSearchSites: () -> Unit,
     onOpenServers: () -> Unit,
     onOpenNextReads: () -> Unit,
@@ -59,9 +61,13 @@ fun DiscoverScreen(
     val focusManager = LocalFocusManager.current
     val isSearchActive = uiState.searchQuery.isNotBlank()
 
+    val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+    // Project Gutenberg only has books; the reader's own servers may hold comics too.
+    val libraries = libraryState.servers.filter { uiState.showComics == false || it != OpdsServer.GUTENBERG }
+
     val searchLibraries = {
         focusManager.clearFocus()
-        libraryViewModel.searchLibraries(uiState.searchQuery)
+        libraryViewModel.searchLibraries(uiState.searchQuery, libraries)
     }
 
     BackHandler(enabled = isSearchActive) {
@@ -76,8 +82,13 @@ fun DiscoverScreen(
     ) {
         DiscoverHeader(
             wishlistCount = uiState.wishlistCount,
+            showComics = uiState.showComics,
             searchQuery = uiState.searchQuery,
             isSearching = uiState.isSearching,
+            onSelectMedium = { comics ->
+                libraryViewModel.clearLibrarySearch()
+                viewModel.onSelectMedium(comics)
+            },
             onQueryChange = viewModel::onSearchQueryChange,
             onSearch = searchLibraries,
             onOpenNextReads = onOpenNextReads,
@@ -89,17 +100,18 @@ fun DiscoverScreen(
         )
 
         if (isSearchActive) {
-            val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
             DiscoverResults(
                 uiState = uiState,
                 libraryItems = {
-                    libraryMatches(
-                        query = uiState.searchQuery,
-                        uiState = libraryState,
-                        onSearch = searchLibraries,
-                        onDownload = { match -> libraryViewModel.download(context, match.server, match.entry) },
-                        onDismissReport = libraryViewModel::dismissReport,
-                    )
+                    if (libraries.isNotEmpty()) {
+                        libraryMatches(
+                            query = uiState.searchQuery,
+                            uiState = libraryState.copy(servers = libraries),
+                            onSearch = searchLibraries,
+                            onDownload = { match -> libraryViewModel.download(context, match.server, match.entry) },
+                            onDismissReport = libraryViewModel::dismissReport,
+                        )
+                    }
                 },
                 findExistingWork = viewModel::findExistingWork,
                 onOpenSmartBrowser = onOpenSmartBrowser,
@@ -111,12 +123,15 @@ fun DiscoverScreen(
                 onOpenWork = onOpenWork,
                 onAddToWishlist = { item -> viewModel.addToWishlist(item) },
             )
-        } else {
+        }
+        val showComics = uiState.showComics
+        if (!isSearchActive && showComics != null) {
             DiscoverSources(
+                showComics = showComics,
                 repository = repository,
                 onOpenSearchSites = onOpenSearchSites,
                 onOpenServers = onOpenServers,
-                onBrowseWeb = { onOpenSmartBrowser(null, false) },
+                onBrowseWeb = { onOpenSmartBrowser(null, mediumFor(showComics)) },
             )
         }
     }
@@ -144,7 +159,7 @@ fun DiscoverScreen(
                     viewModel.onSelectCatalogItem(null)
                     onOpenSmartBrowser(
                         buildBrowserQuery(item.title, item.authors.firstOrNull(), item.mediaType),
-                        item.mediaType.isComic,
+                        item.mediaType,
                     )
                 },
             )
@@ -154,6 +169,7 @@ fun DiscoverScreen(
 
 @Composable
 private fun DiscoverSources(
+    showComics: Boolean,
     repository: CapsaRepository,
     onOpenSearchSites: () -> Unit,
     onOpenServers: () -> Unit,
@@ -166,17 +182,28 @@ private fun DiscoverSources(
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (showComics) {
+            SourceTypeRow(
+                icon = Icons.Rounded.TravelExplore,
+                title = "The web",
+                subtitle = "Open a chapter on any site and read it here",
+                onClick = onBrowseWeb,
+            )
+        }
         SourceConnections(
+            showComics = showComics,
             viewModel = viewModel(factory = SourcesPluginsViewModel.factory(repository)),
             onOpenSearchSites = onOpenSearchSites,
             onOpenServers = onOpenServers,
         )
-        SourceTypeRow(
-            icon = Icons.Rounded.TravelExplore,
-            title = "The web",
-            subtitle = "Downloads go straight to your library",
-            onClick = onBrowseWeb,
-        )
+        if (!showComics) {
+            SourceTypeRow(
+                icon = Icons.Rounded.TravelExplore,
+                title = "The web",
+                subtitle = "Downloads go straight to your library",
+                onClick = onBrowseWeb,
+            )
+        }
     }
 }
 
@@ -185,7 +212,7 @@ private fun DiscoverResults(
     uiState: DiscoverUiState,
     libraryItems: LazyListScope.() -> Unit,
     findExistingWork: (CatalogSearchItem) -> Work?,
-    onOpenSmartBrowser: (query: String?, isComic: Boolean) -> Unit,
+    onOpenSmartBrowser: (query: String?, mediaType: MediaType) -> Unit,
     onSelectCatalogItem: (CatalogSearchItem) -> Unit,
     onOpenWork: (String) -> Unit,
     onAddToWishlist: (CatalogSearchItem) -> Unit,
@@ -212,8 +239,9 @@ private fun DiscoverResults(
         if (uiState.catalogItems.isEmpty() && !uiState.isSearching) {
             item(key = "catalog_empty") {
                 EmptyCatalogCard(
+                    findLabel = mediumFor(uiState.showComics).findLabel,
                     onSearchInBrowser = {
-                        onOpenSmartBrowser(uiState.searchQuery, false)
+                        onOpenSmartBrowser(uiState.searchQuery, mediumFor(uiState.showComics))
                     },
                 )
             }
@@ -233,3 +261,5 @@ private fun DiscoverResults(
         }
     }
 }
+
+private fun mediumFor(showComics: Boolean?): MediaType = if (showComics == true) MediaType.MANGA else MediaType.BOOK

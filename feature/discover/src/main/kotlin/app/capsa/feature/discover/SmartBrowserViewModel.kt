@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.MediaType
 import app.capsa.core.model.SearchSite
 import app.capsa.core.model.SearchSites
 import app.capsa.core.model.SecurityReport
@@ -20,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +69,7 @@ internal data class SmartBrowserUiState(
 
 internal class SmartBrowserViewModel(
     initialQuery: String,
-    isComic: Boolean,
+    private val mediaType: MediaType,
     series: String?,
     private val repository: CapsaRepository,
     private val httpClient: OkHttpClient = defaultBrowserHttpClient,
@@ -86,11 +86,16 @@ internal class SmartBrowserViewModel(
 
     init {
         viewModelScope.launch {
-            val sites = repository.preferencesStore.searchSites.first()
-            val site = if (isComic) sites.defaultForComics else sites.default
-            val url = series?.let { seriesAddress(it) } ?: site.searchUrl(searchQuery)
-            _uiState.update {
-                it.copy(startUrl = url, currentUrl = url, addressInput = url, searchSites = sites)
+            val seriesUrl = series?.let { seriesAddress(it) }
+            repository.preferencesStore.searchSites(mediaType.isComic).collect { sites ->
+                _uiState.update {
+                    val url = it.startUrl ?: seriesUrl ?: urlForSite(sites.default)
+                    if (it.startUrl == null) {
+                        it.copy(startUrl = url, currentUrl = url, addressInput = url, searchSites = sites)
+                    } else {
+                        it.copy(searchSites = sites)
+                    }
+                }
             }
         }
     }
@@ -102,7 +107,7 @@ internal class SmartBrowserViewModel(
             ?.takeIf { isPublicHttpsUrl(it) && !BrowserSecurityGuard.isBlockedNavigationUrl(it) }
 
     /** The current search on another site. */
-    fun urlForSite(site: SearchSite): String = site.searchUrl(searchQuery)
+    fun urlForSite(site: SearchSite): String = browserSearchUrl(site, searchQuery, mediaType)
 
     fun onAddressInputChange(value: String) {
         _uiState.update { it.copy(addressInput = value) }
@@ -111,7 +116,7 @@ internal class SmartBrowserViewModel(
     fun resolveNavigationTarget(rawInput: String): String? {
         val target = parseBrowserAddress(rawInput) ?: run {
             searchQuery = rawInput.trim()
-            _uiState.value.searchSites.default.searchUrl(searchQuery)
+            urlForSite(_uiState.value.searchSites.default)
         }
         if (BrowserSecurityGuard.isBlockedNavigationUrl(target)) {
             onBlockedNavigation(target)
@@ -311,13 +316,13 @@ internal class SmartBrowserViewModel(
 
         fun factory(
             initialQuery: String,
-            isComic: Boolean,
+            mediaType: MediaType,
             series: String?,
             repository: CapsaRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SmartBrowserViewModel(initialQuery, isComic, series, repository) as T
+                SmartBrowserViewModel(initialQuery, mediaType, series, repository) as T
         }
     }
 }

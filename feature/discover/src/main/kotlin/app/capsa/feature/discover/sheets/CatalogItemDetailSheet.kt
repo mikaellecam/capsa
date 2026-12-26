@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +43,10 @@ import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
+import app.capsa.core.model.MediaType
 import app.capsa.core.model.Work
+import app.capsa.feature.discover.findLabel
+import app.capsa.feature.discover.isComic
 import java.util.Locale
 
 @Composable
@@ -90,6 +95,7 @@ internal fun CatalogItemDetailSheet(
         }
 
         CatalogSheetActionRow(
+            mediaType = item.mediaType,
             existingWork = existingWork,
             onAddToWishlist = onAddToWishlist,
             onOpenWork = onOpenWork,
@@ -222,83 +228,77 @@ private fun CatalogTagRow(tags: List<String>) {
 
 @Composable
 private fun CatalogSheetActionRow(
+    mediaType: MediaType,
     existingWork: Work?,
     onAddToWishlist: () -> Unit,
     onOpenWork: (String) -> Unit,
     onFindInBrowser: () -> Unit,
 ) {
-    val colors = LocalCapsaColors.current
+    // A comic is read where it is found; a book is saved first and downloaded later.
+    val findFirst = mediaType.isComic && existingWork == null
+    val find: @Composable RowScope.() -> Unit = {
+        SheetActionButton(
+            text = mediaType.findLabel,
+            icon = Icons.Rounded.OpenInBrowser,
+            isPrimary = findFirst,
+            onClick = onFindInBrowser,
+        )
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (findFirst) find()
         if (existingWork != null) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(colors.accent)
-                    .clickable { onOpenWork(existingWork.id) }
-                    .padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Open in Capsa",
-                    color = colors.onAccent,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            SheetActionButton(
+                text = "Open in Capsa",
+                icon = null,
+                isPrimary = true,
+                onClick = { onOpenWork(existingWork.id) },
+            )
         } else {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(CircleShape)
-                    .background(colors.accent)
-                    .clickable(onClick = onAddToWishlist)
-                    .padding(vertical = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.BookmarkAdd,
-                    contentDescription = null,
-                    tint = colors.onAccent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "+ Next Reads",
-                    color = colors.onAccent,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            SheetActionButton(
+                text = "+ Next Reads",
+                icon = Icons.Rounded.BookmarkAdd,
+                isPrimary = !findFirst,
+                onClick = onAddToWishlist,
+            )
         }
+        if (!findFirst) find()
+    }
+}
 
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .clip(CircleShape)
-                .background(colors.surfaceHigh)
-                .border(1.dp, colors.border, CircleShape)
-                .clickable(onClick = onFindInBrowser)
-                .padding(vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+@Composable
+private fun RowScope.SheetActionButton(
+    text: String,
+    icon: ImageVector?,
+    isPrimary: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    val contentColor = if (isPrimary) colors.onAccent else colors.onSurface
+
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .clip(CircleShape)
+            .background(if (isPrimary) colors.accent else colors.surfaceHigh)
+            .then(if (isPrimary) Modifier else Modifier.border(1.dp, colors.border, CircleShape))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
             Icon(
-                imageVector = Icons.Rounded.OpenInBrowser,
+                imageVector = icon,
                 contentDescription = null,
-                tint = colors.onSurface,
+                tint = contentColor,
                 modifier = Modifier.size(16.dp),
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "Find in Browser",
-                color = colors.onSurface,
-                style = MaterialTheme.typography.labelLarge,
-            )
         }
+        Text(text = text, color = contentColor, style = MaterialTheme.typography.labelLarge)
     }
 }

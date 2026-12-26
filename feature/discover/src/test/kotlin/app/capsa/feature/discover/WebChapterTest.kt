@@ -1,8 +1,5 @@
 package app.capsa.feature.discover
 
-import app.capsa.core.model.MediaType
-import app.capsa.core.model.SearchSite
-import app.capsa.core.model.SearchSites
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -32,14 +29,5 @@ class WebChapterTest {
         assertNull(parseFoundPages(found("https://example.org/1.jpg", "https://example.org/2.jpg")))
         assertNull(parseFoundPages("null"))
         assertNull(parseFoundPages(null))
-    }
-
-    @Test
-    fun comicsSearchTheWebUnlessASiteWasChosen() {
-        val site = SearchSite("Example", "https://example.org/find/{query}")
-        assertEquals(SearchSite.WEB, SearchSites().defaultForComics)
-        assertEquals(site, SearchSites(listOf(site), site.urlTemplate).defaultForComics)
-        assertEquals("Example Title manga", buildBrowserQuery("Example Title", "Author", MediaType.MANGA))
-        assertEquals("Dune Frank Herbert", buildBrowserQuery("Dune", "Frank Herbert", MediaType.BOOK))
     }
 }

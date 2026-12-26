@@ -36,8 +36,10 @@ import app.capsa.core.model.Work
 @Composable
 internal fun DiscoverHeader(
     wishlistCount: Int,
+    showComics: Boolean?,
     searchQuery: String,
     isSearching: Boolean,
+    onSelectMedium: (comics: Boolean) -> Unit,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
     onOpenNextReads: () -> Unit,
@@ -108,10 +110,16 @@ internal fun DiscoverHeader(
             }
         }
 
+        MediumSwitch(
+            showComics = showComics,
+            onSelect = onSelectMedium,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+        )
+
         DiscoverSearchBar(
             query = searchQuery,
             onQueryChange = onQueryChange,
-            placeholder = "Search books, manga, webtoons…",
+            placeholder = if (showComics == true) "Search manga and webtoons…" else "Search books…",
             isLoading = isSearching,
             onSearch = onSearch,
             modifier = Modifier
@@ -150,6 +158,7 @@ internal fun CatalogSectionHeader(
 
 @Composable
 internal fun EmptyCatalogCard(
+    findLabel: String,
     onSearchInBrowser: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -184,7 +193,7 @@ internal fun EmptyCatalogCard(
                 .padding(horizontal = 16.dp, vertical = 9.dp),
         ) {
             Text(
-                text = "Find in Browser",
+                text = findLabel,
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )

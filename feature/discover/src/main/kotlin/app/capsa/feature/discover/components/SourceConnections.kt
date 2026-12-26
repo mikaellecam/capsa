@@ -36,12 +36,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
+import app.capsa.core.model.SearchSite
 import app.capsa.feature.discover.SourcesPluginsViewModel
 import app.capsa.source.local.ImportableMimeTypes
 
-/** The ways to bring books in. The caller's column lays the rows out. */
+/** The ways to bring books or comics in. The caller's column lays the rows out. */
 @Composable
 internal fun SourceConnections(
+    showComics: Boolean,
     viewModel: SourcesPluginsViewModel,
     onOpenSearchSites: () -> Unit,
     onOpenServers: () -> Unit,
@@ -59,7 +61,7 @@ internal fun SourceConnections(
         SecurityGateBannerCard(report = report, onDismiss = viewModel::dismissSecurityReport)
     }
     Text(
-        text = "ADD BOOKS FROM",
+        text = if (showComics) "MORE SOURCES" else "ADD BOOKS FROM",
         color = LocalCapsaColors.current.muted,
         style = MaterialTheme.typography.labelMedium,
         modifier = Modifier.padding(start = 4.dp, bottom = 2.dp),
@@ -67,25 +69,33 @@ internal fun SourceConnections(
     SourceTypeRow(
         icon = Icons.Rounded.UploadFile,
         title = "A file",
-        subtitle = "EPUB, PDF or comic",
+        subtitle = if (showComics) "CBZ, CBR, CB7 or PDF" else "EPUB or PDF",
         onClick = { fileLauncher.launch(ImportableMimeTypes) },
     )
     SourceTypeRow(
         icon = Icons.Rounded.FolderOpen,
         title = "A folder",
-        subtitle = uiState.mountedFolderLabel?.let { "Imported: $it" } ?: "Import every book inside it",
+        subtitle = uiState.mountedFolderLabel?.let { "Imported: $it" } ?: "Import everything inside it",
         onClick = { folderLauncher.launch(null) },
     )
     SourceTypeRow(
         icon = Icons.Rounded.Language,
-        title = "Search sites",
-        subtitle = "Find in Browser opens ${uiState.searchSites.default.name}",
+        title = if (showComics) "Manga sites" else "Book sites",
+        subtitle = when {
+            !showComics -> "Find in Browser opens ${uiState.searchSites.default.name}"
+            uiState.searchSites.default == SearchSite.WEB -> "Read online searches the whole web"
+            else -> "Read online opens ${uiState.searchSites.default.name}"
+        },
         onClick = onOpenSearchSites,
     )
     SourceTypeRow(
         icon = Icons.Rounded.Dns,
-        title = "Libraries and servers",
-        subtitle = "Project Gutenberg, or your own Calibre, Kavita or Komga",
+        title = if (showComics) "Your server" else "Libraries and servers",
+        subtitle = if (showComics) {
+            "Komga, Kavita or any other OPDS server"
+        } else {
+            "Project Gutenberg, or your own Calibre, Kavita or Komga"
+        },
         onClick = onOpenServers,
     )
 }

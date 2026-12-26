@@ -49,6 +49,7 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.CapsaFilterChipRow
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.CatalogSearchItem
+import app.capsa.core.model.MediaType
 import app.capsa.core.model.Work
 import app.capsa.feature.discover.components.CatalogWishlistResultRow
 import app.capsa.feature.discover.components.DiscoverSearchBar
@@ -61,7 +62,7 @@ fun NextReadsScreen(
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
     onReadWork: (Work) -> Unit,
-    onFindInBrowser: (query: String, isComic: Boolean) -> Unit,
+    onFindInBrowser: (query: String, mediaType: MediaType) -> Unit,
 ) {
     val viewModel: NextReadsViewModel = viewModel(factory = NextReadsViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -299,7 +300,7 @@ private fun LazyListScope.nextReadsUpNextSection(
     hasFile: Boolean,
     onReadWork: (Work) -> Unit,
     onOpenWork: (String) -> Unit,
-    onFindInBrowser: (query: String, isComic: Boolean) -> Unit,
+    onFindInBrowser: (query: String, mediaType: MediaType) -> Unit,
     onMoveDown: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
@@ -314,7 +315,7 @@ private fun LazyListScope.nextReadsUpNextSection(
                 onFindInBrowser = {
                     onFindInBrowser(
                         buildBrowserQuery(upNextWork.title, upNextWork.authors.firstOrNull(), upNextWork.mediaType),
-                        upNextWork.mediaType.isComic,
+                        upNextWork.mediaType,
                     )
                 },
                 onMoveDown = { onMoveDown(upNextWork.id) },
@@ -334,7 +335,7 @@ private fun LazyListScope.nextReadsPriorityQueueSection(
     onOpenWork: (String) -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
-    onFindInBrowser: (query: String, isComic: Boolean) -> Unit,
+    onFindInBrowser: (query: String, mediaType: MediaType) -> Unit,
     onRemove: (String) -> Unit,
 ) {
     item(key = "queue_section_header") {
@@ -365,7 +366,7 @@ private fun LazyListScope.nextReadsPriorityQueueSection(
             onFindInBrowser = {
                 onFindInBrowser(
                     buildBrowserQuery(work.title, work.authors.firstOrNull(), work.mediaType),
-                    work.mediaType.isComic,
+                    work.mediaType,
                 )
             },
             onRemove = { onRemove(work.id) },

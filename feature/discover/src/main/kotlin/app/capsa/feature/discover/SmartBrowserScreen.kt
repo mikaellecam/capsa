@@ -34,6 +34,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.SecurityGateBannerCard
+import app.capsa.core.model.MediaType
+import app.capsa.feature.discover.components.ComicSiteBar
 import app.capsa.feature.discover.components.SmartBrowserBottomBar
 import app.capsa.feature.discover.components.SmartBrowserProgressDivider
 import app.capsa.feature.discover.components.SmartBrowserTopChrome
@@ -51,12 +53,12 @@ fun SmartBrowserScreen(
     onBack: () -> Unit,
     onOpenWork: (String) -> Unit,
     onReadChapter: (workId: String, isStrip: Boolean) -> Unit,
-    isComic: Boolean = false,
+    mediaType: MediaType = MediaType.BOOK,
     series: String? = null,
     resume: Boolean = false,
 ) {
     val viewModel: SmartBrowserViewModel = viewModel(
-        factory = SmartBrowserViewModel.factory(initialQuery, isComic, series, repository),
+        factory = SmartBrowserViewModel.factory(initialQuery, mediaType, series, repository),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
@@ -66,6 +68,10 @@ fun SmartBrowserScreen(
         factory = WebChapterViewModel.factory(context, repository, series, resume),
     )
     val chapterState by chapterViewModel.uiState.collectAsStateWithLifecycle()
+    val siteViewModel: ComicSiteViewModel = viewModel(
+        factory = ComicSiteViewModel.factory(repository.preferencesStore),
+    )
+    val siteState by siteViewModel.uiState.collectAsStateWithLifecycle()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
@@ -86,7 +92,22 @@ fun SmartBrowserScreen(
         }
     }
 
-    WebChapterEffects(webViewRef, chapterViewModel, chapterState.ready, onReadChapter)
+    WebChapterEffects(
+        webView = webViewRef,
+        ready = chapterState.ready,
+        onScan = { webView ->
+            webView.evaluateJavascript(FIND_PAGES_SCRIPT) {
+                val isPageLoaded = webView.progress == 100
+                chapterViewModel.onPageScanned(parseFoundPages(it), isPageLoaded, webView.settings.userAgentString)
+            }
+            webView.evaluateJavascript(FIND_SEARCH_SCRIPT) { siteViewModel.onPageScanned(parseFoundSearch(it)) }
+        },
+        onReady = { workId, isStrip ->
+            chapterState.found?.let { siteViewModel.onChapterOpened(it.url) }
+            chapterViewModel.onOpened()
+            onReadChapter(workId, isStrip)
+        },
+    )
 
     fun navigateToInput(rawInput: String) {
         focusManager.clearFocus()
@@ -198,6 +219,15 @@ fun SmartBrowserScreen(
             }
         }
 
+        siteState?.let { state ->
+            ComicSiteBar(
+                state = state,
+                onAccept = siteViewModel::accept,
+                onDecline = siteViewModel::decline,
+                onDismiss = siteViewModel::dismiss,
+            )
+        }
+
         WebChapterBar(
             state = chapterState,
             onRead = { isStrip -> chapterViewModel.read(isStrip, webViewRef?.settings?.userAgentString) },
@@ -219,22 +249,17 @@ fun SmartBrowserScreen(
 @Composable
 private fun WebChapterEffects(
     webView: WebView?,
-    viewModel: WebChapterViewModel,
     ready: Pair<String, Boolean>?,
-    onReadChapter: (workId: String, isStrip: Boolean) -> Unit,
+    onScan: (WebView) -> Unit,
+    onReady: (workId: String, isStrip: Boolean) -> Unit,
 ) {
     LaunchedEffect(webView) {
         while (webView != null) {
-            webView.evaluateJavascript(FIND_PAGES_SCRIPT) {
-                viewModel.onPageScanned(parseFoundPages(it), webView.progress == 100, webView.settings.userAgentString)
-            }
+            onScan(webView)
             delay(PAGE_SCAN_INTERVAL_MS)
         }
     }
     LaunchedEffect(ready) {
-        if (ready != null) {
-            viewModel.onOpened()
-            onReadChapter(ready.first, ready.second)
-        }
+        if (ready != null) onReady(ready.first, ready.second)
     }
 }

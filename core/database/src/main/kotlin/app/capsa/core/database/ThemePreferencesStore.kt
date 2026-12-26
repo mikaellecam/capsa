@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.capsa.core.model.AccentPreset
 import app.capsa.core.model.BaseThemeMode
@@ -66,22 +67,39 @@ class ThemePreferencesStore(
         readImageReaderPreferences(prefs)
     }
 
-    val searchSites: Flow<SearchSites> = safePreferences.map(::readSearchSites)
+    /** Whether Discover was last used for comics rather than books. */
+    val discoverShowsComics: Flow<Boolean> = safePreferences.map { it[KEY_DISCOVER_COMICS] ?: false }
 
-    suspend fun updateSearchSites(transform: (SearchSites) -> SearchSites) {
+    suspend fun setDiscoverShowsComics(comics: Boolean) {
+        dataStore.edit { it[KEY_DISCOVER_COMICS] = comics }
+    }
+
+    /** Books and comics each have their own sites. */
+    fun searchSites(comics: Boolean): Flow<SearchSites> = safePreferences.map { readSearchSites(it, comics) }
+
+    suspend fun updateSearchSites(comics: Boolean, transform: (SearchSites) -> SearchSites) {
         dataStore.edit { mutable ->
-            val updated = transform(readSearchSites(mutable))
-            mutable[KEY_CUSTOM_SEARCH_SITES] = Json.encodeToString(updated.custom)
-            mutable[KEY_DEFAULT_SEARCH_SITE] = updated.default.urlTemplate
+            val updated = transform(readSearchSites(mutable, comics))
+            mutable[if (comics) KEY_CUSTOM_COMIC_SITES else KEY_CUSTOM_SEARCH_SITES] =
+                Json.encodeToString(updated.custom)
+            mutable[if (comics) KEY_DEFAULT_COMIC_SITE else KEY_DEFAULT_SEARCH_SITE] = updated.default.urlTemplate
         }
     }
 
-    private fun readSearchSites(prefs: Preferences): SearchSites = SearchSites(
-        custom = prefs[KEY_CUSTOM_SEARCH_SITES]
+    private fun readSearchSites(prefs: Preferences, comics: Boolean): SearchSites = SearchSites(
+        custom = prefs[if (comics) KEY_CUSTOM_COMIC_SITES else KEY_CUSTOM_SEARCH_SITES]
             ?.let { runCatching { Json.decodeFromString<List<SearchSite>>(it) }.getOrNull() }
             .orEmpty(),
-        defaultTemplate = prefs[KEY_DEFAULT_SEARCH_SITE],
+        defaultTemplate = prefs[if (comics) KEY_DEFAULT_COMIC_SITE else KEY_DEFAULT_SEARCH_SITE],
+        builtIn = if (comics) SearchSite.COMIC_BUILT_IN else SearchSite.BUILT_IN,
     )
+
+    /** Hosts the reader did not want to use for comics, so that they are asked only once. */
+    val declinedComicSites: Flow<Set<String>> = safePreferences.map { it[KEY_DECLINED_COMIC_SITES].orEmpty() }
+
+    suspend fun declineComicSite(host: String) {
+        dataStore.edit { it[KEY_DECLINED_COMIC_SITES] = it[KEY_DECLINED_COMIC_SITES].orEmpty() + host }
+    }
 
     val opdsServers: Flow<List<OpdsServer>> = safePreferences.map(::readOpdsServers).flowOn(Dispatchers.IO)
 
@@ -275,6 +293,10 @@ class ThemePreferencesStore(
         val KEY_CUSTOM_SEARCH_SITES = stringPreferencesKey("custom_search_sites")
         val KEY_OPDS_SERVERS = stringPreferencesKey("opds_servers_encrypted")
         val KEY_DEFAULT_SEARCH_SITE = stringPreferencesKey("default_search_site")
+        val KEY_CUSTOM_COMIC_SITES = stringPreferencesKey("custom_comic_sites")
+        val KEY_DEFAULT_COMIC_SITE = stringPreferencesKey("default_comic_site")
+        val KEY_DECLINED_COMIC_SITES = stringSetPreferencesKey("declined_comic_sites")
+        val KEY_DISCOVER_COMICS = booleanPreferencesKey("discover_shows_comics")
 
         val KEY_BOOK_FONT_FAMILY = stringPreferencesKey("book_font_family")
         val KEY_BOOK_FONT_SIZE_SP = floatPreferencesKey("book_font_size_sp")

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.CapsaCoverArtwork
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.Work
+import app.capsa.feature.discover.findLabel
 
 @Composable
 internal fun UpNextHeroCard(
@@ -71,6 +72,7 @@ internal fun UpNextHeroCard(
 
         UpNextCardActions(
             hasFile = hasFile,
+            findLabel = work.mediaType.findLabel,
             onRead = onRead,
             onFindInBrowser = onFindInBrowser,
             onOpenWork = onOpenWork,
@@ -227,6 +229,7 @@ private fun UpNextCardBody(work: Work, hasFile: Boolean) {
 @Composable
 private fun UpNextCardActions(
     hasFile: Boolean,
+    findLabel: String,
     onRead: () -> Unit,
     onFindInBrowser: () -> Unit,
     onOpenWork: () -> Unit,
@@ -255,7 +258,7 @@ private fun UpNextCardActions(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = if (hasFile) "Read" else "Find in Browser",
+                text = if (hasFile) "Read" else findLabel,
                 color = colors.onAccent,
                 style = MaterialTheme.typography.labelLarge,
             )

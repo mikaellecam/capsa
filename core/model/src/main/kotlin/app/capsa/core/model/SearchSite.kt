@@ -27,7 +27,7 @@ data class SearchSite(
 
         fun isValidTemplate(template: String): Boolean = TEMPLATE.matches(template)
 
-        /** Searches the whole web, for comics that book sites do not have. */
+        /** Searches the whole web. */
         val WEB = SearchSite("DuckDuckGo", "https://duckduckgo.com/?q={query}")
 
         val BUILT_IN = listOf(
@@ -37,20 +37,19 @@ data class SearchSite(
             SearchSite("Internet Archive", "https://archive.org/search?query={query}"),
             WEB,
         )
+
+        /** No comic site ships with Capsa: the reader brings their own. */
+        val COMIC_BUILT_IN = listOf(WEB)
     }
 }
 
-/** Built-in and user-added sites. [default] is the one "Find in Browser" opens. */
+/** Built-in and user-added sites, for either books or comics. [default] is the one a title is searched on. */
 data class SearchSites(
     val custom: List<SearchSite> = emptyList(),
     val defaultTemplate: String? = null,
+    val builtIn: List<SearchSite> = SearchSite.BUILT_IN,
 ) {
-    val all: List<SearchSite> get() = custom + SearchSite.BUILT_IN
+    val all: List<SearchSite> get() = custom + builtIn
     val default: SearchSite
-        get() = chosen ?: SearchSite.BUILT_IN.first()
-
-    /** The built-in default only has books. */
-    val defaultForComics: SearchSite get() = chosen ?: SearchSite.WEB
-
-    private val chosen: SearchSite? get() = all.firstOrNull { it.urlTemplate == defaultTemplate }
+        get() = all.firstOrNull { it.urlTemplate == defaultTemplate } ?: builtIn.first()
 }

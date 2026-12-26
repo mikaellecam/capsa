@@ -265,8 +265,8 @@ private fun CapsaAppRoot(
                 composable(CapsaTab.DISCOVER.route) {
                     DiscoverScreen(
                         repository = repository,
-                        onOpenSmartBrowser = { query, isComic ->
-                            navController.navigate(CapsaRoutes.smartBrowser(query, isComic))
+                        onOpenSmartBrowser = { query, mediaType ->
+                            navController.navigate(CapsaRoutes.smartBrowser(query, mediaType))
                         },
                         onOpenSearchSites = { navController.navigate(CapsaRoutes.SEARCH_SITES) },
                         onOpenServers = { navController.navigate(CapsaRoutes.SERVERS) },
@@ -383,8 +383,8 @@ private fun CapsaAppRoot(
                         onBack = { navController.popBackStack() },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
                         onReadWork = { work -> openReaderForWork(work) },
-                        onFindInBrowser = { query, isComic ->
-                            navController.navigate(CapsaRoutes.smartBrowser(query, isComic))
+                        onFindInBrowser = { query, mediaType ->
+                            navController.navigate(CapsaRoutes.smartBrowser(query, mediaType))
                         },
                     )
                 }
@@ -396,9 +396,9 @@ private fun CapsaAppRoot(
                             type = NavType.StringType
                             defaultValue = ""
                         },
-                        navArgument("comic") {
-                            type = NavType.BoolType
-                            defaultValue = false
+                        navArgument("type") {
+                            type = NavType.StringType
+                            defaultValue = MediaType.BOOK.name
                         },
                         navArgument("series") {
                             type = NavType.StringType
@@ -414,7 +414,7 @@ private fun CapsaAppRoot(
                 ) { entry ->
                     SmartBrowserScreen(
                         initialQuery = entry.arguments?.getString("query").orEmpty(),
-                        isComic = entry.arguments?.getBoolean("comic") == true,
+                        mediaType = MediaType.valueOf(entry.arguments?.getString("type") ?: MediaType.BOOK.name),
                         series = entry.arguments?.getString("series"),
                         resume = entry.arguments?.getBoolean("resume") == true,
                         onReadChapter = { workId, isStrip ->

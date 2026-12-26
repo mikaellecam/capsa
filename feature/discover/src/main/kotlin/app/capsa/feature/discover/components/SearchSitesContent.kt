@@ -40,6 +40,7 @@ import app.capsa.core.model.SearchSites
 
 @Composable
 internal fun SearchSitesContent(
+    showComics: Boolean,
     sites: SearchSites,
     onSetDefault: (SearchSite) -> Unit,
     onAdd: (SearchSite) -> Unit,
@@ -57,7 +58,12 @@ internal fun SearchSitesContent(
     ) {
         item(key = "intro") {
             Text(
-                text = "Find in Browser searches the selected site.",
+                text = if (showComics) {
+                    "Read online searches the selected site. After you read a chapter on a new site, " +
+                        "Capsa offers to add it here."
+                } else {
+                    "Find in Browser searches the selected site."
+                },
                 color = colors.muted,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
