@@ -18,10 +18,11 @@ class ResumePositionTest {
     )
 
     private fun Chapter.openedAt(index: Int, page: Int, now: Long, total: Int = pageCount) =
-        BookReaderPersistence.chapterAtPosition(this, index, page, total, progress = 0f, now = now)
+        BookReaderPersistence.chapterAtPosition(this, page, total, buildLocatorJson(index + 1, 0f), now)
 
     private fun resume(chapters: List<Chapter>, requested: Int = -1, units: Int = chapters.size, pdf: Boolean = false) =
         resolveInitialBookResume(requested, chapters, work = null, totalUnits = units, isPdf = pdf)
+            .let { it.chapterIndex to it.pageOffset }
 
     @Test
     fun `rereading an earlier finished chapter reopens there, not at the first unfinished one`() {
@@ -51,5 +52,21 @@ class ResumePositionTest {
         val pdf = listOf(chapter(0, pages = 300).openedAt(index = 119, page = 120, now = 1))
         assertEquals(119 to 0, resume(pdf, units = 300, pdf = true))
         assertEquals(119 to 0, resume(pdf, requested = 0, units = 300, pdf = true))
+    }
+
+    @Test
+    fun `a saved position is used instead of the page number, and older places still open by page`() {
+        val href = "OEBPS/a \"b\".xhtml"
+        val locator = buildEpubLocator(href, spineIndex = 0, inChapter = 0.123456789012, overall = 0.1f)
+        val saved = BookReaderPersistence.chapterAtPosition(chapter(0), 4, 10, locator, now = 1)
+        val old = chapter(0).openedAt(0, page = 4, now = 1)
+        fun open(chapter: Chapter) =
+            resolveInitialBookResume(-1, listOf(chapter), work = null, totalUnits = 1, isPdf = false)
+
+        assertEquals(BookResume(0, 3, 0.123456789012), open(saved))
+        assertEquals(BookResume(0, 3, null), open(old))
+        listOf("page:3/20", "", "{", "[]", """{"href":"a","spineIndex":1}""", """{"v":2,"inChapter":7}""").forEach {
+            assertEquals(it, null, chapter(0).copy(progressLocator = it).savedPosition())
+        }
     }
 }

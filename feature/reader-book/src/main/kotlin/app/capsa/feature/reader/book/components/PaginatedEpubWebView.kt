@@ -30,7 +30,7 @@ internal fun PaginatedEpubWebView(
     hasActiveSelection: Boolean,
     resourceProvider: (String) -> BookResource?,
     onToggleHud: () -> Unit,
-    onPaginationChanged: (Int, Int) -> Unit,
+    onPaginationChanged: (page: Int, totalPages: Int, positionInChapter: Double) -> Unit,
     onChangeChapter: (chapterDelta: Int, pageOffset: Int) -> Boolean,
     onLookupWord: (String) -> Unit,
     onSelectionChanged: (ReaderTextSelection?) -> Unit,
@@ -69,7 +69,7 @@ internal fun PaginatedEpubWebView(
             )
             val callbacks = EpubWebViewCallbacks(
                 resourceProvider = { path -> resourceProviderRef.get()(path) },
-                onPaginationChanged = { page, total -> latestOnPaginationChanged(page, total) },
+                onPaginationChanged = { page, total, position -> latestOnPaginationChanged(page, total, position) },
                 onChangeChapter = { delta, offset ->
                     if (latestOnChangeChapter(delta, offset)) {
                         controller.markFreshDocumentLoading()
@@ -140,7 +140,7 @@ internal fun PaginatedEpubWebView(
 
 private data class EpubWebViewCallbacks(
     val resourceProvider: (String) -> BookResource?,
-    val onPaginationChanged: (Int, Int) -> Unit,
+    val onPaginationChanged: (Int, Int, Double) -> Unit,
     val onChangeChapter: (Int, Int) -> Unit,
     val onLookupWord: (String) -> Unit,
     val onSelectionChanged: (ReaderTextSelection?) -> Unit,
@@ -181,8 +181,8 @@ private fun adoptPrewarmedContainer(
     webView.setBackgroundColor(canvasColorInt)
     webView.setOnTouchListener(touchListener)
     controller.attach(webView, touchListener) { container.releaseSnapshot() }
-    handle.callbacks.lastPagination?.let { (page, total) ->
-        webView.post { callbacks.onPaginationChanged(page, total) }
+    handle.callbacks.lastPagination?.let { (page, total, position) ->
+        webView.post { callbacks.onPaginationChanged(page, total, position) }
     }
 }
 

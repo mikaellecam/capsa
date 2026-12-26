@@ -132,7 +132,8 @@ internal class BookReaderViewModel(
     private var skipNextHighlightHtmlRebuild = false
     private var openChapterAtEnd = false
     private var openChapterInitialFraction = 0f
-    private var openChapterInitialPageOffset = preloadedSession?.resumePageOffset ?: 0
+    private var openChapterInitialPageOffset = preloadedSession?.resume?.pageOffset ?: 0
+    private var openChapterInitialPosition: Double? = preloadedSession?.resume?.position
     private var inChapterScrollFraction = 0f
 
     private var chapterLoadJob: Job? = null
@@ -238,7 +239,7 @@ internal class BookReaderViewModel(
     private fun storedChapterAt(index: Int, content: ActiveBookContent): Chapter? =
         latestDbChapters.getOrNull(if (content is ActiveBookContent.Pdf) 0 else index)
 
-    fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
+    fun onPaginationChanged(pageIndex: Int, totalPages: Int, positionInChapter: Double) {
         // The previous chapter stays on screen while the next one loads; its pages must not count for the new one.
         if (chapterLoadJob?.isActive == true) return
         val safeTotal = totalPages.coerceAtLeast(1)
@@ -259,6 +260,7 @@ internal class BookReaderViewModel(
             state.copy(
                 currentVirtualPage = safePage,
                 totalVirtualPages = safeTotal,
+                positionInChapter = positionInChapter,
                 activeInlineNote = if (pageChanged) null else state.activeInlineNote,
                 overallProgressFraction = computeOverallProgress(
                     safeIndex = state.currentIndex,
@@ -277,7 +279,7 @@ internal class BookReaderViewModel(
                     repository = repository,
                     workId = workId,
                     chapter = latestDbChapters.getOrNull(state.currentIndex),
-                    safeIndex = state.currentIndex,
+                    locator = state.currentLocator(),
                     virtualPageIndex = safePage,
                     totalVirtualPages = safeTotal,
                     progress = state.overallProgressFraction,
@@ -442,6 +444,7 @@ internal class BookReaderViewModel(
             preferences = latestPrefs,
             highlights = newHighlights,
             startAtEnd = false,
+            initialPosition = state.positionInChapter,
             installedFont = installedFont,
             customFontFaceCss = fontManager.buildReaderFontFaceCss(latestPrefs.fontFamily),
             prevChapter = latestPrevChapter,
@@ -489,7 +492,7 @@ internal class BookReaderViewModel(
             return
         }
         val totalUnits = resolveTotalUnits(resolved, input.dbChapters)
-        val (safeIndex, savedPageOffset) = if (!initialResumeApplied) {
+        val (safeIndex, savedPageOffset, savedPosition) = if (!initialResumeApplied) {
             initialResumeApplied = true
             resolveInitialBookResume(
                 requestedChapterIndex = initialChapterIndex,
@@ -499,7 +502,10 @@ internal class BookReaderViewModel(
                 isPdf = resolved is ActiveBookContent.Pdf,
             )
         } else {
-            _uiState.value.currentIndex.coerceIn(0, (totalUnits - 1).coerceAtLeast(0)) to 0
+            BookResume(
+                chapterIndex = _uiState.value.currentIndex.coerceIn(0, (totalUnits - 1).coerceAtLeast(0)),
+                position = _uiState.value.positionInChapter,
+            )
         }
         val unitLabel = resolveUnitLabel(resolved, safeIndex, totalUnits)
         val savedChapterPages = (input.dbChapters.getOrNull(safeIndex)?.pageCount ?: 1).coerceAtLeast(1)
@@ -507,6 +513,7 @@ internal class BookReaderViewModel(
         openChapterAtEnd = false
         openChapterInitialFraction = 0f
         openChapterInitialPageOffset = clampedPageOffset
+        openChapterInitialPosition = savedPosition
         inChapterScrollFraction = if (savedChapterPages <= 1) {
             0f
         } else {
@@ -517,9 +524,8 @@ internal class BookReaderViewModel(
                 resolved = resolved,
                 work = input.work,
                 unitLabel = unitLabel,
-                safeIndex = safeIndex,
+                resume = BookResume(safeIndex, clampedPageOffset, savedPosition),
                 totalUnits = totalUnits,
-                clampedPageOffset = clampedPageOffset,
                 savedChapterPages = savedChapterPages,
                 inChapterScrollFraction = inChapterScrollFraction,
                 annotations = latestAnnotations,
@@ -559,6 +565,7 @@ internal class BookReaderViewModel(
         openChapterAtEnd = atEnd
         openChapterInitialFraction = if (atEnd) 1f else initialFraction.coerceIn(0f, 1f)
         openChapterInitialPageOffset = safeOffset
+        openChapterInitialPosition = null
         val knownPages = (state.chapterPageCounts[safeIndex] ?: 1).coerceAtLeast(1)
         val expectedPage = when {
             atEnd -> (knownPages - 1 - safeOffset).coerceIn(0, knownPages - 1)
@@ -585,6 +592,7 @@ internal class BookReaderViewModel(
                 unitLabel = unitLabel,
                 currentVirtualPage = expectedPage,
                 totalVirtualPages = knownPages,
+                positionInChapter = null,
                 activeSelection = null,
                 activeInlineNote = null,
                 overallProgressFraction = progress,
@@ -610,7 +618,7 @@ internal class BookReaderViewModel(
                         repository = repository,
                         workId = workId,
                         chapter = storedChapterAt(safeIndex, content),
-                        safeIndex = safeIndex,
+                        locator = buildLocatorJson(safeIndex + 1, progress),
                         virtualPageIndex = safeIndex,
                         totalVirtualPages = totalUnits.coerceAtLeast(1),
                         progress = progress,
@@ -643,6 +651,7 @@ internal class BookReaderViewModel(
                     startAtEnd = openChapterAtEnd,
                     initialPageFraction = openChapterInitialFraction,
                     initialPageOffset = openChapterInitialPageOffset,
+                    initialPosition = openChapterInitialPosition,
                     initialHudOverview = _uiState.value.hudVisible,
                 ),
             )

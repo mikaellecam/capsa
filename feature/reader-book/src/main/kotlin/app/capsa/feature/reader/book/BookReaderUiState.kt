@@ -24,6 +24,8 @@ internal data class BookReaderUiState(
     val totalUnits: Int = 1,
     val currentVirtualPage: Int = 0,
     val totalVirtualPages: Int = 1,
+    /** Share of the chapter's text before the page on screen; null until the chapter is laid out. */
+    val positionInChapter: Double? = null,
     val overallProgressFraction: Float = 0f,
     val styledHtml: String? = null,
     val readerPrefs: BookReaderPreferences = BookReaderPreferences(),
@@ -89,9 +91,9 @@ internal fun buildInitialUiState(
     val pageCounts = preloaded.dbChapters.mapIndexed { idx, ch ->
         idx to ch.pageCount.coerceAtLeast(1)
     }.toMap()
-    val savedChapterPages = (preloaded.dbChapters.getOrNull(preloaded.resumeChapterIndex)?.pageCount ?: 1)
+    val savedChapterPages = (preloaded.dbChapters.getOrNull(preloaded.resume.chapterIndex)?.pageCount ?: 1)
         .coerceAtLeast(1)
-    val clampedPageOffset = preloaded.resumePageOffset.coerceIn(0, (savedChapterPages - 1).coerceAtLeast(0))
+    val clampedPageOffset = preloaded.resume.pageOffset.coerceIn(0, (savedChapterPages - 1).coerceAtLeast(0))
     val inChapterFrac = if (savedChapterPages <= 1) {
         0f
     } else {
@@ -101,12 +103,13 @@ internal fun buildInitialUiState(
         activeContent = content,
         bookTitle = resolveBookTitle(content, preloaded.work),
         unitLabel = preloaded.unitLabel,
-        currentIndex = preloaded.resumeChapterIndex,
+        currentIndex = preloaded.resume.chapterIndex,
         totalUnits = totalUnits,
         currentVirtualPage = clampedPageOffset,
         totalVirtualPages = savedChapterPages,
+        positionInChapter = preloaded.resume.position,
         overallProgressFraction = computeOverallProgress(
-            safeIndex = preloaded.resumeChapterIndex,
+            safeIndex = preloaded.resume.chapterIndex,
             totalUnits = totalUnits,
             inChapterFraction = inChapterFrac,
             content = content,
@@ -114,7 +117,7 @@ internal fun buildInitialUiState(
         styledHtml = preloaded.styledHtml,
         readerPrefs = preloaded.preferences,
         annotations = preloaded.annotations,
-        isBookmarked = findCurrentBookmark(preloaded.annotations, preloaded.resumeChapterIndex) != null,
+        isBookmarked = findCurrentBookmark(preloaded.annotations, preloaded.resume.chapterIndex) != null,
         hudVisible = false,
         tocEntries = preloaded.engine.chapters,
         chapterPageCounts = pageCounts,
@@ -284,9 +287,8 @@ internal fun BookReaderUiState.withResolvedBookContent(
     resolved: ActiveBookContent,
     work: Work?,
     unitLabel: String,
-    safeIndex: Int,
+    resume: BookResume,
     totalUnits: Int,
-    clampedPageOffset: Int,
     savedChapterPages: Int,
     inChapterScrollFraction: Float,
     annotations: List<Annotation>,
@@ -294,19 +296,20 @@ internal fun BookReaderUiState.withResolvedBookContent(
     activeContent = resolved,
     bookTitle = resolveBookTitle(resolved, work),
     unitLabel = unitLabel,
-    currentIndex = safeIndex,
+    currentIndex = resume.chapterIndex,
     totalUnits = totalUnits,
-    currentVirtualPage = clampedPageOffset,
+    currentVirtualPage = resume.pageOffset,
     totalVirtualPages = savedChapterPages,
+    positionInChapter = resume.position,
     overallProgressFraction = computeOverallProgress(
-        safeIndex = safeIndex,
+        safeIndex = resume.chapterIndex,
         totalUnits = totalUnits,
         inChapterFraction = inChapterScrollFraction,
         content = resolved,
     ),
     styledHtml = null,
     hudVisible = if (resolved is ActiveBookContent.Unavailable) true else hudVisible,
-    isBookmarked = findCurrentBookmark(annotations, safeIndex) != null,
+    isBookmarked = findCurrentBookmark(annotations, resume.chapterIndex) != null,
     tocEntries = buildTocEntries(resolved),
     canSearchInBook = resolved is ActiveBookContent.Epub,
 )
@@ -389,27 +392,27 @@ internal fun resolveInitialBookResume(
     work: Work?,
     totalUnits: Int,
     isPdf: Boolean,
-): Pair<Int, Int> {
+): BookResume {
     val maxUnit = (totalUnits - 1).coerceAtLeast(0)
     if (isPdf) {
         // A PDF is stored as one chapter, so a requested chapter says nothing about the page.
         val saved = dbChapters.firstOrNull()?.takeIf { it.lastReadAt != null }
         val savedPage = saved?.progressLocator?.let(::extractChapterFromLocator)?.minus(1)
         val progressFallback = ((work?.progressPercent ?: 0f) * maxUnit).toInt()
-        return (savedPage ?: progressFallback).coerceIn(0, maxUnit) to 0
+        return BookResume((savedPage ?: progressFallback).coerceIn(0, maxUnit))
     }
     val resumeIndex = computeResumeChapterIndex(dbChapters)
     if (requestedChapterIndex >= 0 && requestedChapterIndex != resumeIndex) {
         val safeIndex = requestedChapterIndex.coerceIn(0, maxUnit)
         val chapter = dbChapters.getOrNull(safeIndex)
-        val hasSavedInProgressPage = chapter != null && !chapter.isRead && chapter.currentPage > 1
-        val pageOffset = if (hasSavedInProgressPage) chapter.currentPage - 1 else 0
-        return safeIndex to pageOffset
+        if (chapter == null || chapter.isRead || chapter.currentPage <= 1) return BookResume(safeIndex)
+        return BookResume(safeIndex, chapter.currentPage - 1, chapter.savedPosition())
     }
     if (dbChapters.isNotEmpty()) {
         val safeIndex = resumeIndex.coerceIn(0, maxUnit)
-        val savedPage = dbChapters.getOrNull(safeIndex)?.currentPage ?: 0
-        return safeIndex to (savedPage - 1).coerceAtLeast(0)
+        val chapter = dbChapters.getOrNull(safeIndex)
+        val savedPage = chapter?.currentPage ?: 0
+        return BookResume(safeIndex, (savedPage - 1).coerceAtLeast(0), chapter?.savedPosition())
     }
     val labelMatch = work?.currentChapterLabel?.takeIf { it.isNotBlank() }?.let { label ->
         dbChapters.indexOfFirst { it.title.equals(label, ignoreCase = true) }.takeIf { it >= 0 }
@@ -417,9 +420,9 @@ internal fun resolveInitialBookResume(
     if (labelMatch != null) {
         val idx = labelMatch.coerceIn(0, maxUnit)
         val pageOffset = (dbChapters.getOrNull(idx)?.currentPage?.minus(1) ?: 0).coerceAtLeast(0)
-        return idx to pageOffset
+        return BookResume(idx, pageOffset)
     }
-    return 0 to 0
+    return BookResume(0)
 }
 
 internal fun resolveTotalUnits(

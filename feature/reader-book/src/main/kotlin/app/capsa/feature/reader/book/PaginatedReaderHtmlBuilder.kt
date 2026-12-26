@@ -19,6 +19,7 @@ fun buildStyledReaderHtml(
     startAtEnd: Boolean = false,
     initialPageFraction: Float = 0f,
     initialPageOffset: Int = 0,
+    initialPosition: Double? = null,
     installedFont: InstalledFont? = null,
     customFontFaceCss: String = "",
     prevChapter: NeighborChapterPreview? = null,
@@ -64,6 +65,7 @@ fun buildStyledReaderHtml(
         startAtEnd = startAtEnd,
         initialPageFraction = initialPageFraction.coerceIn(0f, 1f),
         initialPageOffset = initialPageOffset.coerceAtLeast(0),
+        initialPosition = initialPosition,
         pageTurnAnimationName = preferences.pageTurnAnimation.name,
         initialHudOverview = initialHudOverview,
     )
@@ -228,6 +230,7 @@ private fun buildPaginatorScript(
     startAtEnd: Boolean,
     initialPageFraction: Float,
     initialPageOffset: Int,
+    initialPosition: Double?,
     pageTurnAnimationName: String,
     initialHudOverview: Boolean,
 ): String = buildString {
@@ -243,6 +246,7 @@ private fun buildPaginatorScript(
             initialHudOverview = initialHudOverview,
         ),
     )
+    appendLine(buildReadingPositionJs(initialPosition))
     appendLine(buildCardsAndTransformJs())
     appendLine(buildChapterNavJs())
     appendLine(buildPageTurnJs())
@@ -340,7 +344,7 @@ private fun buildPaginatorCoreJs(
 
     function notify() {
       if (window.CapsaBridge && window.CapsaBridge.onPaginationChanged) {
-        window.CapsaBridge.onPaginationChanged(currentPage, totalPages);
+        window.CapsaBridge.onPaginationChanged(currentPage, totalPages, positionInChapter());
       }
     }
 """.trimIndent()
@@ -591,6 +595,7 @@ private fun buildPageTurnJs(): String = """
       totalPages = computeTotalPages();
       const clamped = Math.max(0, Math.min(totalPages - 1, index));
       const moved = clamped !== prev;
+      if (moved || anchor < 0) anchor = firstCharOfPage(clamped);
       if (fadeTimer) {
         clearTimeout(fadeTimer);
         fadeTimer = null;
@@ -1039,7 +1044,6 @@ private fun buildInlineNoteJs(): String = """
 
 private fun buildPaginatorStyleJs(): String = """
     function applyStyle(cfg) {
-      const ratio = totalPages > 1 ? (currentPage / (totalPages - 1)) : 0;
       const root = document.documentElement.style;
       if (typeof cfg.fontFaceCss === 'string') {
         const fontStyleEl = document.getElementById('capsa-custom-font');
@@ -1070,7 +1074,7 @@ private fun buildPaginatorStyleJs(): String = """
         cachedPrevPeekTotal = 0;
         cachedNextPeekTotal = 0;
         totalPages = computeTotalPages();
-        currentPage = Math.max(0, Math.min(totalPages - 1, Math.round(ratio * (totalPages - 1))));
+        currentPage = anchoredPage();
         applyTransform(0, false, 0);
         notify();
       };
@@ -1098,14 +1102,11 @@ private fun buildPaginatorLifecycleJs(): String = """
     function recalcLayout(preserveStartAtEnd) {
       cachedPrevPeekTotal = 0;
       cachedNextPeekTotal = 0;
-      const nextTotal = computeTotalPages();
+      totalPages = computeTotalPages();
       if (preserveStartAtEnd && !userNavigated) {
-        totalPages = nextTotal;
-        currentPage = resolveInitialPage(totalPages);
+        openInitialPage();
       } else {
-        const ratio = totalPages > 1 ? (currentPage / (totalPages - 1)) : 0;
-        totalPages = nextTotal;
-        currentPage = Math.max(0, Math.min(totalPages - 1, Math.round(ratio * (totalPages - 1))));
+        currentPage = anchoredPage();
       }
       applyTransform(0, false, 0);
       notify();
@@ -1129,9 +1130,9 @@ private fun buildPaginatorLifecycleJs(): String = """
       cachedNextPeekTotal = 0;
       totalPages = computeTotalPages();
       if (!userNavigated) {
-        currentPage = resolveInitialPage(totalPages);
+        openInitialPage();
       } else {
-        currentPage = Math.max(0, Math.min(totalPages - 1, currentPage));
+        currentPage = anchoredPage();
       }
       applyTransform(0, false, 0);
       notify();

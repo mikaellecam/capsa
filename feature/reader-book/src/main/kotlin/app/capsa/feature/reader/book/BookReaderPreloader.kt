@@ -47,6 +47,7 @@ internal data class ChapterLoadRequest(
     val startAtEnd: Boolean = false,
     val initialPageFraction: Float = 0f,
     val initialPageOffset: Int = 0,
+    val initialPosition: Double? = null,
     val initialHudOverview: Boolean = false,
 )
 
@@ -85,6 +86,7 @@ internal suspend fun loadStyledChapterBundle(
             startAtEnd = request.startAtEnd,
             initialPageFraction = request.initialPageFraction,
             initialPageOffset = request.initialPageOffset,
+            initialPosition = request.initialPosition,
             installedFont = installedFont,
             customFontFaceCss = fontFaceCss,
             prevChapter = prevChapter,
@@ -120,8 +122,7 @@ internal data class PreloadedBookSession(
     val annotations: List<Annotation>,
     val preferences: BookReaderPreferences,
     val engine: LocalEpubReaderEngine,
-    val resumeChapterIndex: Int,
-    val resumePageOffset: Int,
+    val resume: BookResume,
     val unitLabel: String,
     val rawHtml: String,
     val prevChapter: NeighborChapterPreview?,
@@ -134,8 +135,7 @@ internal data class PreloadedBookSession(
 internal data class PreloadCacheKey(
     val workId: String,
     val sourceId: String,
-    val chapterIndex: Int,
-    val pageOffset: Int,
+    val resume: BookResume,
     val preferences: BookReaderPreferences,
     val annotationsHash: Int,
 )
@@ -208,8 +208,7 @@ object BookReaderPreloader {
         val dbChapters: List<Chapter>,
         val annotations: List<Annotation>,
         val preferences: BookReaderPreferences,
-        val resumeChapterIndex: Int,
-        val resumePageOffset: Int,
+        val resume: BookResume,
         val cacheKey: PreloadCacheKey,
     )
 
@@ -234,7 +233,7 @@ object BookReaderPreloader {
         val annotations = repository.observeAnnotationsForWork(continueWork.id).first()
         val prefs = repository.bookReaderPreferences.first()
         val totalUnits = dbChapters.size.coerceAtLeast(1)
-        val (resumeIdx, resumePageOffset) = resolveInitialBookResume(
+        val resume = resolveInitialBookResume(
             requestedChapterIndex = -1,
             dbChapters = dbChapters,
             work = continueWork,
@@ -244,8 +243,7 @@ object BookReaderPreloader {
         val cacheKey = PreloadCacheKey(
             workId = continueWork.id,
             sourceId = primarySource.id,
-            chapterIndex = resumeIdx,
-            pageOffset = resumePageOffset,
+            resume = resume,
             preferences = prefs,
             annotationsHash = annotations.hashCode(),
         )
@@ -255,8 +253,7 @@ object BookReaderPreloader {
             dbChapters = dbChapters,
             annotations = annotations,
             preferences = prefs,
-            resumeChapterIndex = resumeIdx,
-            resumePageOffset = resumePageOffset,
+            resume = resume,
             cacheKey = cacheKey,
         )
     }
@@ -295,7 +292,7 @@ object BookReaderPreloader {
         engine: LocalEpubReaderEngine,
     ): PreloadedBookSession {
         val totalUnits = engine.chapters.size
-        val safeIndex = target.resumeChapterIndex.coerceIn(0, totalUnits - 1)
+        val safeIndex = target.resume.chapterIndex.coerceIn(0, totalUnits - 1)
         val unitLabel = engine.chapters.getOrNull(safeIndex)?.title ?: "Ch. ${safeIndex + 1}"
 
         val bundle = loadStyledChapterBundle(
@@ -310,7 +307,8 @@ object BookReaderPreloader {
                 fontManager = CapsaFontManager.getInstance(appContext),
                 startAtEnd = false,
                 initialPageFraction = 0f,
-                initialPageOffset = target.resumePageOffset,
+                initialPageOffset = target.resume.pageOffset,
+                initialPosition = target.resume.position,
                 initialHudOverview = false,
             ),
         )
@@ -322,8 +320,7 @@ object BookReaderPreloader {
             annotations = target.annotations,
             preferences = target.preferences,
             engine = engine,
-            resumeChapterIndex = safeIndex,
-            resumePageOffset = target.resumePageOffset,
+            resume = target.resume.copy(chapterIndex = safeIndex),
             unitLabel = unitLabel,
             rawHtml = bundle.rawHtml,
             prevChapter = bundle.prevChapter,

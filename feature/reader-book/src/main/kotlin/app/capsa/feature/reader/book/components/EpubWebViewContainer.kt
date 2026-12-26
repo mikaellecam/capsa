@@ -44,7 +44,7 @@ private const val CHAPTER_REVEAL_FALLBACK_MS = 450L
 private const val HTTP_OK = 200
 
 internal class MutableEpubCallbacks {
-    var onPaginationChanged: (Int, Int) -> Unit = { _, _ -> }
+    var onPaginationChanged: (Int, Int, Double) -> Unit = { _, _, _ -> }
     var onChangeChapter: (Int, Int) -> Unit = { _, _ -> }
     var onQueuePageTurn: (Int) -> Unit = {}
     var onSelectionChanged: (ReaderTextSelection?) -> Unit = {}
@@ -52,7 +52,7 @@ internal class MutableEpubCallbacks {
     var onPageReady: () -> Unit = {}
     var onLookupWord: (String) -> Unit = {}
     var onFallbackReveal: () -> Unit = {}
-    var lastPagination: Pair<Int, Int>? = null
+    var lastPagination: Triple<Int, Int, Double>? = null
 }
 
 internal class PrewarmedWebViewHandle(
@@ -89,9 +89,9 @@ internal fun createPrewarmedWebViewHandle(
         configureSandboxedSettings(settings)
         val bridge = CapsaWebViewBridge(
             postToUi = { action -> post(action) },
-            onPaginationChanged = { page, total ->
-                callbacks.lastPagination = page to total
-                callbacks.onPaginationChanged(page, total)
+            onPaginationChanged = { page, total, position ->
+                callbacks.lastPagination = Triple(page, total, position)
+                callbacks.onPaginationChanged(page, total, position)
             },
             onChangeChapter = { delta, offset -> callbacks.onChangeChapter(delta, offset) },
             onQueuePageTurn = { delta -> callbacks.onQueuePageTurn(delta) },
@@ -263,7 +263,7 @@ internal fun createReaderWebChromeClient(): WebChromeClient = object : WebChrome
 
 internal class CapsaWebViewBridge(
     private val postToUi: (() -> Unit) -> Unit,
-    private val onPaginationChanged: (Int, Int) -> Unit,
+    private val onPaginationChanged: (Int, Int, Double) -> Unit,
     private val onChangeChapter: (Int, Int) -> Unit,
     private val onQueuePageTurn: (Int) -> Unit,
     private val onSelectionChanged: (ReaderTextSelection?) -> Unit,
@@ -276,8 +276,8 @@ internal class CapsaWebViewBridge(
     }
 
     @JavascriptInterface
-    fun onPaginationChanged(pageIndex: Int, totalPages: Int) {
-        postToUi { onPaginationChanged.invoke(pageIndex, totalPages) }
+    fun onPaginationChanged(pageIndex: Int, totalPages: Int, positionInChapter: Double) {
+        postToUi { onPaginationChanged.invoke(pageIndex, totalPages, positionInChapter) }
     }
 
     @JavascriptInterface

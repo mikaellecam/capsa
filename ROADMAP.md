@@ -86,7 +86,8 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [ ] Confirm the open decisions (section 13 of the spec)
 
 **Step 0 — Prepare Capsa**
-- [ ] Reading positions that do not depend on the screen or font size, on every reader
+- [x] EPUB positions that do not depend on the screen or font size
+- [ ] The shared position format for comics, webtoons and PDF
 - [ ] Series made of several files: the comic readers open only a title's first file today
 - [ ] Several volumes in one file: detected automatically, or split by hand
 - [ ] A content hash on every imported file

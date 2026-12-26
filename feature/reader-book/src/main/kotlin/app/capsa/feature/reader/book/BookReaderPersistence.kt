@@ -79,16 +79,15 @@ internal object BookReaderPersistence {
     /** Records where the reader is now, which may be earlier than before. A finished chapter stays finished. */
     internal fun chapterAtPosition(
         chapter: Chapter,
-        safeIndex: Int,
         safePageNum: Int,
         safeTotal: Int,
-        progress: Float,
+        locator: String,
         now: Long,
     ): Chapter = chapter.copy(
         pageCount = safeTotal,
         currentPage = safePageNum,
         isRead = chapter.isRead || safePageNum >= safeTotal,
-        progressLocator = buildLocatorJson(safeIndex + 1, progress),
+        progressLocator = locator,
         lastReadAt = now,
         updatedAt = now,
     )
@@ -97,7 +96,7 @@ internal object BookReaderPersistence {
         repository: CapsaRepository,
         workId: String,
         chapter: Chapter?,
-        safeIndex: Int,
+        locator: String,
         virtualPageIndex: Int,
         totalVirtualPages: Int,
         progress: Float,
@@ -112,10 +111,9 @@ internal object BookReaderPersistence {
         val safePageNum = (virtualPageIndex + 1).coerceIn(1, safeTotal)
         val updated = chapterAtPosition(
             chapter = chapter,
-            safeIndex = safeIndex,
             safePageNum = safePageNum,
             safeTotal = safeTotal,
-            progress = progress,
+            locator = locator,
             now = System.currentTimeMillis(),
         )
         repository.upsertChapters(listOf(updated))
@@ -173,7 +171,6 @@ internal object BookReaderPersistence {
         val endedAt = System.currentTimeMillis()
         val durationSeconds = ((endedAt - sessionStartMs) / 1000L).coerceAtLeast(1L)
         val progressToSave = state.overallProgressFraction
-        val indexToSave = state.currentIndex
         val delta = (progressToSave - initialProgressFraction).coerceAtLeast(0f)
         val isPdf = state.activeContent is ActiveBookContent.Pdf
         val safeTotalPages = (if (isPdf) state.totalUnits else state.totalVirtualPages).coerceAtLeast(1)
@@ -188,10 +185,9 @@ internal object BookReaderPersistence {
                 val updatedChapter = matchingChapter?.let {
                     chapterAtPosition(
                         chapter = it,
-                        safeIndex = indexToSave,
                         safePageNum = safePageNum,
                         safeTotal = safeTotalPages,
-                        progress = progressToSave,
+                        locator = state.currentLocator(),
                         now = endedAt,
                     )
                 }
