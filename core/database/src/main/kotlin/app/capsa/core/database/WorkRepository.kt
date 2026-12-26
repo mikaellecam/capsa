@@ -3,11 +3,9 @@ package app.capsa.core.database
 import androidx.room.withTransaction
 import app.capsa.core.model.CatalogSearchItem
 import app.capsa.core.model.ReadingStatus
-import app.capsa.core.model.UuidV7
 import app.capsa.core.model.Work
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.util.Locale
 import kotlin.math.roundToInt
 
 interface WorkRepository {
@@ -164,28 +162,11 @@ internal class RoomWorkRepository(
     }
 
     override suspend fun addCatalogItemToWishlist(item: CatalogSearchItem, note: String?): Work {
-        val now = System.currentTimeMillis()
-        val nextOrder = wishlistDao.getMaxWishlistOrder() + 1
-        val providerKey = item.provider
-            .lowercase(Locale.ROOT)
-            .replace(" ", "_")
-        val work = Work(
-            id = UuidV7.generate(now),
-            mediaType = item.mediaType,
-            title = item.title,
-            sortTitle = item.title,
-            authors = item.authors,
-            description = item.description,
-            tags = item.tags,
-            coverRemoteUrl = item.coverUrl,
+        val work = item.toWork().copy(
             status = ReadingStatus.PLAN_TO_READ,
             personalNotes = note?.takeIf { it.isNotBlank() },
-            wishlistOrder = nextOrder,
-            progressPercent = 0f,
+            wishlistOrder = wishlistDao.getMaxWishlistOrder() + 1,
             currentChapterLabel = item.pageOrChapterHint,
-            externalSourceLabel = item.provider,
-            externalIds = mapOf(providerKey to item.externalId),
-            updatedAt = now,
         )
         workDao.upsertWork(work.toEntity())
         return work

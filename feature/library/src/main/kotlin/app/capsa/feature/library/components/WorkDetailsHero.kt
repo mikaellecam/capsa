@@ -60,6 +60,7 @@ internal fun WorkDetailsTopBar(
     onManageCollections: () -> Unit,
     onImportFile: () -> Unit,
     onInspectSecurity: () -> Unit,
+    onOpenWebsite: () -> Unit,
     onDeleteWork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -116,6 +117,7 @@ internal fun WorkDetailsTopBar(
                     enabled = work != null,
                     onImportFile = onImportFile,
                     onInspectSecurity = onInspectSecurity,
+                    onOpenWebsite = onOpenWebsite,
                     onDeleteWork = onDeleteWork,
                 )
             }

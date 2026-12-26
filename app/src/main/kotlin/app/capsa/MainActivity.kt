@@ -1,7 +1,6 @@
 package app.capsa
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -26,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -57,6 +57,7 @@ import app.capsa.core.model.MediaType
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.Work
 import app.capsa.feature.discover.DiscoverScreen
+import app.capsa.feature.discover.FollowSeriesScreen
 import app.capsa.feature.discover.NextReadsScreen
 import app.capsa.feature.discover.SmartBrowserScreen
 import app.capsa.feature.discover.SourcesPluginsScreen
@@ -78,6 +79,7 @@ import app.capsa.feature.reader.image.MangaReaderScreen
 import app.capsa.feature.reader.image.WebtoonReaderScreen
 import app.capsa.source.local.LocalFileImporter
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
@@ -176,32 +178,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private object CapsaRoutes {
-    const val WORK_DETAILS = "work/{workId}"
-    const val READER_BOOK = "reader/book/{workId}?chapter={chapter}"
-    const val READER_MANGA = "reader/manga/{workId}?chapter={chapter}"
-    const val READER_WEBTOON = "reader/webtoon/{workId}?chapter={chapter}"
-    const val NEXT_READS = "next_reads"
-    const val SMART_BROWSER = "smart_browser?query={query}&comic={comic}"
-    const val SOURCES_PLUGINS = "sources_plugins"
-    const val SEARCH_SITES = "search_sites"
-    const val SERVERS = "servers"
-    const val ACTIVITY_STATS = "activity_stats"
-    const val THEME_STUDIO = "theme_studio"
-    const val EBOOK_READING_SETTINGS = "ebook_reading_settings"
-    const val READER_STATUS_BAR_SETTINGS = "reader_status_bar_settings"
-    const val OFFLINE_DICTIONARIES = "offline_dictionaries"
-    const val SECURITY_GATE = "security_gate"
-    const val DATA_BACKUP = "data_backup"
-
-    fun workDetails(workId: String) = "work/$workId"
-    fun readerBook(workId: String, chapter: Int = -1) = "reader/book/$workId?chapter=$chapter"
-    fun readerManga(workId: String, chapter: Int = -1) = "reader/manga/$workId?chapter=$chapter"
-    fun readerWebtoon(workId: String, chapter: Int = -1) = "reader/webtoon/$workId?chapter=$chapter"
-    fun smartBrowser(query: String?, isComic: Boolean): String =
-        "smart_browser?query=${Uri.encode(query.orEmpty())}&comic=$isComic"
-}
-
 @Composable
 private fun CapsaAppRoot(
     repository: CapsaRepository,
@@ -209,6 +185,7 @@ private fun CapsaAppRoot(
     onDismissImportReport: () -> Unit,
 ) {
     val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
     val colors = LocalCapsaColors.current
     val appContext = LocalContext.current.applicationContext
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -226,14 +203,32 @@ private fun CapsaAppRoot(
         }
     }
 
-    fun openReaderForWork(work: Work, chapterIndex: Int = -1) {
-        val route = when (work.mediaType) {
-            MediaType.BOOK, MediaType.AUDIOBOOK -> CapsaRoutes.readerBook(work.id, chapterIndex)
-            MediaType.MANGA -> CapsaRoutes.readerManga(work.id, chapterIndex)
-            MediaType.WEBTOON -> CapsaRoutes.readerWebtoon(work.id, chapterIndex)
+    fun openReader(workId: String, mediaType: MediaType, chapterIndex: Int = -1) {
+        val route = when (mediaType) {
+            MediaType.BOOK, MediaType.AUDIOBOOK -> CapsaRoutes.readerBook(workId, chapterIndex)
+            MediaType.MANGA -> CapsaRoutes.readerManga(workId, chapterIndex)
+            MediaType.WEBTOON -> CapsaRoutes.readerWebtoon(workId, chapterIndex)
         }
         navController.navigate(route)
     }
+
+    fun openReaderForWork(work: Work, chapterIndex: Int = -1) {
+        scope.launch {
+            if (repository.continuesOnWebsite(work.id)) {
+                navController.navigate(CapsaRoutes.webSeries(work, resume = true))
+            } else {
+                openReader(work.id, work.mediaType, chapterIndex)
+            }
+        }
+    }
+
+    /** Only chapters that are not in the library yet can be followed. */
+    fun followAction(workId: String): (() -> Unit)? =
+        if (workId.startsWith(CapsaRepository.ONLINE_WORK_PREFIX)) {
+            { navController.navigate(CapsaRoutes.followSeries(workId)) }
+        } else {
+            null
+        }
 
     Box(
         modifier = Modifier
@@ -313,6 +308,9 @@ private fun CapsaAppRoot(
                             repository = repository,
                             onBack = { navController.popBackStack() },
                             onOpenReader = { work, chapterIdx -> openReaderForWork(work, chapterIdx) },
+                            onOpenWebsite = { work ->
+                                navController.navigate(CapsaRoutes.webSeries(work, resume = false))
+                            },
                         )
                     }
                 }
@@ -355,6 +353,7 @@ private fun CapsaAppRoot(
                         initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
                         repository = repository.forWork(workId),
                         onBack = { navController.popBackStack() },
+                        onFollow = followAction(workId),
                     )
                 }
 
@@ -374,6 +373,7 @@ private fun CapsaAppRoot(
                         initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
                         repository = repository.forWork(workId),
                         onBack = { navController.popBackStack() },
+                        onFollow = followAction(workId),
                     )
                 }
 
@@ -400,6 +400,14 @@ private fun CapsaAppRoot(
                             type = NavType.BoolType
                             defaultValue = false
                         },
+                        navArgument("series") {
+                            type = NavType.StringType
+                            nullable = true
+                        },
+                        navArgument("resume") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
                     ),
                     // Hidden at once: a WebView that is being closed loses its page piece by piece.
                     popExitTransition = { fadeOut(animationSpec = snap()) },
@@ -407,17 +415,31 @@ private fun CapsaAppRoot(
                     SmartBrowserScreen(
                         initialQuery = entry.arguments?.getString("query").orEmpty(),
                         isComic = entry.arguments?.getBoolean("comic") == true,
+                        series = entry.arguments?.getString("series"),
+                        resume = entry.arguments?.getBoolean("resume") == true,
                         onReadChapter = { workId, isStrip ->
-                            val route = if (isStrip) {
-                                CapsaRoutes.readerWebtoon(workId)
-                            } else {
-                                CapsaRoutes.readerManga(workId)
-                            }
-                            navController.navigate(route)
+                            openReader(workId, if (isStrip) MediaType.WEBTOON else MediaType.MANGA)
                         },
                         repository = repository,
                         onBack = { navController.popBackStack() },
                         onOpenWork = { workId -> navController.navigate(CapsaRoutes.workDetails(workId)) },
+                    )
+                }
+
+                composable(
+                    route = CapsaRoutes.FOLLOW_SERIES,
+                    arguments = listOf(navArgument("workId") { type = NavType.StringType }),
+                ) { entry ->
+                    FollowSeriesScreen(
+                        onlineWorkId = entry.arguments?.getString("workId").orEmpty(),
+                        repository = repository,
+                        onBack = { navController.popBackStack() },
+                        onFollowed = { work ->
+                            // Back to the same page, now in the library: the reader underneath is replaced.
+                            navController.popBackStack()
+                            navController.popBackStack()
+                            openReader(work.id, work.mediaType)
+                        },
                     )
                 }
 

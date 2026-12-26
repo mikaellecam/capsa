@@ -6,8 +6,10 @@ import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.Chapter
 import app.capsa.core.model.ImageReaderPreferences
+import app.capsa.core.model.MAX_WEB_SERIES_PROGRESS
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.ReadingSession
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
@@ -46,6 +48,7 @@ class WebtoonReaderViewModel(
     private var maxProgressReached: Float = 0f
     private var startedMarked = false
     private var highWaterProgress: Float = 0f
+    private var maxWorkProgress: Float = 1f
 
     init {
         observeWorkAndChapters()
@@ -108,6 +111,7 @@ class WebtoonReaderViewModel(
     }
 
     private suspend fun updateArchiveSource(sources: List<WorkSource>) {
+        maxWorkProgress = if (sources.firstOrNull()?.sourceType == SourceType.WEB) MAX_WEB_SERIES_PROGRESS else 1f
         val localFile: File? = ComicArchivePageSource.resolveLocalCbzFile(sources)
         val path = localFile?.absolutePath
         if (path == loadedArchivePath) return
@@ -187,7 +191,7 @@ class WebtoonReaderViewModel(
         val chapter = latestChapters.getOrNull(state.activeChapterIndex)
         val overallFraction = if (latestChapters.isNotEmpty()) {
             ((state.activeChapterIndex.toFloat() + episodeProgress) / latestChapters.size.toFloat())
-                .coerceIn(0f, 1f)
+                .coerceIn(0f, maxWorkProgress)
         } else {
             episodeProgress.coerceIn(0f, 1f)
         }

@@ -18,8 +18,11 @@ interface StoredFileRepository {
     /** Work id to "Vol. 2" or "Ch. 14", for comics that would otherwise all show the same series title. */
     fun observeVolumeLabels(): Flow<Map<String, String>>
 
-    /** Sources with a stored file whose work is still in the library. */
+    /** Sources with a stored file whose work is still in the library. Cached web chapters are not stored files. */
     suspend fun getLiveFileSources(): List<WorkSource>
+
+    /** The website sources of every followed series. */
+    suspend fun getLiveWebSources(): List<WorkSource>
 
     /** Book and cover files in use. */
     suspend fun getLiveFilePaths(): List<String>
@@ -44,6 +47,9 @@ internal class RoomStoredFileRepository(
 
     override suspend fun getLiveFileSources(): List<WorkSource> =
         sourceDao.getLiveFileSources().map { it.toDomain() }
+
+    override suspend fun getLiveWebSources(): List<WorkSource> =
+        sourceDao.getLiveWebSources().map { it.toDomain() }
 
     override suspend fun getLiveFilePaths(): List<String> = sourceDao.getLiveFilePaths()
 

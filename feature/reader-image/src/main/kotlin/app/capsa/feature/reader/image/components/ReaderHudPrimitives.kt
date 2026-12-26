@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.Chapter
+
+/** Saves the web series being read to the library. */
+@Composable
+internal fun FollowSeriesButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, modifier = modifier) {
+        Text("Follow", color = LocalCapsaColors.current.accent, style = MaterialTheme.typography.labelLarge)
+    }
+}
 
 @Composable
 internal fun ReaderTopHudBar(

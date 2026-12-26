@@ -64,6 +64,7 @@ fun WorkDetailsScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenReader: (Work, Int) -> Unit,
+    onOpenWebsite: (Work) -> Unit,
 ) {
     val colors = LocalCapsaColors.current
     val context = LocalContext.current
@@ -114,6 +115,7 @@ fun WorkDetailsScreen(
                 onManageCollections = { showCollectionsDialog = true },
                 onImportFile = { filePickerLauncher.launch(ImportableMimeTypes) },
                 onInspectSecurity = { showSecurityDialog = true },
+                onOpenWebsite = { uiState.work?.let(onOpenWebsite) },
                 onDeleteWork = { showDeleteDialog = true },
             )
 

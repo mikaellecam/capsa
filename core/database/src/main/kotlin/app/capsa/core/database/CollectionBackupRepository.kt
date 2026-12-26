@@ -7,6 +7,7 @@ import app.capsa.core.model.CollectionEntry
 import app.capsa.core.model.CollectionKind
 import app.capsa.core.model.ReadingCollection
 import app.capsa.core.model.ReadingSession
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import kotlinx.coroutines.flow.Flow
@@ -348,6 +349,8 @@ internal class RoomCollectionBackupRepository(
             deletedAt = { it.deletedAt },
         ).mapNotNull { source ->
             if (source.localCachePath == null) return@mapNotNull source
+            // A followed web series only needs its address; the cached chapter loads again.
+            if (source.sourceType == SourceType.WEB.name) return@mapNotNull source.copy(localCachePath = null)
             locateOwnedFile(libraryDir, source.localCachePath)?.let { source.copy(localCachePath = it) }
         }
         sourceDao.upsertSources(restored)

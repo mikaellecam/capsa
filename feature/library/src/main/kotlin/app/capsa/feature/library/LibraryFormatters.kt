@@ -36,6 +36,7 @@ internal fun SourceType.displayLabel(): String = when (this) {
     SourceType.KOMGA -> "Komga"
     SourceType.SUWAYOMI -> "Suwayomi"
     SourceType.JS_PLUGIN -> "Extension"
+    SourceType.WEB -> "Website"
 }
 
 internal fun formatRatingCompact(rating: Float): String {

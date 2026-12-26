@@ -53,6 +53,7 @@ internal fun WebtoonTopHud(
     autoScrollPlaying: Boolean,
     sheetExpanded: Boolean,
     onBack: () -> Unit,
+    onFollow: (() -> Unit)?,
     onToggleAutoScroll: () -> Unit,
     onToggleSheet: () -> Unit,
     modifier: Modifier = Modifier,
@@ -65,6 +66,7 @@ internal fun WebtoonTopHud(
         onBack = onBack,
         modifier = modifier,
     ) {
+        onFollow?.let { FollowSeriesButton(onClick = it) }
         IconButton(onClick = onToggleAutoScroll, modifier = Modifier.size(48.dp)) {
             Icon(
                 imageVector = if (autoScrollPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

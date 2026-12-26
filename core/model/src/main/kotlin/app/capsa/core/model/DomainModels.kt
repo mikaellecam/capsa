@@ -1,6 +1,7 @@
 package app.capsa.core.model
 
 import kotlinx.serialization.Serializable
+import java.util.Locale
 
 @Serializable
 enum class MediaType {
@@ -28,6 +29,9 @@ enum class SourceType {
     KOMGA,
     SUWAYOMI,
     JS_PLUGIN,
+
+    /** A series followed on a website: the address is the chapter being read, and its pages are only cached. */
+    WEB,
 }
 
 @Serializable
@@ -98,6 +102,12 @@ data class Work(
     fun statusOffNextReads(): ReadingStatus =
         if (progressPercent > 0f) ReadingStatus.READING else ReadingStatus.UNTRACKED
 }
+
+/**
+ * The furthest a followed web series gets by itself. Its progress is that of the current chapter, and finishing a
+ * chapter does not finish the series.
+ */
+const val MAX_WEB_SERIES_PROGRESS = 0.99f
 
 @Serializable
 data class WorkSource(
@@ -222,7 +232,21 @@ data class CatalogSearchItem(
     val communityScore: Float? = null,
     val pageOrChapterHint: String? = null,
     val tags: List<String> = emptyList(),
-)
+) {
+    val externalIds: Map<String, String>
+        get() = mapOf(provider.lowercase(Locale.ROOT).replace(" ", "_") to externalId)
+
+    fun toWork(): Work = Work(
+        mediaType = mediaType,
+        title = title,
+        authors = authors,
+        description = description,
+        tags = tags,
+        coverRemoteUrl = coverUrl,
+        externalSourceLabel = provider,
+        externalIds = externalIds,
+    )
+}
 
 @Serializable
 enum class BaseThemeMode {

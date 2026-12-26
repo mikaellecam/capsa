@@ -5,10 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.Chapter
+import app.capsa.core.model.MAX_WEB_SERIES_PROGRESS
 import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.ReadingSession
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
@@ -48,6 +50,7 @@ class MangaReaderViewModel(
     private var lastTrackedPage: Int = 0
     private var startedMarked = false
     private var highWaterProgress: Float = 0f
+    private var maxWorkProgress: Float = 1f
 
     init {
         observeWorkAndChapters()
@@ -97,6 +100,7 @@ class MangaReaderViewModel(
     }
 
     private suspend fun updateArchiveSource(sources: List<WorkSource>) {
+        maxWorkProgress = if (sources.firstOrNull()?.sourceType == SourceType.WEB) MAX_WEB_SERIES_PROGRESS else 1f
         val localFile: File? = ComicArchivePageSource.resolveLocalCbzFile(sources)
         val path = localFile?.absolutePath
         if (path == loadedArchivePath) return
@@ -185,7 +189,7 @@ class MangaReaderViewModel(
         val chapter = latestChapters.getOrNull(state.activeChapterIndex)
         val overallFraction = if (latestChapters.isNotEmpty()) {
             ((state.activeChapterIndex.toFloat() + chapterFraction) / latestChapters.size.toFloat())
-                .coerceIn(0f, 1f)
+                .coerceIn(0f, maxWorkProgress)
         } else {
             chapterFraction.coerceIn(0f, 1f)
         }

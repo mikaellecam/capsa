@@ -1,15 +1,7 @@
 package app.capsa.feature.discover
 
 import android.content.Context
-import app.capsa.core.database.CapsaRepository
-import app.capsa.core.model.Chapter
-import app.capsa.core.model.FileFormat
-import app.capsa.core.model.MediaType
-import app.capsa.core.model.ReadingStatus
 import app.capsa.core.model.SecurityStatus
-import app.capsa.core.model.SourceType
-import app.capsa.core.model.Work
-import app.capsa.core.model.WorkSource
 import app.capsa.core.security.BrowserSecurityGuard
 import app.capsa.core.security.PreImportSecurityGate
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +37,8 @@ internal data class WebChapter(
     val url: String,
     val title: String,
     val images: List<String>,
+    /** The picture the site gives for the page, or empty. Often the cover of the series. */
+    val cover: String = "",
 )
 
 /**
@@ -86,9 +80,11 @@ internal val FIND_PAGES_SCRIPT = """
   var links = {};
   found.forEach(function (item) { if (item.link) links[item.link] = true; });
   if (Object.keys(links).length > 1) found = found.filter(function (item) { return !item.link; });
+  var picture = document.querySelector('meta[property="og:image"]');
   return {
     url: location.href,
     title: document.title,
+    cover: picture ? absolute(picture.content || '') : '',
     images: found.map(function (item) { return item.url; })
   };
 })()
@@ -98,23 +94,36 @@ internal val FIND_PAGES_SCRIPT = """
 internal fun parseFoundPages(json: String?): WebChapter? {
     val found = json?.let { runCatching { Json.decodeFromString<WebChapter>(it) }.getOrNull() } ?: return null
     val images = found.images.filter(::isPublicHttpsUrl).take(MAX_PAGES)
-    return found.copy(title = found.title.trim().take(200), images = images).takeIf { images.size >= MIN_PAGES }
+    return found.copy(
+        title = found.title.trim().take(200),
+        images = images,
+        cover = found.cover.takeIf(::isPublicHttpsUrl).orEmpty(),
+    ).takeIf { images.size >= MIN_PAGES }
 }
 
-private fun isPublicHttpsUrl(url: String): Boolean {
+internal fun isPublicHttpsUrl(url: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     val host = uri.host ?: return false
     return uri.scheme == "https" && !BrowserSecurityGuard.isPrivateOrLoopbackHost(host)
 }
 
-/** Fetches a chapter into one temporary comic file and lists it in the online library, where the readers find it. */
+/** Fetches a chapter into one temporary comic file and hands it to [store], where the readers find it. */
 internal class WebChapterLoader(
     private val context: Context,
     private val httpClient: OkHttpClient,
-    private val online: CapsaRepository,
+    private val store: WebSeriesStore,
 ) {
-    /** Returns the id to open. Images that fail are left out, unless that loses more than half of the chapter. */
-    suspend fun load(chapter: WebChapter, userAgent: String?, isStrip: Boolean, onPageLoaded: (Int) -> Unit): String =
+    /**
+     * Returns the id to open. Images that fail are left out, unless that loses more than half of the chapter.
+     * [openedFor] is the followed series the browser was opened for, if any.
+     */
+    suspend fun load(
+        chapter: WebChapter,
+        userAgent: String?,
+        isStrip: Boolean,
+        openedFor: String?,
+        onPageLoaded: (Int) -> Unit,
+    ): String =
         withContext(Dispatchers.IO) {
             val folder = File(context.cacheDir, "web_chapters")
             // Only the chapter being read is kept.
@@ -125,8 +134,8 @@ internal class WebChapterLoader(
                 throw IOException("Only ${pages.size} of ${chapter.images.size} pages could be loaded from this site.")
             }
 
-            val workId = CapsaRepository.ONLINE_WORK_PREFIX + UUID.nameUUIDFromBytes(chapter.url.encodeToByteArray())
-            val comic = File(folder, "$workId.cbz")
+            val name = UUID.nameUUIDFromBytes(chapter.url.encodeToByteArray()).toString()
+            val comic = File(folder, "$name.cbz")
             writeComic(pages, comic)
             pagesDir.deleteRecursively()
             val report = PreImportSecurityGate().verify(comic, comic.name)
@@ -134,8 +143,9 @@ internal class WebChapterLoader(
                 comic.delete()
                 throw IOException(report.summary)
             }
-            saveToOnlineLibrary(chapter, workId, comic, isStrip, missing = chapter.images.size - pages.size)
-            workId
+            val cover = File(folder, "$name.jpg")
+                .takeIf { chapter.cover.isNotEmpty() && fetchImage(chapter.cover, chapter.url, userAgent, it) }
+            store.save(LoadedWebChapter(chapter, comic, cover, report, isStrip, pages.size), openedFor)
         }
 
     private suspend fun downloadPages(
@@ -191,39 +201,5 @@ internal class WebChapterLoader(
                 zip.closeEntry()
             }
         }
-    }
-
-    private suspend fun saveToOnlineLibrary(
-        chapter: WebChapter,
-        workId: String,
-        comic: File,
-        isStrip: Boolean,
-        missing: Int,
-    ) {
-        val site = runCatching { URI(chapter.url).host }.getOrNull().orEmpty().removePrefix("www.")
-        val source = WorkSource(
-            id = workId,
-            workId = workId,
-            sourceType = SourceType.LOCAL_FILE,
-            displayName = site,
-            uriOrRemoteId = chapter.url,
-            format = FileFormat.CBZ,
-            localCachePath = comic.absolutePath,
-        )
-        online.upsertSource(source)
-        if (online.getChaptersForWork(workId).isEmpty()) {
-            val note = if (missing > 0) " · $missing pages missing" else ""
-            online.upsertChapters(
-                listOf(Chapter(id = workId, workId = workId, sourceId = workId, number = 1f, title = site + note)),
-            )
-        }
-        online.upsertWork(
-            Work(
-                id = workId,
-                mediaType = if (isStrip) MediaType.WEBTOON else MediaType.MANGA,
-                title = chapter.title.ifBlank { site },
-                status = ReadingStatus.READING,
-            ),
-        )
     }
 }

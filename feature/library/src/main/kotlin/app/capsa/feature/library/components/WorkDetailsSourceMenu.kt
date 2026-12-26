@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.DropdownMenuItem
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.WorkSource
 import app.capsa.feature.library.displayLabel
 
@@ -37,6 +39,7 @@ internal fun WorkDetailsSourceMenuButton(
     enabled: Boolean,
     onImportFile: () -> Unit,
     onInspectSecurity: () -> Unit,
+    onOpenWebsite: () -> Unit,
     onDeleteWork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -80,6 +83,10 @@ internal fun WorkDetailsSourceMenuButton(
                     onInspectSecurity = {
                         expanded = false
                         onInspectSecurity()
+                    },
+                    onOpenWebsite = {
+                        expanded = false
+                        onOpenWebsite()
                     },
                     onImportFile = {
                         expanded = false
@@ -171,6 +178,7 @@ private fun LinkedSourceMenuContent(
     primary: WorkSource,
     additionalCount: Int,
     onInspectSecurity: () -> Unit,
+    onOpenWebsite: () -> Unit,
     onImportFile: () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
@@ -219,6 +227,26 @@ private fun LinkedSourceMenuContent(
     }
 
     HorizontalDivider(color = colors.border)
+
+    if (primary.sourceType == SourceType.WEB) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = "Open Website",
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Language,
+                    contentDescription = null,
+                    tint = colors.onSurface,
+                )
+            },
+            onClick = onOpenWebsite,
+        )
+    }
 
     DropdownMenuItem(
         text = {

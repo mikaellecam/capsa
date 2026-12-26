@@ -39,6 +39,7 @@ fun MangaReaderScreen(
     initialChapterIndex: Int = 0,
     repository: CapsaRepository,
     onBack: () -> Unit,
+    onFollow: (() -> Unit)? = null,
 ) {
     val viewModel: MangaReaderViewModel = viewModel(
         key = "manga:$workId:$initialChapterIndex",
@@ -149,6 +150,7 @@ fun MangaReaderScreen(
                 pageCounterText = pageCounterText,
                 sheetExpanded = uiState.sheetExpanded,
                 onBack = onBack,
+                onFollow = onFollow,
                 onToggleSheet = viewModel::onToggleSheet,
             )
         }

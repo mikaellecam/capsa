@@ -53,6 +53,7 @@ internal fun MangaTopHud(
     pageCounterText: String,
     sheetExpanded: Boolean,
     onBack: () -> Unit,
+    onFollow: (() -> Unit)?,
     onToggleSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,6 +65,7 @@ internal fun MangaTopHud(
         onBack = onBack,
         modifier = modifier,
     ) {
+        onFollow?.let { FollowSeriesButton(onClick = it) }
         IconButton(onClick = onToggleSheet, modifier = Modifier.size(48.dp)) {
             Icon(
                 imageVector = Icons.Rounded.Tune,

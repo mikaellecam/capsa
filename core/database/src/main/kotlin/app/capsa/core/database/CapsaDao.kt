@@ -130,10 +130,19 @@ interface WorkSourceDao {
         """
         SELECT s.* FROM work_sources s
         JOIN works w ON w.id = s.workId
-        WHERE s.localCachePath IS NOT NULL AND s.deletedAt IS NULL AND w.deletedAt IS NULL
+        WHERE s.localCachePath IS NOT NULL AND s.sourceType != 'WEB' AND s.deletedAt IS NULL AND w.deletedAt IS NULL
         """,
     )
     suspend fun getLiveFileSources(): List<WorkSourceEntity>
+
+    @Query(
+        """
+        SELECT s.* FROM work_sources s
+        JOIN works w ON w.id = s.workId
+        WHERE s.sourceType = 'WEB' AND s.deletedAt IS NULL AND w.deletedAt IS NULL
+        """,
+    )
+    suspend fun getLiveWebSources(): List<WorkSourceEntity>
 
     @Query(
         """

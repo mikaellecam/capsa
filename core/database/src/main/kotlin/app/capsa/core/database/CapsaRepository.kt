@@ -2,8 +2,10 @@ package app.capsa.core.database
 
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.core.model.ImageReaderPreferences
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.ThemePreferences
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 class CapsaRepository(
     database: CapsaDatabase,
@@ -21,6 +23,13 @@ class CapsaRepository(
     val online: CapsaRepository by lazy { CapsaRepository(openOnlineDatabase(), preferencesStore, openOnlineDatabase) }
 
     fun forWork(workId: String): CapsaRepository = if (workId.startsWith(ONLINE_WORK_PREFIX)) online else this
+
+    /** Whether reading on means going to the website: the current chapter is finished, or not on the device. */
+    suspend fun continuesOnWebsite(workId: String): Boolean {
+        val source = getSourcesForWork(workId).firstOrNull()?.takeIf { it.sourceType == SourceType.WEB } ?: return false
+        val isCached = source.localCachePath?.let { File(it).isFile } == true
+        return !isCached || getChaptersForWork(workId).any { it.sourceId == source.id && it.isRead }
+    }
 
     val themePreferences: Flow<ThemePreferences>
         get() = preferencesStore.themePreferences

@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 
 private const val PAGE_SCAN_INTERVAL_MS = 1_500L
 
+/** With [series], opens on the chapter that followed series stopped at, and reads it at once if [resume] is set. */
 @Composable
 fun SmartBrowserScreen(
     initialQuery: String,
@@ -51,15 +52,19 @@ fun SmartBrowserScreen(
     onOpenWork: (String) -> Unit,
     onReadChapter: (workId: String, isStrip: Boolean) -> Unit,
     isComic: Boolean = false,
+    series: String? = null,
+    resume: Boolean = false,
 ) {
     val viewModel: SmartBrowserViewModel = viewModel(
-        factory = SmartBrowserViewModel.factory(initialQuery, isComic, repository),
+        factory = SmartBrowserViewModel.factory(initialQuery, isComic, series, repository),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val chapterViewModel: WebChapterViewModel = viewModel(factory = WebChapterViewModel.factory(context, repository))
+    val chapterViewModel: WebChapterViewModel = viewModel(
+        factory = WebChapterViewModel.factory(context, repository, series, resume),
+    )
     val chapterState by chapterViewModel.uiState.collectAsStateWithLifecycle()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -220,7 +225,9 @@ private fun WebChapterEffects(
 ) {
     LaunchedEffect(webView) {
         while (webView != null) {
-            webView.evaluateJavascript(FIND_PAGES_SCRIPT) { viewModel.onPageScanned(parseFoundPages(it)) }
+            webView.evaluateJavascript(FIND_PAGES_SCRIPT) {
+                viewModel.onPageScanned(parseFoundPages(it), webView.progress == 100, webView.settings.userAgentString)
+            }
             delay(PAGE_SCAN_INTERVAL_MS)
         }
     }

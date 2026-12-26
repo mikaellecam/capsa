@@ -12,6 +12,7 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.SearchSite
 import app.capsa.core.model.SearchSites
 import app.capsa.core.model.SecurityReport
+import app.capsa.core.model.SourceType
 import app.capsa.core.security.BrowserSecurityGuard
 import app.capsa.core.security.PreImportSecurityGate
 import app.capsa.source.local.LocalFileImporter
@@ -69,6 +70,7 @@ internal data class SmartBrowserUiState(
 internal class SmartBrowserViewModel(
     initialQuery: String,
     isComic: Boolean,
+    series: String?,
     private val repository: CapsaRepository,
     private val httpClient: OkHttpClient = defaultBrowserHttpClient,
     private val importer: LocalFileImporter = LocalFileImporter(securityGate = PreImportSecurityGate()),
@@ -86,12 +88,18 @@ internal class SmartBrowserViewModel(
         viewModelScope.launch {
             val sites = repository.preferencesStore.searchSites.first()
             val site = if (isComic) sites.defaultForComics else sites.default
-            val url = site.searchUrl(searchQuery)
+            val url = series?.let { seriesAddress(it) } ?: site.searchUrl(searchQuery)
             _uiState.update {
                 it.copy(startUrl = url, currentUrl = url, addressInput = url, searchSites = sites)
             }
         }
     }
+
+    /** Null if the series is gone or its address is unsafe: a restored backup may hold any address. */
+    private suspend fun seriesAddress(workId: String): String? =
+        repository.getSourcesForWork(workId).firstOrNull { it.sourceType == SourceType.WEB }
+            ?.uriOrRemoteId
+            ?.takeIf { isPublicHttpsUrl(it) && !BrowserSecurityGuard.isBlockedNavigationUrl(it) }
 
     /** The current search on another site. */
     fun urlForSite(site: SearchSite): String = site.searchUrl(searchQuery)
@@ -304,11 +312,12 @@ internal class SmartBrowserViewModel(
         fun factory(
             initialQuery: String,
             isComic: Boolean,
+            series: String?,
             repository: CapsaRepository,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SmartBrowserViewModel(initialQuery, isComic, repository) as T
+                SmartBrowserViewModel(initialQuery, isComic, series, repository) as T
         }
     }
 }

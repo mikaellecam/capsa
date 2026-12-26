@@ -47,6 +47,7 @@ fun WebtoonReaderScreen(
     initialChapterIndex: Int = 0,
     repository: CapsaRepository,
     onBack: () -> Unit,
+    onFollow: (() -> Unit)? = null,
 ) {
     val viewModel: WebtoonReaderViewModel = viewModel(
         key = "webtoon:$workId:$initialChapterIndex",
@@ -164,6 +165,7 @@ fun WebtoonReaderScreen(
                 autoScrollPlaying = uiState.autoScrollPlaying,
                 sheetExpanded = uiState.sheetExpanded,
                 onBack = onBack,
+                onFollow = onFollow,
                 onToggleAutoScroll = viewModel::onToggleAutoScroll,
                 onToggleSheet = viewModel::onToggleSheet,
             )

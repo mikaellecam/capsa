@@ -67,7 +67,8 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 ## Milestone 2 — v0.2: Frictionless Online Sourcing
 - [ ] Hardened Smart In-App Browser with ad/tracker blocking & automatic `.epub`/`.cbz` download interception through Security Gate
 - [x] Read a chapter from any web page: the browser finds its comic pages and opens them in the manga or webtoon reader (temporary copy, never in the library)
-- [ ] Follow a web series: save it to the library, remember the chapter & offer the next one
+- [x] Follow a web series: one tap in the reader saves it to the library with its AniList cover and details, then every chapter read moves it along (only the current chapter is cached)
+- [ ] Open the next chapter of a followed series from the end of the current one
 - [ ] Cross-platform JS Plugin Spec (`docs/plugin-spec.md`)
 - [ ] Sandboxed QuickJS plugin runtime (`allowedDomains` + LAN SSRF blocking) for `EPUB_SEARCH`, `MANGA_STREAM`, and `WEBTOON_STREAM`
 - [ ] Offline chapter download/caching for streamed Manga & Webtoons
