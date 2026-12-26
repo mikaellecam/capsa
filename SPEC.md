@@ -168,7 +168,7 @@ ReadingSession (Stats & Streaks)
 ```
 
 ### Future Multi-Device Sync Strategy (Desktop & iOS Ready)
-Capsa works fully without a backend. Sync between devices is provided by **Capsa Server**, an optional self-hosted server that also keeps the files. It replaces the earlier plan for serverless WebDAV / S3 sync. The data model, merge rules and API are in [docs/server-spec.md](docs/server-spec.md).
+Capsa works fully without a backend. Sync between devices is provided by **Capsa Server**, an optional self-hosted server that also keeps the files. It replaces the earlier plan for serverless WebDAV / S3 sync. The server is described in [docs/server-spec.md](docs/server-spec.md) and the merge rules in [docs/sync-engine.md](docs/sync-engine.md).
 
 ---
 
@@ -286,7 +286,8 @@ capsa/
 │   └── trackers/            # AniList, Hardcover, MAL, Open Library, CSV/XML importers
 └── docs/
     ├── plugin-spec.md       # Cross-platform JS plugin specification (Android/iOS/Desktop)
-    └── server-spec.md       # Capsa Server: data model, sync rules & API
+    ├── server-spec.md       # Capsa Server: data model & API
+    └── sync-engine.md       # What is synced, merge rules, every known conflict
 ```
 
 ---

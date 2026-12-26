@@ -81,18 +81,43 @@ The desktop app later reuses `model`.
 
 Every personal row carries an account id from the first version, even while there is only one account. Adding that later would mean migrating everyone's data.
 
-### 3.2 Files and titles
+### 3.2 Files, titles and parts
 
 - A **file** is identified by the SHA-256 of its bytes. Moving or renaming it changes nothing.
-- A **catalog title** is one book or one series, with one or more files.
-- **A folder of comics is a series.** `/library/Manga/Berserk/` is one title, and each CBZ in it is a volume or chapter. Comics lying directly in `/library/Manga/` are titles of their own.
-- An EPUB or PDF is a title of its own.
+- A **title** is one book or one series.
+- A **part** is a volume or a chapter: a range of pages in a file. Capsa's `Chapter` plays this role.
+
+Files and titles are independent. A title can be spread over many files, and a single file can hold many volumes:
+
+| On disk | In the library |
+|---|---|
+| `Manga/Berserk/v01.cbz`, `v02.cbz`, … | One title, one part per file |
+| `Manga/Berserk/Volume 01/ch001.cbz`, … | One title, chapters grouped by volume |
+| `Manga/Berserk Complete.cbz` with 40 volumes inside | One title, 40 parts in one file |
+| `Manga/Berserk v01.cbz` next to `Manga/Vagabond v01.cbz` | Two titles |
+| `Books/Dune.epub` | One title, with its own table of contents |
+
+**Which title a file belongs to**, first match: the user's choice, the series in `ComicInfo.xml`, its folder, its file name.
+
+**Which parts a file contains**, first match:
+
+1. The user's own cut.
+2. Page bookmarks in `ComicInfo.xml`, or the outline of a PDF.
+3. Folders inside the archive, such as `Vol 01/` and `Vol 02/`.
+4. Volume and chapter numbers in the names of the images.
+5. Otherwise, the file is a single part.
+
+A cut is applied automatically only if it covers every page and its numbers go up. If in doubt, Capsa shows it as a suggestion. **Split into volumes** lets the user mark where each one starts, and files can be moved to another title, or titles joined. Choices made by hand are never replaced by a scan. The file itself is never cut.
+
+Capsa applies the same rules to files imported on the device, so a large file behaves the same with or without a server. What happens to progress when the parts change is described in [sync-engine.md](sync-engine.md), section 6.
+
+Also:
+
 - The media type comes from the top folder: `Books`, `Manga` or `Webtoons`. These names can be configured.
-- Metadata comes from `ComicInfo.xml`, the EPUB package, then the file name, using the same rules as Capsa's importer.
 - A file that disappears from disk is marked **missing**. Its title and all reading data stay.
 - A file whose bytes change at the same path stays the same file, with a new hash. The old hash is remembered.
 
-A catalog title becomes part of someone's library when they add it. The server then creates the `Work`, its source, and one chapter per comic file, and these reach every device through sync. An account can choose to have every new title added automatically.
+A title in the catalog becomes part of someone's library when they add it. The server then creates the `Work`, its source and its parts, and these reach every device through sync. An account can choose to have every new title added automatically.
 
 ### 3.3 How it maps to Capsa's database
 
@@ -103,7 +128,9 @@ Capsa's tables stay as they are, with these additions:
 | `SourceType.CAPSA_SERVER`, with the file id in `uriOrRemoteId` | A source that streams or downloads |
 | `WorkSource.contentHash`: SHA-256 of the file as received, before any CBR/CB7 conversion | Recognise the same file on two devices |
 | `Work.coverHash` | Point to a cover stored on the server |
-| A real, random `deviceId` for each installation | It is the constant `android-local` today |
+| `Chapter.firstPage` | Several volumes in one file |
+| `Work.readingRound` | Tell a new reading from an older percent |
+| A real `deviceId`, given when pairing | It is the constant `android-local` today |
 
 ### 3.4 What never leaves the device
 
@@ -120,7 +147,7 @@ A position has to mean the same thing on a phone, a tablet and a computer. Today
 | Kind | Position |
 |---|---|
 | EPUB | `{"v":2,"href":"OEBPS/ch05.xhtml","spineIndex":7,"inChapter":0.42137,"overall":0.18734}` |
-| Manga, comics | `{"v":2,"page":14,"pages":190}` |
+| Manga, comics | `{"v":2,"page":14,"pages":190}`, counted in the whole file |
 | Webtoon | `{"v":2,"image":14,"inImage":0.35,"images":60}` |
 | PDF | `{"v":2,"page":14,"pages":320}` |
 
@@ -137,34 +164,9 @@ A position has to mean the same thing on a phone, a tablet and a computer. Today
 
 ## 5. Sync
 
-### 5.1 Groups, not rows
+The sync engine has its own document: **[sync-engine.md](sync-engine.md)**. It covers what is synced, the merge rules, every action, and every known situation between the server and any number of devices. In short, devices send only what changed, in small independent pieces, and the server alone settles conflicts.
 
-Capsa stamps a whole row with one `updatedAt`. If sync compared whole rows, rating a book on the phone and reading it on the tablet would lose one of the two. Rows are therefore split into **groups** that are merged separately. Fields in one group always travel together.
-
-| Record | Groups |
-|---|---|
-| Work | `details` (titles, authors, description, tags, cover, external ids, media type) · `status` (status, started, finished) · `progress` (percent, chapter label, last read) · `rating` · `notes` · `wishlistOrder` · `libraryOrder` |
-| Source | `source` |
-| Chapter | `info` (number, volume, title) · `position` (position, read flag, last read) |
-| Annotation | `place` (type, position, quote) · `content` (note, colour) |
-| Collection | `info` (name, description, kind) · `placement` (parent, order) |
-| Collection entry | `entry` (rank, tier) |
-| Reading session | `session`, never changed once written |
-
-Every record also has a `deleted` group.
-
-**Followed web series are an exception.** The site address, chapter number and page only make sense together: merging them separately could put chapter 12's address with chapter 11's page. For a `WEB` source they form a single group, `webPlace`, on the chapter.
-
-### 5.2 Finding what changed
-
-Capsa keeps a **shadow**: a copy of each group as it was at the last sync, with the server's revision number. To sync, it compares the current rows with the shadow.
-
-- A group that differs has changed here.
-- A shadow entry whose row is gone means the row was deleted here. Collection entries and reading sessions are erased outright today, so this catches them without changing how they are stored.
-
-No screen or repository has to remember to report a change. The shadow lives in the same database as the rows, so the two cannot be restored or wiped separately.
-
-### 5.3 The exchange
+### The request
 
 One request does everything, in one transaction on the server:
 
@@ -188,50 +190,23 @@ POST /api/v1/sync
 {
   "epoch": "0198f0c2-…",
   "cursor": 4815,
-  "accepted": [ { "kind": "work", "id": "0198…", "group": "rating", "rev": 4813 } ],
-  "changes":  [ { "kind": "chapter", "id": "0198…", "group": "position", "rev": 4815, "value": {} } ],
-  "merged":   [ { "kind": "work", "from": "0198…", "to": "0197…" } ],
+  "results": [ { "kind": "work", "id": "0198…", "group": "rating", "rev": 4813,
+                 "changedAt": 1798320100000, "value": { "personalRating": 8.5 } } ],
+  "changes": [ { "kind": "chapter", "id": "0198…", "group": "position", "rev": 4815,
+                 "changedAt": 1798320200000, "value": {} } ],
+  "merged":  [ { "kind": "work", "from": "0198…", "to": "0197…", "rev": 4814 } ],
   "more": false
 }
 ```
 
-- `rev` is a counter that goes up with every accepted change in an account. `cursor` is the last one the device has seen.
+- `rev` goes up with every accepted change in an account. `cursor` is the last one the device has received.
+- `results` answers every change that was sent, with the value that now counts, whether or not it was accepted.
 - At most 1,000 changes travel each way. `more` tells the device to ask again.
-- Sending the same request twice has no further effect.
-- Unknown kinds, groups and fields are ignored by devices and kept by the server, so devices can be updated one at a time.
+- `changes` and `merged` are applied in the order of `rev`.
+- After a server restore, `resend: true` marks values that were already in sync, and the device also sends the merges it knows about.
+- Unknown kinds and groups are ignored by devices and kept by the server.
 
-### 5.4 Merge rules
-
-For each incoming group, in this order:
-
-1. **Same value as the server's:** nothing to do.
-2. **The server's value has not changed since `baseRev`, or was last written by the same device:** accept it. No clock is involved.
-3. **Both changed:** the newer `changedAt` wins. The other value goes to the history.
-
-`changedAt` is `lastReadAt` for positions and progress, and the row's `updatedAt` otherwise. The server corrects it by the difference between `clientNow` and its own clock, so a device with the wrong time cannot win every conflict.
-
-**Deletion wins.** A deleted title stays deleted even if another device edits it later, and its data is kept so it can be restored. Only an explicit restore brings it back.
-
-**Applying the answer.** Capsa applies all changes in one transaction. A group that changed on the device while the request was under way is left alone and goes out with the next sync.
-
-**Known limit:** two devices reordering the same list at the same time end up with a mix of both orders. It is the same mix on every device, with ties settled by id.
-
-### 5.5 Backup restore is not sync
-
-`rowsToRestore` in Capsa brings deleted rows back on purpose, because that is what restoring a backup means. Sync must not use it. A restore on a paired device simply counts as new changes and goes out at the next sync.
-
-### 5.6 The same title on two devices
-
-Two devices that import the same book give it different ids. The server merges two titles **by itself** only when it is certain:
-
-- their files have the same hash; or
-- neither has a file, and all their external ids match (two followed or planned series).
-
-Two chapters of the same source are the same if they share a spine index (EPUB) or a volume and number (comics).
-
-The older id is kept, groups are combined with the rules above, and `merged` tells every device to rename its rows. Titles that merely look alike are suggested to the user and never merged automatically.
-
-### 5.7 When it runs
+### When it runs
 
 When Capsa opens, on leaving a reader, a few seconds after other changes, on pull-to-refresh, and occasionally in the background. Failures are retried quietly. The profile page shows the time of the last successful sync and any error. Instant updates between open devices can be added later without changing the format.
 
@@ -244,9 +219,11 @@ When Capsa opens, on leaving a reader, a few seconds after other changes, on pul
 | A bug or mistake overwrites good data | Replaced values stay in the history for 90 days. Deleted titles are kept until removed for good. |
 | A faulty device deletes the library | A sync that deletes more than 20 titles is refused until the user confirms it on that device. |
 | The database is damaged | A copy is made every day with `VACUUM INTO`: 7 daily and 4 weekly ones are kept. |
-| The server is restored from an old copy | Restoring creates a new `epoch`. A device that sees an unknown epoch resets its shadow and sends everything again. Nothing is treated as deleted during that exchange. |
+| The server is restored from an old copy | Restoring creates a new `epoch`. Each device then sends everything again, and nothing missing is treated as deleted. |
 | The server is lost for good | Every device still has its own library. Pairing with a new server fills it again, except for files that were only on the server. |
 | An update breaks the database | The database is copied before each migration. |
+| A deletion on one device erases the only copy of a file | Another device removes its copy only if the server has the same file. Otherwise it keeps it in a local trash for 30 days. |
+| A disk is not mounted | A scan that would lose more than a tenth of the files stops and marks nothing. |
 | A file is deleted by mistake | Deleting through the server moves it to `/library/.trash` for 30 days. |
 
 From step 2, the history can undo a single change, or everything one device did since a given time.
@@ -302,7 +279,8 @@ All addresses start with `/api/v1`. Errors have a stable `code` and a readable `
 | `POST /files` | Upload a file, optionally for an existing title | 2 |
 | `PUT /covers/{sha256}` | Upload a cover | 2 |
 | `GET /history`, `POST /history/undo` | See and undo changes | 2 |
-| `POST /titles/merge` | Merge two titles the user says are the same | 2 |
+| `POST /titles/merge`, `POST /titles/{id}/split` | Join titles, or move files to another one | 2 |
+| `PUT /files/{id}/parts` | Set by hand where each volume starts | 1 |
 | `POST /scan` | Scan now | 1 |
 
 Page and cover addresses change when their content does, so devices can cache them forever.
@@ -348,7 +326,8 @@ Useful even without a server.
 
 - [ ] Positions that do not depend on the screen (section 4), including reading the old ones
 - [ ] Series made of several files: the comic readers open only a title's first file today, and linking a second file to a title adds no chapter
-- [ ] Real device id, and `contentHash` on sources, filled in for books already imported
+- [ ] Several volumes in one file: detection, and splitting by hand
+- [ ] `contentHash` on sources, filled in for books already imported
 - [ ] Text around new highlights
 
 ### Step 1 — Manga on the server
@@ -362,7 +341,7 @@ Useful even without a server.
 ### Step 2 — Everything in sync
 
 - [ ] All records and groups, the shadow, merging of duplicates, first pairing of an existing library
-- [ ] Screens that save a whole `Work` or `Chapter` they loaded earlier must update only the fields they change. Otherwise they put old values back over synced ones.
+- [ ] First, the changes to Capsa listed in [sync-engine.md](sync-engine.md), section 8
 - [ ] History, undo, deletion guard, daily copies, epoch
 - [ ] Uploads from Capsa
 - [ ] Replace the "Serverless sync" rows on the profile page (WebDAV, S3, Syncthing), which are not built
@@ -389,7 +368,7 @@ Audiobooks, instant updates between open devices, an iOS app.
 
 ## 12. Testing
 
-- **Merge rules:** property tests in the `sync` crate. Several simulated devices make random changes, go offline, repeat requests and sync in random order. Afterwards all must hold the same data, and nothing may be deleted that no device deleted.
+- **Merge rules:** property tests in the `sync` crate, starting from [sync-simulation.py](sync-simulation.py), which already tests the rules themselves. They must also cover what it leaves out: status, web series, sessions, and changing parts.
 - **Shared examples:** sync requests and positions are stored as JSON files that both the Rust and Kotlin tests read, so the two sides cannot drift apart.
 - **Interruptions:** the connection is cut before and after the server saves, and the server is stopped in the middle of a sync, a scan and an upload.
 - **Restore:** an automated test restores an old copy and checks that a device puts back what is missing.
@@ -397,14 +376,17 @@ Audiobooks, instant updates between open devices, an iOS app.
 
 ---
 
-## 13. Decisions to confirm
+## 13. Decisions
 
-The spec assumes the first column. The first two are expensive to change later.
+**Confirmed**
+
+- Files and titles are independent: a folder can be one series, and one file can hold many volumes.
+- A deleted title stays deleted, even if another device edits or reads it afterwards. It can be restored.
+
+**To confirm.** The spec assumes the first column.
 
 | Assumed | Alternative |
 |---|---|
-| A folder of comics is one series with many files | Each file is its own title, as Capsa's folder import does now |
-| Deleting beats editing | A later edit brings the title back |
 | Several accounts are possible from the start, with one in use | A single account for good |
 | Licence: AGPL-3.0-or-later for the server, so hosted versions stay open. Capsa stays GPL-3.0-or-later. | GPL-3.0-or-later for both |
 | Name: Capsa Server, in its own repository | A folder in the Capsa repository |

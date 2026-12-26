@@ -81,13 +81,15 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 ## Milestone 3 — v0.3: Capsa Server
 Our own optional, self-hosted server: it keeps the files and syncs everything between devices. Design in [docs/server-spec.md](docs/server-spec.md). Each step is used for real reading for a week before the next one starts.
 
-- [x] Server specification: data model, sync rules, API, build order
+- [x] Server specification: data model, API, build order
+- [x] Sync engine design: every action and conflict mapped, merge rules tested by simulation ([docs/sync-engine.md](docs/sync-engine.md))
 - [ ] Confirm the open decisions (section 13 of the spec)
 
 **Step 0 — Prepare Capsa**
 - [ ] Reading positions that do not depend on the screen or font size, on every reader
 - [ ] Series made of several files: the comic readers open only a title's first file today
-- [ ] Real device id, and a content hash on every imported file
+- [ ] Several volumes in one file: detected automatically, or split by hand
+- [ ] A content hash on every imported file
 - [ ] Store the text around new highlights, so a repeated phrase is not ambiguous
 
 **Step 1 — Manga on the server**
@@ -96,6 +98,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [ ] Progress sync for titles on the server
 
 **Step 2 — Everything in sync**
+- [ ] Make Capsa ready for changes coming from other devices ([docs/sync-engine.md](docs/sync-engine.md), section 8)
 - [ ] Library, web series, highlights, ratings, lists and stats on every device, including the first pairing of an existing library
 - [ ] History with undo, mass-deletion guard, daily database copies
 - [ ] Uploads from Capsa
