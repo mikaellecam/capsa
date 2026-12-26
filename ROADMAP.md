@@ -78,19 +78,48 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 
 ---
 
-## Milestone 3 — v0.3: Trackers, Importers & Self-Hosted Servers
+## Milestone 3 — v0.3: Capsa Server
+Our own optional, self-hosted server: it keeps the files and syncs everything between devices. Design in [docs/server-spec.md](docs/server-spec.md). Each step is used for real reading for a week before the next one starts.
+
+- [x] Server specification: data model, sync rules, API, build order
+- [ ] Confirm the open decisions (section 13 of the spec)
+
+**Step 0 — Prepare Capsa**
+- [ ] Reading positions that do not depend on the screen or font size, on every reader
+- [ ] Series made of several files: the comic readers open only a title's first file today
+- [ ] Real device id, and a content hash on every imported file
+- [ ] Store the text around new highlights, so a repeated phrase is not ambiguous
+
+**Step 1 — Manga on the server**
+- [ ] Server: folder scan, covers, page streaming, downloads, device pairing
+- [ ] Capsa: connect, browse, add to library, stream pages, "Keep on this device"
+- [ ] Progress sync for titles on the server
+
+**Step 2 — Everything in sync**
+- [ ] Library, web series, highlights, ratings, lists and stats on every device, including the first pairing of an existing library
+- [ ] History with undo, mass-deletion guard, daily database copies
+- [ ] Uploads from Capsa
+- [ ] Replace the "Serverless sync" rows on the profile page (WebDAV, S3, Syncthing), which are not built
+
+**Step 3 — Web dashboard**
+- [ ] Upload, organise, metadata and cover editing, duplicates, stats, accounts and devices
+- [ ] OPDS catalog and KOReader progress sync, for other apps and e-readers
+
+---
+
+## Milestone 4 — v0.4: Trackers, Importers & Other Servers
 - [x] OPDS 1.2 catalog browser, search & downloader over HTTPS (logins encrypted with an Android Keystore key and kept out of backups)
 - [x] Library results in the main Discover search, sent only when the reader asks
 - [x] Unencrypted `http://` OPDS servers, on the user's own network only; every other connection stays HTTPS
 - [ ] OPDS 2.0 (JSON) catalogs
-- [ ] Native Kavita, Komga, and Suwayomi server connectors
+- [ ] Native Suwayomi connector (Kavita and Komga stay available through OPDS; Capsa Server replaces their planned connectors)
 - [ ] Bulk importers: Goodreads CSV, StoryGraph CSV, MAL XML, Mihon/Tachiyomi backup
 - [ ] Two-way tracker sync: AniList, Hardcover, MyAnimeList + Open Library metadata enrichment
 - [ ] Official F-Droid repository submission (reproducible builds)
 
 ---
 
-## Milestone 4 — v1.0+: Multi-Device Sync & Audiobooks
-- [ ] Serverless WebDAV / S3 metadata & progress sync (`docs/sync-schema.md`)
+## Milestone 5 — v1.0+: Desktop, iOS & Audiobooks
 - [ ] Audiobook player (`Media3` + Audiobookshelf connector)
-- [ ] Desktop & iOS companion clients sharing the sync schema & plugin spec
+- [ ] Desktop app (Rust + GPUI), synced through Capsa Server
+- [ ] iOS app sharing the same sync and plugin spec

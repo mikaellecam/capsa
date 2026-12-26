@@ -95,7 +95,8 @@ All content flows through a single internal `SourceProvider` contract (`search`,
 
 ### Layer 4: Self-Hosted Servers & Open Catalogs (v0.3)
 * **OPDS 1.2 & OPDS 2.0 Client:** Instantly connects to Calibre-Web, Kavita, Komga, Ubooquity, Stump, Standard Ebooks, and Project Gutenberg via a single URL.
-* **Native Server Adapters:** Direct REST/GraphQL clients for **Kavita**, **Komga**, **Suwayomi** (giving access to the full Mihon/Tachiyomi extension ecosystem for users who run it), and later **Audiobookshelf**.
+* **Capsa Server:** Our own optional server for files, page streaming and sync. See [docs/server-spec.md](docs/server-spec.md).
+* **Native Server Adapters:** A direct client for **Suwayomi** (giving access to the full Mihon/Tachiyomi extension ecosystem for users who run it), and later **Audiobookshelf**. Kavita and Komga are supported through OPDS.
 
 ---
 
@@ -167,10 +168,7 @@ ReadingSession (Stats & Streaks)
 ```
 
 ### Future Multi-Device Sync Strategy (Desktop & iOS Ready)
-Because every entity uses `UUIDv7`, `updatedAt`, and `deletedAt` soft deletes:
-1. **No backend needed now.**
-2. **Phase A (Serverless Sync):** Export/sync lightweight delta logs (JSON/SQLite changesets — typically a few KB) via user-configured **WebDAV** (Nextcloud, Koofr, Synology), **S3/R2**, or **Syncthing**.
-3. **Phase B (Optional Open-Source Sync Server):** A minimal metadata-only sync API (never stores copyrighted books, only library state, rankings, highlights, and reading locators) that Android (Kotlin), iOS (Swift), and Desktop (Rust GPUI) clients all talk to using the same schema.
+Capsa works fully without a backend. Sync between devices is provided by **Capsa Server**, an optional self-hosted server that also keeps the files. It replaces the earlier plan for serverless WebDAV / S3 sync. The data model, merge rules and API are in [docs/server-spec.md](docs/server-spec.md).
 
 ---
 
@@ -288,7 +286,7 @@ capsa/
 │   └── trackers/            # AniList, Hardcover, MAL, Open Library, CSV/XML importers
 └── docs/
     ├── plugin-spec.md       # Cross-platform JS plugin specification (Android/iOS/Desktop)
-    └── sync-schema.md       # Cross-platform backup & sync JSON specification
+    └── server-spec.md       # Capsa Server: data model, sync rules & API
 ```
 
 ---
@@ -314,16 +312,21 @@ capsa/
   * Offline chapter download/caching for streamed Manga & Webtoons.
   * Portable `.capsa.zip` backup/restore + Custom Ranked Lists & Tier Lists.
 
-### Milestone 3 — v0.3: Trackers, Importers & Self-Hosted Servers
-* **Goal:** Connect your entire reading life and home servers when ready.
+### Milestone 3 — v0.3: Capsa Server
+* **Goal:** Keep heavy files off the device, and keep every device in step.
 * **Deliverables:**
-  * OPDS 1.2 / 2.0 client + native Kavita / Komga / Suwayomi connectors.
+  * Optional self-hosted server: file storage, page streaming, full sync with history, web dashboard ([docs/server-spec.md](docs/server-spec.md)).
+
+### Milestone 4 — v0.4: Trackers, Importers & Other Servers
+* **Goal:** Connect your entire reading life.
+* **Deliverables:**
+  * OPDS 1.2 / 2.0 client + native Suwayomi connector.
   * Bulk importers: Goodreads CSV, StoryGraph CSV, MAL XML, Mihon/Tachiyomi backup.
   * Two-way tracker sync: AniList, Hardcover, MyAnimeList + Open Library metadata enrichment.
   * Submission to IzzyOnDroid and official F-Droid repository.
 
-### Milestone 4 — v1.0+: Multi-Device Sync & Audiobooks
+### Milestone 5 — v1.0+: Desktop, iOS & Audiobooks
 * **Deliverables:**
-  * WebDAV / S3 serverless metadata sync (ready for Swift iOS & Rust GPUI Desktop clients).
+  * Desktop (Rust + GPUI) and iOS (Swift) apps, synced through Capsa Server.
   * Audiobook player (`Media3` + Readium Audiobook + Audiobookshelf connector).
   * Optional social/community layer (shareable ranked lists & reviews).
