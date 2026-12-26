@@ -13,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.viewinterop.AndroidView
 import app.capsa.core.security.BrowserSecurityGuard
 import app.capsa.feature.discover.SmartBrowserWebCallbacks
@@ -30,7 +31,8 @@ internal fun SmartBrowserWebView(
     modifier: Modifier = Modifier,
 ) {
     AndroidView(
-        modifier = modifier,
+        // Until its first page is laid out, a WebView paints over the toolbar around it.
+        modifier = modifier.clipToBounds(),
         factory = { ctx ->
             WebView(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(

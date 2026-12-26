@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -400,6 +401,8 @@ private fun CapsaAppRoot(
                             defaultValue = false
                         },
                     ),
+                    // Hidden at once: a WebView that is being closed loses its page piece by piece.
+                    popExitTransition = { fadeOut(animationSpec = snap()) },
                 ) { entry ->
                     SmartBrowserScreen(
                         initialQuery = entry.arguments?.getString("query").orEmpty(),
