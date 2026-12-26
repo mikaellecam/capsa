@@ -65,6 +65,10 @@ internal fun MangaPagerCanvas(
     onNavigatePrevious: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (uiState.isOpening) {
+        ReaderOpeningIndicator(modifier.fillMaxSize())
+        return
+    }
     if (uiState.archiveSource == null || uiState.spreads.isEmpty()) {
         EmptyMangaArchiveNotice(
             onToggleHud = onToggleHud,
@@ -227,6 +231,7 @@ private fun MangaPageSurface(
     modifier: Modifier = Modifier,
 ) {
     val archiveSource = uiState.archiveSource
+    val pageInFile = uiState.firstPageInFile + pageIndex
     val autoCrop = uiState.prefs.autoCropMargins
     if (archiveSource == null) {
         EmptyMangaArchiveNotice(onToggleHud = {}, modifier = modifier)
@@ -239,10 +244,10 @@ private fun MangaPageSurface(
     val decodedState by produceState<Pair<Boolean, Bitmap?>>(
         initialValue = true to null,
         key1 = archiveSource,
-        key2 = pageIndex,
+        key2 = pageInFile,
         key3 = autoCrop,
     ) {
-        value = false to archiveSource.decodePage(pageIndex, targetMaxDimPx, autoCrop)
+        value = false to archiveSource.decodePage(pageInFile, targetMaxDimPx, autoCrop)
     }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {

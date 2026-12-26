@@ -191,7 +191,7 @@ interface ChapterDao {
         """
         SELECT c.workId AS workId, MAX(c.volume) AS volume, MAX(c.number) AS number FROM chapters c
         JOIN works w ON w.id = c.workId
-        WHERE w.mediaType != 'BOOK'
+        WHERE w.mediaType != 'BOOK' AND c.deletedAt IS NULL
         GROUP BY c.workId HAVING COUNT(*) = 1
         """,
     )
@@ -200,7 +200,7 @@ interface ChapterDao {
     @Query(
         """
         SELECT * FROM chapters
-        WHERE workId = :workId
+        WHERE workId = :workId AND deletedAt IS NULL
         ORDER BY COALESCE(volume, 0) ASC, COALESCE(number, 0) ASC, title ASC
         """,
     )
@@ -209,14 +209,26 @@ interface ChapterDao {
     @Query(
         """
         SELECT * FROM chapters
-        WHERE workId = :workId
+        WHERE workId = :workId AND deletedAt IS NULL
         ORDER BY COALESCE(volume, 0) ASC, COALESCE(number, 0) ASC, title ASC
         """,
     )
     suspend fun getChaptersForWorkOnce(workId: String): List<ChapterEntity>
 
-    @Query("SELECT * FROM chapters ORDER BY workId ASC, COALESCE(volume, 0) ASC, COALESCE(number, 0) ASC")
+    @Query("SELECT * FROM chapters")
+    suspend fun getAllChaptersIncludingDeleted(): List<ChapterEntity>
+
+    @Query(
+        """
+        SELECT * FROM chapters
+        WHERE deletedAt IS NULL
+        ORDER BY workId ASC, COALESCE(volume, 0) ASC, COALESCE(number, 0) ASC
+        """,
+    )
     suspend fun getAllChaptersOnce(): List<ChapterEntity>
+
+    @Query("UPDATE chapters SET deletedAt = :nowMs, updatedAt = :nowMs WHERE id = :chapterId")
+    suspend fun softDeleteChapter(chapterId: String, nowMs: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertChapter(chapter: ChapterEntity)

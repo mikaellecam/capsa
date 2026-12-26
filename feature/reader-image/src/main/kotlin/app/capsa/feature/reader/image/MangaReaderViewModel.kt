@@ -14,6 +14,10 @@ import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
+import app.capsa.core.model.cutPart
+import app.capsa.core.model.joinToPrevious
+import app.capsa.core.model.overallProgress
+import app.capsa.core.model.previousPartInFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,8 +26,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
 class MangaReaderViewModel(
@@ -41,7 +45,16 @@ class MangaReaderViewModel(
 
     private var latestWork: Work? = null
     private var latestChapters: List<Chapter> = emptyList()
-    private var loadedArchivePath: String? = null
+    private var latestSources: List<WorkSource>? = null
+    private var areChaptersLoaded = false
+
+    /** Files are opened one after the other: a quick second tap must not close the file the first one is opening. */
+    private val fileMutex = Mutex()
+    private val openFile = OpenComicFile()
+    private var pendingStart = PartStart.SAVED
+
+    /** Turning back from a volume shows the end of the one before. That is not a place reached by reading it. */
+    private var isAtEndByTurningBack = false
     private var lastInitializedChapterId: String? = null
 
     /** Null while the reader is off screen: time in the background or with the phone locked is not reading time. */
@@ -71,12 +84,17 @@ class MangaReaderViewModel(
         viewModelScope.launch {
             repository.observeChaptersForWork(workId).collect { chapters ->
                 latestChapters = chapters
+                areChaptersLoaded = true
+                // Volumes can be added or cut while one is open, so the open one is found again by its id.
+                val activeIndex = chapters.indexOfFirst { it.id == _uiState.value.activeChapterId }
+                if (activeIndex >= 0) _uiState.update { it.copy(activeChapterIndex = activeIndex) }
                 if (!autoResumeApplied && chapters.isNotEmpty()) {
                     autoResumeApplied = true
                     val resumeIdx = computeResumeChapterIndex(chapters)
                     _uiState.update { it.copy(activeChapterIndex = resumeIdx) }
                 }
                 recomputeDerivedState(syncPager = false)
+                openActivePart()
             }
         }
     }
@@ -84,7 +102,10 @@ class MangaReaderViewModel(
     private fun observeSources() {
         viewModelScope.launch {
             repository.observeSourcesForWork(workId).collect { sources ->
-                updateArchiveSource(sources)
+                maxWorkProgress =
+                    if (sources.firstOrNull()?.sourceType == SourceType.WEB) MAX_WEB_SERIES_PROGRESS else 1f
+                latestSources = sources
+                openActivePart()
             }
         }
     }
@@ -99,36 +120,43 @@ class MangaReaderViewModel(
         }
     }
 
-    private suspend fun updateArchiveSource(sources: List<WorkSource>) {
-        maxWorkProgress = if (sources.firstOrNull()?.sourceType == SourceType.WEB) MAX_WEB_SERIES_PROGRESS else 1f
-        val localFile: File? = ComicArchivePageSource.resolveLocalCbzFile(sources)
-        val path = localFile?.absolutePath
-        if (path == loadedArchivePath) return
-        loadedArchivePath = path
-
-        val opened = if (localFile != null) {
-            withContext(Dispatchers.IO) { ComicArchivePageSource.open(localFile) }
-        } else {
-            null
+    /** Shows the chapter at [index], once its file is open. Until then the current one stays on screen. */
+    private suspend fun openActivePart(index: Int? = null, start: PartStart = PartStart.SAVED) = fileMutex.withLock {
+        val sources = latestSources
+        if (sources == null || !areChaptersLoaded) return@withLock
+        val target = clampChapterIndex(index ?: _uiState.value.activeChapterIndex, latestChapters)
+        val chapterId = latestChapters.getOrNull(target)?.id
+        val previous = openFile.switchTo(sourceForPart(sources, latestChapters, latestChapters.getOrNull(target)))
+        if (index != null) {
+            pendingStart = start
+            lastInitializedChapterId = null
         }
-        val previous = _uiState.value.archiveSource
-        _uiState.update { it.copy(archiveSource = opened) }
+        // The list can change while a file opens, and the chapter with it.
+        val current = latestChapters.indexOfFirst { it.id == chapterId }.takeIf { it >= 0 } ?: target
+        _uiState.update { it.copy(activeChapterIndex = current, archiveSource = openFile.archive, isOpening = false) }
+        recomputeDerivedState(syncPager = previous != null)
         previous?.close()
-        recomputeDerivedState(syncPager = true)
     }
 
     private fun recomputeDerivedState(syncPager: Boolean) {
         val current = _uiState.value
         val clampedChapterIndex = clampChapterIndex(current.activeChapterIndex, latestChapters)
         val activeChapter = latestChapters.getOrNull(clampedChapterIndex)
-        val totalPages = resolveTotalPages(current.archiveSource)
+        val pages = openFile.pagesOf(activeChapter, latestChapters)
+        val totalPages = pages.count()
         val spreads = buildMangaSpreads(totalPages, current.prefs.layoutMode)
 
         // The saved page can only be restored once the file is open and its length is known.
         val chapterChanged = totalPages > 0 && activeChapter?.id != lastInitializedChapterId
         val nextPageZeroBased = if (chapterChanged) {
             lastInitializedChapterId = activeChapter?.id
-            val restored = resolveSavedPageZeroBased(activeChapter, totalPages)
+            val restored = when (pendingStart) {
+                PartStart.SAVED -> resolveSavedPageZeroBased(activeChapter, totalPages)
+                PartStart.BEGINNING -> 0
+                PartStart.END -> totalPages - 1
+            }
+            isAtEndByTurningBack = pendingStart == PartStart.END
+            pendingStart = PartStart.SAVED
             lastTrackedPage = restored
             restored
         } else {
@@ -146,6 +174,8 @@ class MangaReaderViewModel(
                 activeChapterIndex = clampedChapterIndex,
                 activeChapterId = activeChapter?.id,
                 totalPages = totalPages,
+                firstPageInFile = pages.first,
+                canCutFile = openFile.canCut(activeChapter),
                 spreads = spreads,
                 currentPageZeroBased = nextPageZeroBased,
                 targetSpreadIndex = targetSpread,
@@ -162,6 +192,7 @@ class MangaReaderViewModel(
         val newPageIdx = spread.firstPageIndex
         if (spreadIndex > state.targetSpreadIndex) markStarted()
         if (newPageIdx != lastTrackedPage) {
+            if (spreadIndex != state.targetSpreadIndex) isAtEndByTurningBack = false
             pagesTurnedInSession += abs(newPageIdx - lastTrackedPage).coerceAtLeast(1)
             lastTrackedPage = newPageIdx
         }
@@ -173,7 +204,7 @@ class MangaReaderViewModel(
                 activeZoomScale = 1f,
             )
         }
-        persistProgress(state, spread)
+        if (!isAtEndByTurningBack) persistProgress(state, spread)
     }
 
     private fun markStarted() {
@@ -188,7 +219,7 @@ class MangaReaderViewModel(
         val chapterFraction = pageNumber.toFloat() / totalPages.toFloat()
         val chapter = latestChapters.getOrNull(state.activeChapterIndex)
         val overallFraction = if (latestChapters.isNotEmpty()) {
-            ((state.activeChapterIndex.toFloat() + chapterFraction) / latestChapters.size.toFloat())
+            overallProgress(latestChapters, state.activeChapterIndex, chapterFraction)
                 .coerceIn(0f, maxWorkProgress)
         } else {
             chapterFraction.coerceIn(0f, 1f)
@@ -262,38 +293,65 @@ class MangaReaderViewModel(
     }
 
     fun onSelectChapter(index: Int) {
-        val current = _uiState.value
-        if (index !in latestChapters.indices || index == current.activeChapterIndex) return
-        selectChapterInternal(index)
+        if (index != _uiState.value.activeChapterIndex) selectChapter(index)
     }
 
-    fun onAdvanceChapterIfAvailable(): Boolean {
-        val nextIndex = _uiState.value.activeChapterIndex + 1
-        if (nextIndex !in latestChapters.indices) return false
-        selectChapterInternal(nextIndex)
-        return true
-    }
+    fun onAdvanceChapterIfAvailable() = selectChapter(_uiState.value.activeChapterIndex + 1)
 
-    fun onPreviousChapterIfAvailable(): Boolean {
-        val prevIndex = _uiState.value.activeChapterIndex - 1
-        if (prevIndex !in latestChapters.indices) return false
-        selectChapterInternal(prevIndex)
-        return true
-    }
+    /** Turning back from the first page leads to the last page of the chapter before. */
+    fun onPreviousChapterIfAvailable() = selectChapter(_uiState.value.activeChapterIndex - 1, atEnd = true)
 
-    private fun selectChapterInternal(index: Int) {
-        val targetChapter = latestChapters.getOrNull(index)
-        lastInitializedChapterId = targetChapter?.id
-        lastTrackedPage = 0
-        _uiState.update {
-            it.copy(
-                activeChapterIndex = index,
-                currentPageZeroBased = 0,
-                zoomResetToken = it.zoomResetToken + 1,
-                activeZoomScale = 1f,
-            )
+    private fun selectChapter(index: Int, atEnd: Boolean = false) {
+        val target = latestChapters.getOrNull(index) ?: return
+        val start = when {
+            atEnd -> PartStart.END
+            // One that was finished is being read again.
+            target.isRead -> PartStart.BEGINNING
+            else -> PartStart.SAVED
         }
-        recomputeDerivedState(syncPager = true)
+        viewModelScope.launch {
+            openActivePart(index, start)
+            onResetZoom()
+        }
+    }
+
+    /** Starts a new volume at page [filePage] of the file, [positionsBefore] pages or strips into the open one. */
+    private fun cutActivePart(filePage: Int, positionsBefore: Int) {
+        val part = latestChapters.getOrNull(_uiState.value.activeChapterIndex)?.takeIf(openFile::canCut) ?: return
+        val pageCount = openFile.pagesOf(part, latestChapters).count()
+        val changed = cutPart(part, latestChapters, filePage, pageCount, positionsBefore)
+        val added = changed.getOrNull(1) ?: return
+        viewModelScope.launch {
+            repository.upsertChapters(changed)
+            showChangedParts(openId = added.id)
+        }
+    }
+
+    private suspend fun showChangedParts(openId: String) {
+        latestChapters = repository.getChaptersForWork(workId)
+        openActivePart(latestChapters.indexOfFirst { it.id == openId })
+    }
+
+    fun onStartPartHere() {
+        val state = _uiState.value
+        cutActivePart(state.firstPageInFile + state.currentPageZeroBased, state.currentPageZeroBased)
+    }
+
+    fun onJoinWithPrevious() {
+        val state = _uiState.value
+        val part = latestChapters.getOrNull(state.activeChapterIndex)?.takeIf(openFile::canCut) ?: return
+        val previous = previousPartInFile(part, latestChapters) ?: return
+        val pagesInPrevious = openFile.pagesOf(previous, latestChapters).count()
+        val changed = joinToPrevious(
+            previous = previous.copy(pageCount = pagesInPrevious),
+            part = part.copy(pageCount = state.totalPages, currentPage = state.currentPageZeroBased + 1),
+            parts = latestChapters,
+            positionsInPrevious = pagesInPrevious,
+        )
+        viewModelScope.launch {
+            repository.joinParts(changed, removedId = part.id)
+            showChangedParts(openId = previous.id)
+        }
     }
 
     fun onScreenStarted() {
@@ -358,9 +416,6 @@ private fun clampChapterIndex(activeIndex: Int, chapters: List<Chapter>): Int {
         activeIndex.coerceAtLeast(0)
     }
 }
-
-private fun resolveTotalPages(archiveSource: ComicArchivePageSource?): Int =
-    (archiveSource?.pages?.size ?: 0).coerceAtLeast(0)
 
 private fun resolveSavedPageZeroBased(activeChapter: Chapter?, totalPages: Int): Int {
     val saved = activeChapter?.currentPage ?: 1

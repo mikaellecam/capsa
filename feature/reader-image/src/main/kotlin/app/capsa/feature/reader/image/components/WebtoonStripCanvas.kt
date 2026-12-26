@@ -74,6 +74,10 @@ internal fun WebtoonStripCanvas(
     onReplayEpisode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (uiState.isOpening) {
+        ReaderOpeningIndicator(modifier.fillMaxSize())
+        return
+    }
     val activeArchive = uiState.archiveSource
     if (activeArchive == null || uiState.realTiles.isEmpty()) {
         Box(

@@ -279,7 +279,6 @@ Found in the current code. Each of these would cause wrong results once sync run
 | Opening a PDF saves a position at once. The other readers need checking. | 4.5 | Save after the first page turn or scroll |
 | EPUB titles and page counts are completed automatically when a book opens | Each device writes to the same rows | Fill in only what is missing. Page counts stay local. |
 | The library shows a book at the top level if no collection holds it | An entry of a deleted collection would hide the book | Ignore entries of deleted collections |
-| Comic readers open only a title's first file | Series of several files | Open the file of the chosen part |
 
 ---
 

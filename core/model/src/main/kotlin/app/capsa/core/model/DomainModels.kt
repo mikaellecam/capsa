@@ -134,11 +134,14 @@ data class Chapter(
     val title: String,
     val isRead: Boolean = false,
     val isDownloaded: Boolean = true,
+    /** Where it starts in its file, for a comic: a file can hold several volumes. */
+    val firstPage: Int = 0,
     val pageCount: Int = 0,
     val currentPage: Int = 0,
     val progressLocator: String? = null,
     val lastReadAt: Long? = null,
     val updatedAt: Long = System.currentTimeMillis(),
+    val deletedAt: Long? = null,
 )
 
 @Serializable

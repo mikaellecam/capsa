@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import app.capsa.core.model.MediaType
+import app.capsa.core.model.partLabel
 import app.capsa.core.security.PreImportSecurityGate
 import org.xmlpull.v1.XmlPullParser
 import java.io.File
@@ -22,18 +23,13 @@ internal object ComicPdfMetadataExtractor {
     private const val PDF_COVER_ASPECT_FACTOR = 1.5f
 
     private val WEBTOON_HINTS = listOf("webtoon", "manhwa", "long strip")
-    private val BRACKET_TAG_REGEX = Regex("""(\[[^\]]*]|\([^)]*\))""")
-    private val VOLUME_REGEX = Regex("""(?i)\b(?:vol\.?|volume|v)\s*0*(\d+(?:\.\d+)?)""")
-    private val CHAPTER_REGEX = Regex("""(?i)(?:\b(?:ch\.?|chapter|ep\.?|episode|c)|#)\s*0*(\d+(?:\.\d+)?)""")
-    private val TRAILING_SEPARATOR_REGEX = Regex("""[\s\-–—:]+$""")
-    private val MULTI_SPACE_REGEX = Regex("""\s+""")
 
     fun extractCbz(
         cbzFile: File,
         displayName: String,
         coverTargetFile: File,
+        parsedName: ParsedComicName = ComicNames.parseFile(displayName),
     ): ExtractedMetadata {
-        val parsedName = parseComicFilename(displayName)
         return runCatching {
             ZipFile(cbzFile).use { zip ->
                 extractCbzFromZip(zip, displayName, parsedName, coverTargetFile)
@@ -60,49 +56,20 @@ internal object ComicPdfMetadataExtractor {
     }
 
     fun extractGenericComic(displayName: String): ExtractedMetadata {
-        val parsed = parseComicFilename(displayName)
-        val label = buildComicChapterLabel(parsed.volume, parsed.chapter ?: 1f, pageCount = 0)
+        val parsed = ComicNames.parseFile(displayName)
         return ExtractedMetadata(
             mediaType = MediaType.MANGA,
             title = parsed.seriesTitle,
             chapterNumber = parsed.chapter ?: 1f,
             volumeNumber = parsed.volume,
-            initialChapterLabel = label,
-        )
-    }
-
-    fun parseComicFilename(fileName: String): ParsedComicFilename {
-        val noExt = fileName.substringBeforeLast('.')
-        val cleaned = noExt
-            .replace(BRACKET_TAG_REGEX, " ")
-            .replace('_', ' ')
-            .replace(MULTI_SPACE_REGEX, " ")
-            .trim()
-
-        val volMatch = VOLUME_REGEX.find(cleaned)
-        val chMatch = CHAPTER_REGEX.find(cleaned)
-        val volume = volMatch?.groupValues?.getOrNull(1)?.toFloatOrNull()
-        val chapter = chMatch?.groupValues?.getOrNull(1)?.toFloatOrNull()
-
-        var title = cleaned
-        volMatch?.let { title = title.replace(it.value, " ") }
-        chMatch?.let { title = title.replace(it.value, " ") }
-        title = title
-            .replace(TRAILING_SEPARATOR_REGEX, "")
-            .replace(MULTI_SPACE_REGEX, " ")
-            .trim()
-
-        return ParsedComicFilename(
-            seriesTitle = title.ifBlank { LocalImportSupport.stripExtension(fileName) },
-            volume = volume,
-            chapter = chapter,
+            initialChapterLabel = buildComicLabel(parsed.volume, parsed.chapter),
         )
     }
 
     private fun extractCbzFromZip(
         zip: ZipFile,
         displayName: String,
-        parsedName: ParsedComicFilename,
+        parsedName: ParsedComicName,
         coverTargetFile: File,
     ): ExtractedMetadata {
         val scan = scanCbzEntries(zip)
@@ -111,7 +78,7 @@ internal object ComicPdfMetadataExtractor {
             displayName = displayName,
             parsedName = parsedName,
             comicInfo = scan.comicInfo,
-            pageCount = scan.imageEntries.size,
+            imageNames = scan.imageEntries.map { it.name },
             savedCoverPath = savedCoverPath,
         )
     }
@@ -169,34 +136,52 @@ internal object ComicPdfMetadataExtractor {
 
     private fun buildCbzMetadata(
         displayName: String,
-        parsedName: ParsedComicFilename,
+        parsedName: ParsedComicName,
         comicInfo: ComicInfoData?,
-        pageCount: Int,
+        imageNames: List<String>,
         savedCoverPath: String?,
     ): ExtractedMetadata {
+        val ownTitle = comicInfo?.title?.takeIf { it.isNotBlank() }
         val title = comicInfo?.series?.takeIf { it.isNotBlank() }
-            ?: comicInfo?.title?.takeIf { it.isNotBlank() }
+            ?: parsedName.seriesTitle.takeIf { parsedName.isNumbered && parsedName.isTitled }
+            ?: ownTitle
             ?: parsedName.seriesTitle
-        val authors = extractComicAuthors(comicInfo)
         val tags = extractComicTags(comicInfo)
         val volume = comicInfo?.volume ?: parsedName.volume
-        val number = comicInfo?.number ?: parsedName.chapter ?: 1f
-        val chapterTitle = comicInfo?.title?.takeIf { it.isNotBlank() && it != title }
-            ?: buildComicChapterLabel(volume, number, pageCount)
+        val number = comicInfo?.number ?: parsedName.chapter
+        val parts = detectComicParts(imageNames, comicInfo?.bookmarks.orEmpty())
+        val chapters = buildChapters(parts, volume, imageNames.size)
 
         return ExtractedMetadata(
             mediaType = detectComicMediaType(displayName, tags),
             title = title,
-            authors = authors,
+            authors = extractComicAuthors(comicInfo),
             description = comicInfo?.summary?.takeIf { it.isNotBlank() },
             tags = tags,
             coverLocalPath = savedCoverPath,
-            pageCount = pageCount,
-            chapterNumber = number,
+            pageCount = imageNames.size,
+            chapterNumber = number ?: 1f,
             volumeNumber = volume,
-            initialChapterLabel = chapterTitle,
+            initialChapterLabel = chapters.firstOrNull()?.title
+                ?: ownTitle?.takeIf { it != title }
+                ?: buildComicLabel(volume, number),
+            chapters = chapters,
+            isNumbered = volume != null || number != null || chapters.isNotEmpty(),
         )
     }
+
+    private fun buildChapters(parts: List<ComicFilePart>, fileVolume: Float?, pageCount: Int): List<ExtractedChapter> =
+        parts.mapIndexed { i, part ->
+            val volume = part.volume ?: fileVolume
+            ExtractedChapter(
+                number = part.number ?: 1f,
+                volume = volume,
+                title = part.title ?: partLabel(volume, part.number),
+                firstPage = part.firstPage,
+                pageCount = (parts.getOrNull(i + 1)?.firstPage ?: pageCount) - part.firstPage,
+                locator = null,
+            )
+        }
 
     private fun extractComicAuthors(comicInfo: ComicInfoData?): List<String> = buildList {
         comicInfo?.writer?.takeIf { it.isNotBlank() }?.let { add(it) }
@@ -296,28 +281,19 @@ internal object ComicPdfMetadataExtractor {
             "genre" -> info.genres = readTrimmed(parser)
             "number" -> info.number = readTrimmed(parser)?.toFloatOrNull()
             "volume" -> info.volume = readTrimmed(parser)?.toFloatOrNull()
+            "page" -> {
+                val page = parser.getAttributeValue(null, "Image")?.toIntOrNull()
+                val title = parser.getAttributeValue(null, "Bookmark")
+                if (page != null && !title.isNullOrBlank()) info.bookmarks[page] = title
+            }
         }
     }
 
     private fun readTrimmed(parser: XmlPullParser): String? =
         LocalImportSupport.readSafeText(parser)?.trim()
 
-    private fun buildComicChapterLabel(volume: Float?, number: Float, pageCount: Int): String {
-        val parts = mutableListOf<String>()
-        if (volume != null) {
-            parts.add("Vol. ${formatNumber(volume)}")
-        }
-        parts.add("Ch. ${formatNumber(number)}")
-        if (pageCount > 0) {
-            parts.add("$pageCount pp")
-        }
-        return parts.joinToString(" · ")
-    }
-
-    private fun formatNumber(value: Float): String {
-        val intVal = value.toInt()
-        return if (value == intVal.toFloat()) intVal.toString() else value.toString()
-    }
+    private fun buildComicLabel(volume: Float?, number: Float?): String =
+        partLabel(volume, number).ifEmpty { partLabel(null, 1f) }
 
     private data class CbzScanResult(
         val comicInfo: ComicInfoData?,
@@ -333,11 +309,6 @@ internal object ComicPdfMetadataExtractor {
         var genres: String? = null
         var number: Float? = null
         var volume: Float? = null
+        val bookmarks = mutableMapOf<Int, String>()
     }
 }
-
-internal data class ParsedComicFilename(
-    val seriesTitle: String,
-    val volume: Float?,
-    val chapter: Float?,
-)

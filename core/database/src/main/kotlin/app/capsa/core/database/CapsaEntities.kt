@@ -1,5 +1,6 @@
 package app.capsa.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -77,11 +78,13 @@ data class ChapterEntity(
     val title: String,
     val isRead: Boolean,
     val isDownloaded: Boolean,
+    @ColumnInfo(defaultValue = "0") val firstPage: Int,
     val pageCount: Int,
     val currentPage: Int,
     val progressLocator: String?,
     val lastReadAt: Long?,
     val updatedAt: Long,
+    val deletedAt: Long?,
 )
 
 @Entity(

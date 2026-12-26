@@ -206,6 +206,7 @@ internal data class ExtractedChapter(
     val number: Float?,
     val volume: Float?,
     val title: String,
+    val firstPage: Int = 0,
     val pageCount: Int,
     val locator: String?,
     val parentIndex: Int? = null,
@@ -223,4 +224,6 @@ internal data class ExtractedMetadata(
     val volumeNumber: Float? = null,
     val initialChapterLabel: String? = null,
     val chapters: List<ExtractedChapter> = emptyList(),
+    /** The file says which volume or chapter it is, so it can join the rest of its series. */
+    val isNumbered: Boolean = false,
 )

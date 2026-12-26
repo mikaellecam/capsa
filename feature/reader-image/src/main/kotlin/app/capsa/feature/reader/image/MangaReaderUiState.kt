@@ -13,7 +13,11 @@ data class MangaReaderUiState(
     val activeChapterId: String? = null,
     val prefs: ImageReaderPreferences = ImageReaderPreferences(),
     val archiveSource: ComicArchivePageSource? = null,
+    val isOpening: Boolean = true,
     val totalPages: Int = 0,
+    /** Where the chapter starts in its file. Every other page index counts from there. */
+    val firstPageInFile: Int = 0,
+    val canCutFile: Boolean = false,
     val spreads: List<MangaSpread> = emptyList(),
     val currentPageZeroBased: Int = 0,
     val targetSpreadIndex: Int = 0,

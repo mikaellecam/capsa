@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -336,6 +337,7 @@ internal fun ReaderChapterPillRow(
             )
         }
         LazyRow(
+            state = rememberLazyListState(initialFirstVisibleItemIndex = activeChapterIndex.coerceAtLeast(0)),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(0.dp),
         ) {

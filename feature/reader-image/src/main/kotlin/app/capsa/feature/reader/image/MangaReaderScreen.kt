@@ -31,6 +31,7 @@ import app.capsa.feature.reader.image.components.MangaBottomHudSheet
 import app.capsa.feature.reader.image.components.MangaPagerCanvas
 import app.capsa.feature.reader.image.components.MangaTopHud
 import app.capsa.feature.reader.image.components.MangaZoomResetBadge
+import app.capsa.feature.reader.image.components.ReaderPartControls
 import kotlinx.coroutines.launch
 
 @Composable
@@ -181,6 +182,16 @@ fun MangaReaderScreen(
                 onToggleAutoCrop = viewModel::onToggleAutoCrop,
                 onBrightnessDimChange = viewModel::onBrightnessDimChange,
                 onSelectChapter = viewModel::onSelectChapter,
+                partControls = {
+                    if (uiState.canCutFile) {
+                        ReaderPartControls(
+                            canStartHere = uiState.currentPageZeroBased > 0,
+                            canJoinPrevious = uiState.firstPageInFile > 0,
+                            onStartHere = viewModel::onStartPartHere,
+                            onJoinPrevious = viewModel::onJoinWithPrevious,
+                        )
+                    }
+                },
             )
         }
     }

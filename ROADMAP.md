@@ -88,8 +88,10 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 **Step 0 — Prepare Capsa**
 - [x] EPUB positions that do not depend on the screen or font size
 - [ ] The shared position format for comics, webtoons and PDF
-- [ ] Series made of several files: the comic readers open only a title's first file today
-- [ ] Several volumes in one file: detected automatically, or split by hand
+- [x] Series made of several files: a folder import groups them, and the comic readers move from one file to the next
+- [x] Several volumes in one file: detected automatically, or split by hand in the reader
+- [ ] Join titles that were imported separately, and move a file to another title
+- [ ] Volumes of a comic PDF, from its outline
 - [ ] A content hash on every imported file
 - [ ] Store the text around new highlights, so a repeated phrase is not ambiguous
 

@@ -141,11 +141,13 @@ fun ChapterEntity.toDomain(): Chapter = Chapter(
     title = title,
     isRead = isRead,
     isDownloaded = isDownloaded,
+    firstPage = firstPage,
     pageCount = pageCount,
     currentPage = currentPage,
     progressLocator = progressLocator,
     lastReadAt = lastReadAt,
     updatedAt = updatedAt,
+    deletedAt = deletedAt,
 )
 
 fun Chapter.toEntity(): ChapterEntity = ChapterEntity(
@@ -157,11 +159,13 @@ fun Chapter.toEntity(): ChapterEntity = ChapterEntity(
     title = title,
     isRead = isRead,
     isDownloaded = isDownloaded,
+    firstPage = firstPage,
     pageCount = pageCount,
     currentPage = currentPage,
     progressLocator = progressLocator,
     lastReadAt = lastReadAt,
     updatedAt = updatedAt,
+    deletedAt = deletedAt,
 )
 
 fun AnnotationEntity.toDomain(): Annotation = Annotation(

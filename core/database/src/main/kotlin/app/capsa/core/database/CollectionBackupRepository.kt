@@ -366,9 +366,10 @@ internal class RoomCollectionBackupRepository(
         chapterDao.upsertChapters(
             rowsToRestore(
                 backup = backup.chapters.map { it.toEntity() },
-                local = chapterDao.getAllChaptersOnce(),
+                local = chapterDao.getAllChaptersIncludingDeleted(),
                 key = { it.id },
                 updatedAt = { it.updatedAt },
+                deletedAt = { it.deletedAt },
             ),
         )
         annotationDao.upsertAnnotations(

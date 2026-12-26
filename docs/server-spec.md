@@ -97,7 +97,14 @@ Files and titles are independent. A title can be spread over many files, and a s
 | `Manga/Berserk v01.cbz` next to `Manga/Vagabond v01.cbz` | Two titles |
 | `Books/Dune.epub` | One title, with its own table of contents |
 
-**Which title a file belongs to**, first match: the user's choice, the series in `ComicInfo.xml`, its folder, its file name.
+**Which title a file belongs to**, first match:
+
+1. The user's choice.
+2. The series in `ComicInfo.xml`.
+3. A file name that gives both a series and a number, such as `Berserk v01`. This keeps two series in one folder apart.
+4. Its folder, when the file name is only a number, such as `v01` or `012 - Dawn`. Folders that are volumes, such as `Volume 01`, give the volume, and the folder above gives the series.
+
+A name ending in a bare number, such as `Berserk 12`, only counts as a series if several files next to it look the same. Otherwise `Fahrenheit 451` would become a series.
 
 **Which parts a file contains**, first match:
 
@@ -107,7 +114,7 @@ Files and titles are independent. A title can be spread over many files, and a s
 4. Volume and chapter numbers in the names of the images.
 5. Otherwise, the file is a single part.
 
-A cut is applied automatically only if it covers every page and its numbers go up. If in doubt, Capsa shows it as a suggestion. **Split into volumes** lets the user mark where each one starts, and files can be moved to another title, or titles joined. Choices made by hand are never replaced by a scan. The file itself is never cut.
+A cut is applied automatically only if it covers every page and its numbers go up. If in doubt, the file stays in one piece. In the reader, **Volumes in this file** lets the user mark where each one starts or join it with the previous one, and files can be moved to another title, or titles joined. Choices made by hand are never replaced by a scan. The file itself is never cut.
 
 Capsa applies the same rules to files imported on the device, so a large file behaves the same with or without a server. What happens to progress when the parts change is described in [sync-engine.md](sync-engine.md), section 6.
 
@@ -128,7 +135,8 @@ Capsa's tables stay as they are, with these additions:
 | `SourceType.CAPSA_SERVER`, with the file id in `uriOrRemoteId` | A source that streams or downloads |
 | `WorkSource.contentHash`: SHA-256 of the file as received, before any CBR/CB7 conversion | Recognise the same file on two devices |
 | `Work.coverHash` | Point to a cover stored on the server |
-| `Chapter.firstPage` | Several volumes in one file |
+| `Chapter.firstPage` (done) | Several volumes in one file. `currentPage` counts from there, so the page in the file is `firstPage` + `currentPage`. |
+| `Chapter.deletedAt` (done) | Joining two parts removes one |
 | `Work.readingRound` | Tell a new reading from an older percent |
 | A real `deviceId`, given when pairing | It is the constant `android-local` today |
 
@@ -328,8 +336,9 @@ Useful even without a server.
 
 - [x] EPUB positions that do not depend on the screen (section 4), including reading the old ones
 - [ ] The same format for comics, webtoons and PDF, whose positions already do not depend on the screen
-- [ ] Series made of several files: the comic readers open only a title's first file today, and linking a second file to a title adds no chapter
-- [ ] Several volumes in one file: detection, and splitting by hand
+- [x] Series made of several files: import, linking by hand, and reading from one file to the next
+- [x] Several volumes in one file: detection, and splitting by hand
+- [ ] Join titles imported separately, move a file to another title, and read the outline of a PDF
 - [ ] `contentHash` on sources, filled in for books already imported
 - [ ] Text around new highlights
 

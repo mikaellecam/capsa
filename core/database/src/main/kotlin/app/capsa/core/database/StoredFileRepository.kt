@@ -1,5 +1,7 @@
 package app.capsa.core.database
 
+import androidx.room.withTransaction
+import app.capsa.core.model.Chapter
 import app.capsa.core.model.WorkSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -29,10 +31,13 @@ interface StoredFileRepository {
 
     /** Book and cover files that belong to a removed source or work. */
     suspend fun getRemovedFilePaths(): List<String>
+
+    /** Saves [changed], the first of which now has the pages of the part [removedId], and removes that one. */
+    suspend fun joinParts(changed: List<Chapter>, removedId: String)
 }
 
 internal class RoomStoredFileRepository(
-    database: CapsaDatabase,
+    private val database: CapsaDatabase,
 ) : StoredFileRepository {
     private val sourceDao = database.workSourceDao()
     private val chapterDao = database.chapterDao()
@@ -54,4 +59,12 @@ internal class RoomStoredFileRepository(
     override suspend fun getLiveFilePaths(): List<String> = sourceDao.getLiveFilePaths()
 
     override suspend fun getRemovedFilePaths(): List<String> = sourceDao.getRemovedFilePaths()
+
+    override suspend fun joinParts(changed: List<Chapter>, removedId: String) {
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            chapterDao.upsertChapters(changed.map { it.copy(updatedAt = now).toEntity() })
+            chapterDao.softDeleteChapter(removedId, now)
+        }
+    }
 }

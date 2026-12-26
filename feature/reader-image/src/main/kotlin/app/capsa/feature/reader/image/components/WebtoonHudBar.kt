@@ -104,6 +104,7 @@ internal fun WebtoonBottomHudSheet(
     onToggleSheet: () -> Unit,
     onSelectChapter: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    partControls: @Composable () -> Unit = {},
 ) {
     val colors = LocalCapsaColors.current
     val sheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
@@ -153,6 +154,7 @@ internal fun WebtoonBottomHudSheet(
                 onAutoScrollSpeedChange = onAutoScrollSpeedChange,
                 onBrightnessDimChange = onBrightnessDimChange,
                 onSelectChapter = onSelectChapter,
+                partControls = partControls,
             )
         }
     }
@@ -289,6 +291,7 @@ private fun WebtoonExpandedSettings(
     onAutoScrollSpeedChange: (Float) -> Unit,
     onBrightnessDimChange: (Float) -> Unit,
     onSelectChapter: (Int) -> Unit,
+    partControls: @Composable () -> Unit,
 ) {
     val colors = LocalCapsaColors.current
     val brightnessPct = ((1f - brightnessDim) * 100f).roundToInt().coerceIn(25, 100)
@@ -337,6 +340,8 @@ private fun WebtoonExpandedSettings(
                 onSelectChapter = onSelectChapter,
             )
         }
+
+        partControls()
     }
 }
 

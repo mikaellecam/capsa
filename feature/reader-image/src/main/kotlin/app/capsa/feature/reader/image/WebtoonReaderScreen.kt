@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.feature.reader.image.components.ReaderPartControls
 import app.capsa.feature.reader.image.components.WebtoonAutoScrollBadge
 import app.capsa.feature.reader.image.components.WebtoonBottomHudSheet
 import app.capsa.feature.reader.image.components.WebtoonStripCanvas
@@ -199,6 +200,18 @@ fun WebtoonReaderScreen(
                 onBrightnessDimChange = viewModel::onBrightnessDimChange,
                 onToggleSheet = viewModel::onToggleSheet,
                 onSelectChapter = viewModel::onSelectChapter,
+                partControls = {
+                    if (uiState.canCutFile) {
+                        val firstPage = uiState.realTiles.firstOrNull()?.pageIndex ?: 0
+                        val currentPage = uiState.realTiles.getOrNull(currentStripIndex)?.pageIndex ?: firstPage
+                        ReaderPartControls(
+                            canStartHere = currentPage > firstPage,
+                            canJoinPrevious = firstPage > 0,
+                            onStartHere = { viewModel.onStartPartHere(currentStripIndex) },
+                            onJoinPrevious = { viewModel.onJoinWithPrevious(currentStripIndex) },
+                        )
+                    }
+                },
             )
         }
     }

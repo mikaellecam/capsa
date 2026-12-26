@@ -13,6 +13,10 @@ import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
+import app.capsa.core.model.cutPart
+import app.capsa.core.model.joinToPrevious
+import app.capsa.core.model.overallProgress
+import app.capsa.core.model.previousPartInFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,8 +25,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class WebtoonReaderViewModel(
     private val workId: String,
@@ -39,7 +43,13 @@ class WebtoonReaderViewModel(
 
     private var latestWork: Work? = null
     private var latestChapters: List<Chapter> = emptyList()
-    private var loadedArchivePath: String? = null
+    private var latestSources: List<WorkSource>? = null
+    private var areChaptersLoaded = false
+
+    /** Files are opened one after the other: a quick second tap must not close the file the first one is opening. */
+    private val fileMutex = Mutex()
+    private val openFile = OpenComicFile()
+    private var pendingStart = PartStart.SAVED
     private var lastInitializedChapterId: String? = null
 
     /** Null while the reader is off screen: time in the background or with the phone locked is not reading time. */
@@ -63,18 +73,23 @@ class WebtoonReaderViewModel(
                 if (work != null) {
                     highWaterProgress = maxOf(highWaterProgress, work.progressPercent)
                 }
-                recomputeDerivedState(forceScrollSync = false)
+                recomputeDerivedState()
             }
         }
         viewModelScope.launch {
             repository.observeChaptersForWork(workId).collect { chapters ->
                 latestChapters = chapters
+                areChaptersLoaded = true
+                // Volumes can be added or cut while one is open, so the open one is found again by its id.
+                val activeIndex = chapters.indexOfFirst { it.id == _uiState.value.activeChapterId }
+                if (activeIndex >= 0) _uiState.update { it.copy(activeChapterIndex = activeIndex) }
                 if (!autoResumeApplied && chapters.isNotEmpty()) {
                     autoResumeApplied = true
                     val resumeIdx = computeResumeChapterIndex(chapters)
                     _uiState.update { it.copy(activeChapterIndex = resumeIdx) }
                 }
-                recomputeDerivedState(forceScrollSync = false)
+                recomputeDerivedState()
+                openActivePart()
             }
         }
     }
@@ -82,7 +97,10 @@ class WebtoonReaderViewModel(
     private fun observeSources() {
         viewModelScope.launch {
             repository.observeSourcesForWork(workId).collect { sources ->
-                updateArchiveSource(sources)
+                maxWorkProgress =
+                    if (sources.firstOrNull()?.sourceType == SourceType.WEB) MAX_WEB_SERIES_PROGRESS else 1f
+                latestSources = sources
+                openActivePart()
             }
         }
     }
@@ -110,46 +128,43 @@ class WebtoonReaderViewModel(
         }
     }
 
-    private suspend fun updateArchiveSource(sources: List<WorkSource>) {
-        maxWorkProgress = if (sources.firstOrNull()?.sourceType == SourceType.WEB) MAX_WEB_SERIES_PROGRESS else 1f
-        val localFile: File? = ComicArchivePageSource.resolveLocalCbzFile(sources)
-        val path = localFile?.absolutePath
-        if (path == loadedArchivePath) return
-        loadedArchivePath = path
-
-        val opened = if (localFile != null) {
-            withContext(Dispatchers.IO) { ComicArchivePageSource.open(localFile) }
-        } else {
-            null
+    /** Shows the chapter at [index], once its file is open. Until then the current one stays on screen. */
+    private suspend fun openActivePart(index: Int? = null, start: PartStart = PartStart.SAVED) = fileMutex.withLock {
+        val sources = latestSources
+        if (sources == null || !areChaptersLoaded) return@withLock
+        val target = clampEpisodeIndex(index ?: _uiState.value.activeChapterIndex, latestChapters)
+        val chapterId = latestChapters.getOrNull(target)?.id
+        val previous = openFile.switchTo(sourceForPart(sources, latestChapters, latestChapters.getOrNull(target)))
+        if (index != null) {
+            pendingStart = start
+            lastInitializedChapterId = null
         }
-        val previous = _uiState.value.archiveSource
-        _uiState.update {
-            it.copy(
-                archiveSource = opened,
-                realTiles = opened?.webtoonTiles.orEmpty(),
-            )
-        }
+        // The list can change while a file opens, and the chapter with it.
+        val current = latestChapters.indexOfFirst { it.id == chapterId }.takeIf { it >= 0 } ?: target
+        _uiState.update { it.copy(activeChapterIndex = current, archiveSource = openFile.archive, isOpening = false) }
+        recomputeDerivedState()
         previous?.close()
-        recomputeDerivedState(forceScrollSync = false)
     }
 
-    private fun recomputeDerivedState(forceScrollSync: Boolean) {
+    private fun recomputeDerivedState() {
         val current = _uiState.value
         val clampedIndex = clampEpisodeIndex(current.activeChapterIndex, latestChapters)
         val activeChapter = latestChapters.getOrNull(clampedIndex)
         val nextChapter = latestChapters.getOrNull(clampedIndex + 1)
-        val realTiles = current.archiveSource?.webtoonTiles.orEmpty()
-        val stripCount = resolveStripCount(realTiles.size)
+        val pages = openFile.pagesOf(activeChapter, latestChapters)
+        val realTiles = openFile.archive?.webtoonTiles.orEmpty().filter { it.pageIndex in pages }
+        val stripCount = realTiles.size
 
         // The saved page can only be restored once the file is open and its length is known.
         val chapterChanged = stripCount > 0 && activeChapter?.id != lastInitializedChapterId
         val nextTargetStrip = if (chapterChanged) {
             lastInitializedChapterId = activeChapter?.id
-            resolveSavedStripIndex(activeChapter, stripCount)
+            val start = pendingStart
+            pendingStart = PartStart.SAVED
+            if (start == PartStart.SAVED) resolveSavedStripIndex(activeChapter, stripCount) else 0
         } else {
             current.targetStripIndex.coerceIn(0, (stripCount - 1).coerceAtLeast(0))
         }
-        val shouldSyncScroll = forceScrollSync || chapterChanged
 
         _uiState.update { state ->
             state.copy(
@@ -161,8 +176,9 @@ class WebtoonReaderViewModel(
                 activeChapterId = activeChapter?.id,
                 realTiles = realTiles,
                 stripCount = stripCount,
+                canCutFile = openFile.canCut(activeChapter),
                 targetStripIndex = nextTargetStrip,
-                scrollSyncToken = if (shouldSyncScroll) state.scrollSyncToken + 1 else state.scrollSyncToken,
+                scrollSyncToken = if (chapterChanged) state.scrollSyncToken + 1 else state.scrollSyncToken,
             )
         }
     }
@@ -190,7 +206,7 @@ class WebtoonReaderViewModel(
         val reachedEnd = episodeProgress >= 0.96f || currentStripNumber >= stripCount
         val chapter = latestChapters.getOrNull(state.activeChapterIndex)
         val overallFraction = if (latestChapters.isNotEmpty()) {
-            ((state.activeChapterIndex.toFloat() + episodeProgress) / latestChapters.size.toFloat())
+            overallProgress(latestChapters, state.activeChapterIndex, episodeProgress)
                 .coerceIn(0f, maxWorkProgress)
         } else {
             episodeProgress.coerceIn(0f, 1f)
@@ -264,9 +280,7 @@ class WebtoonReaderViewModel(
     }
 
     fun onSelectChapter(index: Int) {
-        val state = _uiState.value
-        if (index !in latestChapters.indices || index == state.activeChapterIndex) return
-        switchToEpisode(index)
+        if (index != _uiState.value.activeChapterIndex && index in latestChapters.indices) switchToEpisode(index)
     }
 
     fun onContinueNextEpisode(onNoNextChapter: () -> Unit) {
@@ -294,15 +308,53 @@ class WebtoonReaderViewModel(
     }
 
     private fun switchToEpisode(index: Int) {
-        lastInitializedChapterId = latestChapters.getOrNull(index)?.id
-        _uiState.update {
-            it.copy(
-                activeChapterIndex = index,
-                autoScrollPlaying = false,
-                targetStripIndex = 0,
-            )
+        onPauseAutoScroll()
+        // One that was finished is being read again.
+        val start = if (latestChapters[index].isRead) PartStart.BEGINNING else PartStart.SAVED
+        viewModelScope.launch { openActivePart(index, start) }
+    }
+
+    /** Starts a new volume at page [filePage] of the file, [positionsBefore] pages or strips into the open one. */
+    private fun cutActivePart(filePage: Int, positionsBefore: Int) {
+        val part = latestChapters.getOrNull(_uiState.value.activeChapterIndex)?.takeIf(openFile::canCut) ?: return
+        val pageCount = openFile.pagesOf(part, latestChapters).count()
+        val changed = cutPart(part, latestChapters, filePage, pageCount, positionsBefore)
+        val added = changed.getOrNull(1) ?: return
+        viewModelScope.launch {
+            repository.upsertChapters(changed)
+            showChangedParts(openId = added.id)
         }
-        recomputeDerivedState(forceScrollSync = true)
+    }
+
+    private suspend fun showChangedParts(openId: String) {
+        latestChapters = repository.getChaptersForWork(workId)
+        openActivePart(latestChapters.indexOfFirst { it.id == openId })
+    }
+
+    fun onStartPartHere(stripIndex: Int) {
+        val tiles = _uiState.value.realTiles
+        val page = tiles.getOrNull(stripIndex)?.pageIndex ?: return
+        cutActivePart(page, positionsBefore = tiles.count { it.pageIndex < page })
+    }
+
+    fun onJoinWithPrevious(stripIndex: Int) {
+        val state = _uiState.value
+        val part = latestChapters.getOrNull(state.activeChapterIndex)?.takeIf(openFile::canCut) ?: return
+        val previous = previousPartInFile(part, latestChapters) ?: return
+        val previousPages = openFile.pagesOf(previous, latestChapters)
+        val changed = joinToPrevious(
+            previous = previous.copy(pageCount = previousPages.count()),
+            part = part.copy(
+                pageCount = openFile.pagesOf(part, latestChapters).count(),
+                currentPage = stripIndex + 1,
+            ),
+            parts = latestChapters,
+            positionsInPrevious = openFile.archive?.webtoonTiles.orEmpty().count { it.pageIndex in previousPages },
+        )
+        viewModelScope.launch {
+            repository.joinParts(changed, removedId = part.id)
+            showChangedParts(openId = previous.id)
+        }
     }
 
     fun onScreenStarted() {
@@ -368,8 +420,6 @@ private fun clampEpisodeIndex(activeIndex: Int, chapters: List<Chapter>): Int {
         activeIndex.coerceAtLeast(0)
     }
 }
-
-private fun resolveStripCount(realTileCount: Int): Int = realTileCount.coerceAtLeast(0)
 
 private fun resolveSavedStripIndex(activeChapter: Chapter?, stripCount: Int): Int {
     val saved = activeChapter?.currentPage ?: 0

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import app.capsa.core.database.CapsaRepository
-import app.capsa.core.model.Chapter
 import app.capsa.core.model.FileFormat
 import app.capsa.core.model.FindingSeverity
 import app.capsa.core.model.MediaType
@@ -34,13 +33,24 @@ class LocalFileImporter(
         uri: Uri,
         repository: CapsaRepository,
         initialStatus: ReadingStatus = ReadingStatus.PLAN_TO_READ,
+    ): SecurityReport = importNamed(context, uri, repository, initialStatus, comicName = null)
+
+    /** [comicName] is what the folder says about a comic, when that is more than its own name does. */
+    private suspend fun importNamed(
+        context: Context,
+        uri: Uri,
+        repository: CapsaRepository,
+        initialStatus: ReadingStatus,
+        comicName: ParsedComicName?,
     ): SecurityReport = withContext(Dispatchers.IO) {
         importMutex.withLock {
             val startMs = System.currentTimeMillis()
             val displayName = LocalImportSupport.resolveDisplayName(context, uri)
             val workspace = prepareImportWorkspace(context, startMs)
             try {
-                importIntoLibrary(context, uri, displayName, workspace, repository, initialStatus, startMs)
+                importIntoLibrary(
+                    context, uri, displayName, comicName, workspace, repository, initialStatus, startMs,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -56,6 +66,7 @@ class LocalFileImporter(
         context: Context,
         uri: Uri,
         displayName: String,
+        comicName: ParsedComicName?,
         workspace: ImportWorkspace,
         repository: CapsaRepository,
         initialStatus: ReadingStatus,
@@ -80,7 +91,7 @@ class LocalFileImporter(
 
         val finalReport = gateReport.copy(outputFilePath = finalLibraryFile.absolutePath)
         val coverTargetFile = File(workspace.coversDir, "${workspace.workId}.jpg")
-        val extracted = extractMetadata(format, finalLibraryFile, displayName, coverTargetFile)
+        val extracted = extractMetadata(format, finalLibraryFile, displayName, coverTargetFile, comicName)
 
         val savedWorkId = persistWorkRecord(
             repository = repository,
@@ -102,17 +113,15 @@ class LocalFileImporter(
         repository: CapsaRepository,
     ): List<SecurityReport> = withContext(Dispatchers.IO) {
         val root = DocumentFile.fromTreeUri(context, treeUri) ?: return@withContext emptyList()
-        val discovered = mutableListOf<DocumentFile>()
-        collectSupportedFiles(root, discovered, depth = 0)
+        val files = mutableListOf<FolderFile>()
+        collectSupportedFiles(root, listOf(root.name.orEmpty()), files)
+        files.sortWith(compareBy(LocalImportSupport.naturalComparator) { it.path.joinToString("/") })
 
-        discovered
-            .sortedWith(compareBy(LocalImportSupport.naturalComparator) { it.name.orEmpty() })
-            // A whole folder in Next Reads would bury the books picked for it.
-            .map { doc -> importUri(context, doc.uri, repository, ReadingStatus.UNTRACKED) }
+        val comics = files.filter { it.isComic }
+        val comicNames = comics.zip(findSeriesOfFiles(comics.map { it.path })).toMap()
+        // A whole folder in Next Reads would bury the books picked for it.
+        files.map { importNamed(context, it.uri, repository, ReadingStatus.UNTRACKED, comicNames[it]) }
     }
-
-    internal fun parseComicFilename(fileName: String): ParsedComicFilename =
-        ComicPdfMetadataExtractor.parseComicFilename(fileName)
 
     /** Saves the cover found inside an already verified [libraryFile] and returns its path. */
     fun extractCover(context: Context, format: FileFormat, libraryFile: File, displayName: String): String? {
@@ -141,12 +150,14 @@ class LocalFileImporter(
         libraryFile: File,
         displayName: String,
         coverTargetFile: File,
+        comicName: ParsedComicName? = null,
     ): ExtractedMetadata = when (format) {
         FileFormat.EPUB -> EpubMetadataExtractor.extract(libraryFile, displayName, coverTargetFile)
         FileFormat.CBZ -> ComicPdfMetadataExtractor.extractCbz(
             cbzFile = libraryFile,
             displayName = displayName,
             coverTargetFile = coverTargetFile,
+            parsedName = comicName ?: ComicNames.parseFile(displayName),
         )
         FileFormat.PDF -> ComicPdfMetadataExtractor.extractPdf(
             pdfFile = libraryFile,
@@ -160,7 +171,7 @@ class LocalFileImporter(
         )
     }
 
-    /** Returns the id of the book the file went to: a new one, or a restored one that was waiting for it. */
+    /** Returns the id of the title the file went to: a new one, its series, or a restored one that was waiting for it. */
     private suspend fun persistWorkRecord(
         repository: CapsaRepository,
         initialStatus: ReadingStatus,
@@ -192,12 +203,16 @@ class LocalFileImporter(
             updatedAt = now,
         )
 
-        val chapters = buildChapters(workId, sourceId, extracted, now)
-        val restored = findWorkMissingItsFile(repository, work, chapters)
+        val chapters = extracted.toChapters(workId, sourceId, now)
+        val destination = if (format == FileFormat.CBZ) {
+            findDestination(repository, work, chapters, extracted.isNumbered)
+        } else {
+            findWorkMissingItsFile(repository, work, chapters)?.let { ComicDestination(it, emptyList()) }
+        }
 
         val source = WorkSource(
             id = sourceId,
-            workId = restored?.id ?: workId,
+            workId = destination?.work?.id ?: workId,
             sourceType = SourceType.LOCAL_FILE,
             displayName = displayName,
             uriOrRemoteId = uri.toString(),
@@ -210,49 +225,28 @@ class LocalFileImporter(
 
         // The work goes last: it is what makes the book visible, so a failed import leaves nothing in the library.
         repository.upsertSource(source)
-        if (restored == null) repository.upsertChapters(chapters)
-        repository.upsertWork(restored?.copy(coverLocalPath = work.coverLocalPath ?: restored.coverLocalPath) ?: work)
+        if (destination == null) {
+            repository.upsertChapters(chapters)
+            repository.upsertWork(work)
+        } else {
+            addToExisting(repository, destination, newCoverPath = work.coverLocalPath)
+        }
         return source.workId
     }
 
-    private fun buildChapters(
-        workId: String,
-        sourceId: String,
-        extracted: ExtractedMetadata,
-        now: Long,
-    ): List<Chapter> {
-        if (extracted.chapters.isNotEmpty()) {
-            return extracted.chapters.map { ch ->
-                Chapter(
-                    id = UuidV7.generate(now),
-                    workId = workId,
-                    sourceId = sourceId,
-                    number = ch.number,
-                    volume = ch.volume,
-                    title = ch.title,
-                    isRead = false,
-                    isDownloaded = true,
-                    pageCount = ch.pageCount,
-                    currentPage = 0,
-                    progressLocator = ch.locator,
-                    updatedAt = now,
-                )
-            }
-        }
-        return listOf(
-            Chapter(
-                id = UuidV7.generate(now),
-                workId = workId,
-                sourceId = sourceId,
-                number = extracted.chapterNumber ?: 1f,
-                volume = extracted.volumeNumber,
-                title = extracted.initialChapterLabel ?: extracted.title,
-                isRead = false,
-                isDownloaded = true,
-                pageCount = extracted.pageCount,
-                currentPage = 0,
-                updatedAt = now,
-            ),
+    private suspend fun addToExisting(
+        repository: CapsaRepository,
+        destination: ComicDestination,
+        newCoverPath: String?,
+    ) {
+        val work = destination.work
+        val before = repository.getChaptersForWork(work.id)
+        repository.upsertChapters(destination.parts)
+        val ownCover = work.coverLocalPath?.takeIf { File(it).isFile }
+        if (ownCover != null) newCoverPath?.let { File(it).delete() }
+        repository.upsertWork(
+            work.withPartsAdded(before, repository.getChaptersForWork(work.id))
+                .copy(coverLocalPath = ownCover ?: newCoverPath),
         )
     }
 
@@ -297,28 +291,21 @@ class LocalFileImporter(
         durationMs = System.currentTimeMillis() - startMs,
     )
 
-    private fun collectSupportedFiles(
-        dir: DocumentFile,
-        out: MutableList<DocumentFile>,
-        depth: Int,
-    ) {
-        if (depth > MAX_FOLDER_SCAN_DEPTH || out.size >= MAX_FOLDER_SCAN_FILES) return
+    private fun collectSupportedFiles(dir: DocumentFile, path: List<String>, out: MutableList<FolderFile>) {
+        if (path.size > MAX_FOLDER_SCAN_DEPTH + 1 || out.size >= MAX_FOLDER_SCAN_FILES) return
         val children = runCatching { dir.listFiles() }.getOrDefault(emptyArray())
-        for (child in children) {
-            if (out.size >= MAX_FOLDER_SCAN_FILES) break
+        children.mapNotNull { child -> child.name?.let { child to it } }.forEach { (child, name) ->
             if (child.isDirectory) {
-                collectSupportedFiles(child, out, depth + 1)
-            } else if (isSupportedDocument(child)) {
-                out.add(child)
+                collectSupportedFiles(child, path + name, out)
+            } else if (out.size < MAX_FOLDER_SCAN_FILES && extensionOf(name) in SUPPORTED_FOLDER_EXTENSIONS) {
+                out.add(FolderFile(child.uri, path + name))
             }
         }
     }
 
-    private fun isSupportedDocument(child: DocumentFile): Boolean {
-        if (!child.isFile) return false
-        val name = child.name?.lowercase(Locale.ROOT) ?: return false
-        val ext = name.substringAfterLast('.', missingDelimiterValue = "")
-        return ext in SUPPORTED_FOLDER_EXTENSIONS
+    /** [path] goes from the chosen folder to the file, both included. */
+    private class FolderFile(val uri: Uri, val path: List<String>) {
+        val isComic: Boolean get() = extensionOf(path.last()) in COMIC_EXTENSIONS
     }
 
     private data class ImportWorkspace(
@@ -335,8 +322,14 @@ class LocalFileImporter(
 
     companion object {
         private val importMutex = Mutex()
-        private val SUPPORTED_FOLDER_EXTENSIONS = setOf("epub", "cbz", "cbr", "cb7", "pdf")
+        private val COMIC_EXTENSIONS = setOf("cbz", "cbr", "cb7")
+        private val SUPPORTED_FOLDER_EXTENSIONS = COMIC_EXTENSIONS + setOf("epub", "pdf")
         private const val MAX_FOLDER_SCAN_DEPTH = 6
-        private const val MAX_FOLDER_SCAN_FILES = 500
+
+        /** A long series can have more than a thousand chapter files. */
+        private const val MAX_FOLDER_SCAN_FILES = 5_000
+
+        private fun extensionOf(name: String): String =
+            name.substringAfterLast('.', missingDelimiterValue = "").lowercase(Locale.ROOT)
     }
 }

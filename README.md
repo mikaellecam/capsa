@@ -8,6 +8,7 @@ A native Android reader for books, manga and webtoons. It keeps your library on 
 
 - **Books (EPUB, PDF):** paginated EPUB reading with themes, custom fonts, highlights, notes, offline dictionaries and translation. PDFs open in a page viewer with zoom.
 - **Manga (CBZ):** right-to-left or left-to-right pages, double-page spreads, zoom and margin cropping.
+- **Series:** a folder of volumes or chapters becomes one title. A single file holding several volumes is split automatically, or by hand.
 - **Webtoons (CBZ):** continuous vertical scrolling with auto-scroll, including very tall strips.
 - **Library:** nested collections, drag-and-drop organization, ratings, ranked lists and reading stats.
 - **Import checks:** each imported file is checked for disguised formats and unsafe archives. Scripts and trackers in EPUBs are stripped when displayed, and your original file is left as it was.

@@ -16,9 +16,11 @@ import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.security.PreImportSecurityGate
 import app.capsa.source.local.ComicArchiveConverter
+import app.capsa.source.local.ComicFileReader
 import app.capsa.source.local.EpubMetadataExtractor
 import app.capsa.source.local.LibraryFiles
 import app.capsa.source.local.LocalFileImporter
+import app.capsa.source.local.withPartsAdded
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,38 +83,7 @@ private suspend fun linkVerifiedFile(
     val finalFile = File(File(context.filesDir, "library"), "$sourceId.${fileExtensionFor(format)}")
     moveReplacing(tempFile, finalFile)
 
-    persistLinkedSource(
-        repository = repository,
-        work = work,
-        sourceId = sourceId,
-        displayName = displayName,
-        uri = uri,
-        format = format,
-        finalFile = finalFile,
-        gateReport = gateReport,
-        existingChapterCount = existingChapterCount,
-    )
-    if (work.coverLocalPath == null && work.coverRemoteUrl == null) {
-        LocalFileImporter().extractCover(context, format, finalFile, displayName)?.let { cover ->
-            repository.getWork(work.id)?.let { repository.upsertWork(it.copy(coverLocalPath = cover)) }
-        }
-    }
-    return gateReport.copy(outputFilePath = finalFile.absolutePath, workId = work.id)
-}
-
-private suspend fun persistLinkedSource(
-    repository: CapsaRepository,
-    work: Work,
-    sourceId: String,
-    displayName: String,
-    uri: Uri,
-    format: FileFormat,
-    finalFile: File,
-    gateReport: SecurityReport,
-    existingChapterCount: Int,
-) {
-    val now = System.currentTimeMillis()
-    val newSource = WorkSource(
+    val source = WorkSource(
         id = sourceId,
         workId = work.id,
         sourceType = SourceType.LOCAL_FILE,
@@ -122,22 +93,73 @@ private suspend fun persistLinkedSource(
         localCachePath = finalFile.absolutePath,
         securityStatus = gateReport.status,
         securitySummary = gateReport.summary,
-        updatedAt = now,
     )
-    repository.upsertSource(newSource)
-
-    if (existingChapterCount == 0) {
-        val chaptersToInsert = buildInitialChaptersForLinkedFile(
-            workId = work.id,
-            sourceId = sourceId,
-            displayName = displayName,
-            format = format,
-            finalFile = finalFile,
-            now = now,
-        )
-        repository.upsertChapters(chaptersToInsert)
+    val linkedReport = gateReport.copy(outputFilePath = finalFile.absolutePath, workId = work.id)
+    if (format == FileFormat.CBZ) {
+        return linkComic(context, repository, work, source, finalFile) ?: linkedReport
     }
+
+    repository.upsertSource(source)
+    if (existingChapterCount == 0) {
+        repository.upsertChapters(buildInitialChaptersForLinkedFile(work.id, sourceId, displayName, format, finalFile))
+    }
+    if (work.hasNoCover()) {
+        LocalFileImporter().extractCover(context, format, finalFile, displayName)?.let { cover ->
+            repository.getWork(work.id)?.let { repository.upsertWork(it.copy(coverLocalPath = cover)) }
+        }
+    }
+    return linkedReport
 }
+
+private fun Work.hasNoCover(): Boolean = coverLocalPath == null && coverRemoteUrl == null
+
+/** Adds the volumes or chapters of a comic. Returns a report only when the title has them already. */
+private suspend fun linkComic(
+    context: Context,
+    repository: CapsaRepository,
+    work: Work,
+    source: WorkSource,
+    file: File,
+): SecurityReport? {
+    val coversDir = File(context.filesDir, "covers").apply { mkdirs() }
+    val comic = ComicFileReader(file, source.displayName, File(coversDir, "${source.id}.jpg"))
+    val existing = repository.getChaptersForWork(work.id)
+    val sources = repository.getSourcesForWork(work.id)
+    // A series followed on a website has one chapter, the one being read: a file is only another way to read it.
+    val parts = if (sources.any { it.sourceType == SourceType.WEB }) {
+        emptyList()
+    } else {
+        comic.partsFor(work.id, source.id, source.displayName, existing, sources.mapTo(HashSet()) { it.id })
+    }
+    if (parts.isEmpty() && existing.size > 1) {
+        file.delete()
+        comic.coverPath?.let { File(it).delete() }
+        return alreadyInTitleReport(source, work)
+    }
+
+    repository.upsertSource(source)
+    repository.upsertChapters(parts)
+    repository.getWork(work.id)?.let { current ->
+        val cover = if (current.hasNoCover()) comic.coverPath else null
+        if (cover == null) comic.coverPath?.let { File(it).delete() }
+        repository.upsertWork(
+            current.withPartsAdded(existing, repository.getChaptersForWork(work.id))
+                .copy(coverLocalPath = cover ?: current.coverLocalPath),
+        )
+    }
+    return null
+}
+
+private fun alreadyInTitleReport(source: WorkSource, work: Work): SecurityReport = SecurityReport(
+    fileName = source.displayName,
+    detectedFormat = source.format,
+    status = source.securityStatus,
+    headline = "Already in this title",
+    summary = "${work.title} has this volume or chapter with a file of its own, so nothing was added. " +
+        "To replace that file, remove it first.",
+    workId = work.id,
+    isDuplicate = true,
+)
 
 private fun buildInitialChaptersForLinkedFile(
     workId: String,
@@ -145,8 +167,8 @@ private fun buildInitialChaptersForLinkedFile(
     displayName: String,
     format: FileFormat,
     finalFile: File,
-    now: Long,
 ): List<Chapter> {
+    val now = System.currentTimeMillis()
     if (format == FileFormat.EPUB) {
         val summaries = EpubMetadataExtractor.extractChapterSummaries(finalFile)
         if (summaries.isNotEmpty()) {
