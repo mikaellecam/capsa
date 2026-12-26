@@ -19,7 +19,7 @@ import java.util.UUID
 internal class LoadedWebChapter(
     val chapter: WebChapter,
     val comic: File,
-    val cover: File?,
+    val cover: File,
     val report: SecurityReport,
     val isStrip: Boolean,
     val pageCount: Int,
@@ -101,7 +101,7 @@ internal class WebSeriesStore(private val library: CapsaRepository) {
             (online.getWork(id) ?: Work(id = id, mediaType = loaded.mediaType, title = "")).copy(
                 mediaType = loaded.mediaType,
                 title = parseWebSeriesTitle(loaded.chapter.title).series.ifBlank { siteOf(loaded.chapter.url) },
-                coverLocalPath = loaded.cover?.absolutePath,
+                coverLocalPath = loaded.cover.absolutePath,
                 currentChapterLabel = loaded.label,
             ),
         )
@@ -119,11 +119,12 @@ internal class WebSeriesStore(private val library: CapsaRepository) {
         val chapter = online.getChaptersForWork(onlineId).firstOrNull() ?: return null
 
         val known = findKnownWork(title, match)
-        val base = known
-            ?: match?.toWork()
-            ?: Work(mediaType = read.mediaType, title = title).let { work ->
-                work.copy(coverLocalPath = read.coverLocalPath?.let { keepCover(File(it), coversDir, work.id) })
-            }
+        val details = known ?: match?.toWork() ?: Work(mediaType = read.mediaType, title = title)
+        val base = if (details.coverLocalPath == null && details.coverRemoteUrl == null) {
+            details.copy(coverLocalPath = read.coverLocalPath?.let { keepCover(File(it), coversDir, details.id) })
+        } else {
+            details
+        }
         val sourceId = known?.let { work -> webSourceOf(work.id)?.id } ?: UuidV7.generate()
         val oldChapter = known?.let { work ->
             library.getChaptersForWork(work.id).firstOrNull { it.sourceId == sourceId }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,11 @@ fun FollowSeriesScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
 
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+
+    // The row for keeping the title as it is stays in place otherwise, and hides the first results.
+    LaunchedEffect(uiState.results) { listState.scrollToItem(0) }
     LaunchedEffect(uiState.followed) {
         uiState.followed?.let(onFollowed)
     }
@@ -72,10 +79,14 @@ fun FollowSeriesScreen(
             onQueryChange = viewModel::onTitleChange,
             placeholder = "Series title",
             isLoading = uiState.isSearching,
-            onSearch = viewModel::search,
+            onSearch = {
+                focusManager.clearFocus()
+                viewModel.search()
+            },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.fillMaxSize(),
@@ -93,6 +104,7 @@ fun FollowSeriesScreen(
                         item.mediaType.shortBadge(),
                         item.year?.toString(),
                     ).joinToString(" · "),
+                    coverTitle = item.title,
                     coverLocalPath = null,
                     coverRemoteUrl = item.coverUrl,
                     onClick = { viewModel.follow(item) },
@@ -102,7 +114,8 @@ fun FollowSeriesScreen(
                 item(key = "as_is") {
                     SeriesChoiceRow(
                         title = if (uiState.results.isEmpty()) "Follow it anyway" else "None of these",
-                        details = "Saved as “${uiState.title.trim()}”, with the picture from the site",
+                        details = "Saved as “${uiState.title.trim()}”, with a picture from the site",
+                        coverTitle = uiState.title,
                         coverLocalPath = uiState.siteCover,
                         coverRemoteUrl = null,
                         onClick = { viewModel.follow(null) },
@@ -151,6 +164,7 @@ private fun FollowSeriesTopBar(chapterLabel: String, onBack: () -> Unit) {
 private fun SeriesChoiceRow(
     title: String,
     details: String,
+    coverTitle: String,
     coverLocalPath: String?,
     coverRemoteUrl: String?,
     onClick: () -> Unit,
@@ -169,7 +183,7 @@ private fun SeriesChoiceRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CapsaCoverArtwork(
-            title = title,
+            title = coverTitle,
             author = null,
             coverLocalPath = coverLocalPath,
             coverRemoteUrl = coverRemoteUrl,

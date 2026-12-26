@@ -137,14 +137,17 @@ internal class WebChapterLoader(
             val name = UUID.nameUUIDFromBytes(chapter.url.encodeToByteArray()).toString()
             val comic = File(folder, "$name.cbz")
             writeComic(pages, comic)
+            val cover = File(folder, "$name.jpg")
+            // Some sites name a picture that is not there.
+            if (chapter.cover.isEmpty() || !fetchImage(chapter.cover, chapter.url, userAgent, cover)) {
+                pages.first().copyTo(cover, overwrite = true)
+            }
             pagesDir.deleteRecursively()
             val report = PreImportSecurityGate().verify(comic, comic.name)
             if (report.status == SecurityStatus.REJECTED) {
                 comic.delete()
                 throw IOException(report.summary)
             }
-            val cover = File(folder, "$name.jpg")
-                .takeIf { chapter.cover.isNotEmpty() && fetchImage(chapter.cover, chapter.url, userAgent, it) }
             store.save(LoadedWebChapter(chapter, comic, cover, report, isStrip, pages.size), openedFor)
         }
 
