@@ -4,6 +4,25 @@ Local-first living checklist of completed work and upcoming tasks. See [SPEC.md]
 
 ---
 
+## Waiting on the maintainer
+Things only a person can decide or check. Noted on 2026-12-27.
+
+**On the phone**
+- [ ] Before updating: export a backup (profile settings → Data, Trackers & Backup), and note the page you are on in the EPUB you are reading
+- [ ] Connect the phone and install the current debug build (EPUB positions + series)
+- [ ] Reopen that EPUB: same page? Change the font size and back: still the same page?
+- [ ] Import a real manga folder: one title per series, volumes in the right order, and reading moves from one volume to the next
+- [ ] Import one big file with several volumes: split correctly, or easy to fix with "Volumes in this file"?
+
+**Decisions, before any server code** (section 13 of [the server spec](docs/server-spec.md))
+- [ ] Several accounts from the start? Assumed yes: adding them later would mean migrating everyone's data.
+- [ ] AGPL-3.0-or-later for the server? Assumed yes: anyone offering a modified version as a service must share their code.
+- [ ] Named "Capsa Server", in its own repository? Assumed yes.
+
+**Can go on without these:** joining titles imported separately, then file hashes (Step 0 of Milestone 3).
+
+---
+
 ## Milestone 1 — v0.1: Daily-Driver Local Reader
 
 ### Library & Organization
@@ -83,7 +102,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 
 - [x] Server specification: data model, API, build order
 - [x] Sync engine design: every action and conflict mapped, merge rules tested by simulation ([docs/sync-engine.md](docs/sync-engine.md))
-- [ ] Confirm the open decisions (section 13 of the spec)
+- [ ] Confirm the open decisions (listed at the top of this file)
 
 **Step 0 — Prepare Capsa**
 - [x] EPUB positions that do not depend on the screen or font size
