@@ -15,9 +15,11 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [ ] Import one big file with several volumes: split correctly, or easy to fix with "Volumes in this file"?
 
 **Decisions, before any server code** (section 13 of [the server spec](docs/server-spec.md))
-- [ ] Several accounts from the start? Assumed yes: adding them later would mean migrating everyone's data.
-- [ ] AGPL-3.0-or-later for the server? Assumed yes: anyone offering a modified version as a service must share their code.
-- [ ] Named "Capsa Server", in its own repository? Assumed yes.
+- [x] Several accounts from the start: yes. Capsa itself never needs one, and asks for nothing personal until the user creates one.
+- [x] AGPL-3.0-or-later for the server: yes
+- [x] In its own repository: yes
+- [ ] The server's name: "Capsa Server", or a Roman name of its own
+- [ ] A hosted version with a free tier, next to self-hosting: what it stores, and the legal side (needs a lawyer before launch)
 
 **Can go on without these:** joining titles imported separately, then file hashes (Step 0 of Milestone 3).
 

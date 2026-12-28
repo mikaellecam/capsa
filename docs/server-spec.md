@@ -394,11 +394,12 @@ Audiobooks, instant updates between open devices, an iOS app.
 
 - Files and titles are independent: a folder can be one series, and one file can hold many volumes.
 - A deleted title stays deleted, even if another device edits or reads it afterwards. It can be restored.
+- Several accounts are possible from the start.
+- Capsa works fully without an account, and asks for no name, email or other personal detail until the user chooses to create one. Someone who has used Capsa alone for years and someone who starts with an account end up with the same thing: creating an account sends the existing library to it, and nothing on the device is lost or reset.
+- Licence: AGPL-3.0-or-later for the server. Capsa stays GPL-3.0-or-later.
+- The server has its own repository.
 
-**To confirm.** The spec assumes the first column.
+**Open**
 
-| Assumed | Alternative |
-|---|---|
-| Several accounts are possible from the start, with one in use | A single account for good |
-| Licence: AGPL-3.0-or-later for the server, so hosted versions stay open. Capsa stays GPL-3.0-or-later. | GPL-3.0-or-later for both |
-| Name: Capsa Server, in its own repository | A folder in the Capsa repository |
+- Name: Capsa Server is a working name.
+- A hosted version with a free tier, next to self-hosting. This document covers self-hosting only: section 1 rules out public sign-up and exposure to the internet, and a hosted version would need both.
