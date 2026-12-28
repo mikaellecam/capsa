@@ -19,7 +19,8 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [x] AGPL-3.0-or-later for the server: yes
 - [x] In its own repository: yes
 - [ ] The server's name: "Capsa Server", or a Roman name of its own
-- [ ] A hosted version with a free tier, next to self-hosting: what it stores, and the legal side (needs a lawyer before launch)
+- [x] Self-hosting and a free hosted version come first. Paid plans are decided later.
+- [ ] Free hosted version: whether it stores any files, and the legal side (needs a lawyer before launch)
 
 **Can go on without these:** joining titles imported separately, then file hashes (Step 0 of Milestone 3).
 

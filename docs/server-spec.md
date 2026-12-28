@@ -396,10 +396,13 @@ Audiobooks, instant updates between open devices, an iOS app.
 - A deleted title stays deleted, even if another device edits or reads it afterwards. It can be restored.
 - Several accounts are possible from the start.
 - Capsa works fully without an account, and asks for no name, email or other personal detail until the user chooses to create one. Someone who has used Capsa alone for years and someone who starts with an account end up with the same thing: creating an account sends the existing library to it, and nothing on the device is lost or reset.
+- Joining an account that already has data combines both libraries, after showing the counts. Signing out or deleting the account leaves the library on the device.
+- A self-hosted account needs only a username and a password. A hosted one also needs an email address, to recover the account.
+- Self-hosting and a free hosted version come first. Paid plans are decided later.
 - Licence: AGPL-3.0-or-later for the server. Capsa stays GPL-3.0-or-later.
 - The server has its own repository.
 
 **Open**
 
 - Name: Capsa Server is a working name.
-- A hosted version with a free tier, next to self-hosting. This document covers self-hosting only: section 1 rules out public sign-up and exposure to the internet, and a hosted version would need both.
+- Whether the free hosted version stores any files. This document covers self-hosting only: section 1 rules out public sign-up and exposure to the internet, and a hosted version would need both.
