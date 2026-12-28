@@ -118,6 +118,11 @@ data class WorkSource(
     val uriOrRemoteId: String,
     val format: FileFormat,
     val localCachePath: String? = null,
+    /**
+     * SHA-256 of the file as it was received, in lowercase hex. A comic converted to CBZ keeps the hash of the original.
+     * Null for a website, and for a comic converted before hashes were recorded.
+     */
+    val contentHash: String? = null,
     val securityStatus: SecurityStatus = SecurityStatus.UNVERIFIED,
     val securitySummary: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),

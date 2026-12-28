@@ -23,6 +23,9 @@ interface StoredFileRepository {
     /** Sources with a stored file whose work is still in the library. Cached web chapters are not stored files. */
     suspend fun getLiveFileSources(): List<WorkSource>
 
+    /** Records the hash of a source that has none yet. */
+    suspend fun setMissingContentHash(sourceId: String, contentHash: String)
+
     /** The website sources of every followed series. */
     suspend fun getLiveWebSources(): List<WorkSource>
 
@@ -52,6 +55,9 @@ internal class RoomStoredFileRepository(
 
     override suspend fun getLiveFileSources(): List<WorkSource> =
         sourceDao.getLiveFileSources().map { it.toDomain() }
+
+    override suspend fun setMissingContentHash(sourceId: String, contentHash: String) =
+        sourceDao.setMissingContentHash(sourceId, contentHash)
 
     override suspend fun getLiveWebSources(): List<WorkSource> =
         sourceDao.getLiveWebSources().map { it.toDomain() }

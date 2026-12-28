@@ -1,15 +1,21 @@
 package app.capsa.source.local
 
 import android.content.Context
+import android.util.Log
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.FileFormat
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.WorkSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.DataInputStream
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.Locale
 
 /** Names the files a folder import refused, so they can be found again; null when there are none. */
 fun blockedFilesLabel(reports: List<SecurityReport>): String? {
@@ -52,6 +58,40 @@ object LibraryFiles {
     fun findIdentical(file: File, sources: List<WorkSource>): WorkSource? = sources.firstOrNull { source ->
         val stored = source.localCachePath?.let(::File)
         stored != null && stored.length() == file.length() && stored.isFile && hasSameBytes(stored, file)
+    }
+
+    /** SHA-256 in lowercase hex. */
+    fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val chunk = ByteArray(COMPARE_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(chunk)
+                if (read < 0) break
+                digest.update(chunk, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+    }
+
+    /** Hashes the files imported before hashes were recorded. Once that is done, it finds nothing left to read. */
+    suspend fun fillMissingHashes(repository: CapsaRepository) = withContext(Dispatchers.IO) {
+        repository.getLiveFileSources().filter { it.contentHash == null }.forEach { source ->
+            ensureActive()
+            hashOfOriginal(source)?.let { repository.setMissingContentHash(source.id, it) }
+        }
+    }
+
+    /** Null when the original can't be read: a converted comic no longer has its CBR or CB7 file. */
+    internal fun hashOfOriginal(source: WorkSource): String? {
+        val stored = source.localCachePath?.let(::File)?.takeIf { it.isFile } ?: return null
+        return try {
+            if (source.format == FileFormat.CBZ && CbzRepacker.isRepacked(stored)) null else sha256(stored)
+        } catch (e: IOException) {
+            // Most likely deleted in the meantime. If not, the next start tries again.
+            Log.w("LibraryFiles", "Could not hash the file of source ${source.id}", e)
+            null
+        }
     }
 
     fun duplicateReport(displayName: String, existing: WorkSource, startMs: Long): SecurityReport = SecurityReport(

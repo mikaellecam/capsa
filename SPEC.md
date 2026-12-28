@@ -125,6 +125,7 @@ WorkSource (0..N readable sources linked to a Work)
 ├── uriOrRemoteId: String
 ├── format: EPUB | CBZ | CBR | PDF | STREAM
 ├── localCachePath: String? (null if streamed or remote-only)
+├── contentHash: String? (SHA-256 of the file as received, before any CBR/CB7 conversion)
 ├── securityStatus: VERIFIED | SANITIZED | UNVERIFIED
 └── updatedAt, deletedAt
 

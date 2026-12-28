@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CollectionEntryEntity::class,
         ReadingSessionEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class CapsaDatabase : RoomDatabase() {
@@ -57,13 +57,19 @@ abstract class CapsaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE work_sources ADD COLUMN contentHash TEXT DEFAULT NULL")
+            }
+        }
+
         fun create(context: Context): CapsaDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 CapsaDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
 
         /** Same tables, never written to disk. */

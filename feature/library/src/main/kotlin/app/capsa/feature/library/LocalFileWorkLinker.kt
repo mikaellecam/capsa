@@ -70,9 +70,11 @@ private suspend fun linkVerifiedFile(
 ): SecurityReport {
     if (copyUriBytes(context, uri, tempFile) <= 0L) return buildUnreadableUriReport(displayName, startMs)
 
+    val contentHash = LibraryFiles.sha256(tempFile)
     ComicArchiveConverter.convertInPlace(tempFile, displayName, startMs)?.let { return it }
 
     LibraryFiles.findIdentical(tempFile, repository.getSourcesForWork(work.id))?.let { existing ->
+        repository.setMissingContentHash(existing.id, contentHash)
         return LibraryFiles.duplicateReport(displayName, existing, startMs)
     }
 
@@ -91,6 +93,7 @@ private suspend fun linkVerifiedFile(
         uriOrRemoteId = uri.toString(),
         format = format,
         localCachePath = finalFile.absolutePath,
+        contentHash = contentHash,
         securityStatus = gateReport.status,
         securitySummary = gateReport.summary,
     )

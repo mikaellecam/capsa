@@ -133,7 +133,7 @@ Capsa's tables stay as they are, with these additions:
 | Change | Why |
 |---|---|
 | `SourceType.CAPSA_SERVER`, with the file id in `uriOrRemoteId` | A source that streams or downloads |
-| `WorkSource.contentHash`: SHA-256 of the file as received, before any CBR/CB7 conversion | Recognise the same file on two devices |
+| `WorkSource.contentHash` (done): SHA-256 of the file as received, before any CBR/CB7 conversion | Recognise the same file on two devices |
 | `Work.coverHash` | Point to a cover stored on the server |
 | `Chapter.firstPage` (done) | Several volumes in one file. `currentPage` counts from there, so the page in the file is `firstPage` + `currentPage`. |
 | `Chapter.deletedAt` (done) | Joining two parts removes one |
@@ -339,7 +339,7 @@ Useful even without a server.
 - [x] Series made of several files: import, linking by hand, and reading from one file to the next
 - [x] Several volumes in one file: detection, and splitting by hand
 - [ ] Join titles imported separately, move a file to another title, and read the outline of a PDF
-- [ ] `contentHash` on sources, filled in for books already imported
+- [x] `contentHash` on sources, filled in for books already imported. A comic converted from CBR or CB7 before this has none until its file is imported again.
 - [ ] Text around new highlights
 
 ### Step 1 — Manga on the server

@@ -5,7 +5,12 @@ import app.capsa.core.database.CapsaDatabase
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.database.ThemePreferencesStore
 import app.capsa.core.security.PreImportSecurityGate
+import app.capsa.source.local.LibraryFiles
 import app.capsa.source.local.LocalFileImporter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
@@ -17,6 +22,8 @@ class CapsaApplication : Application() {
             androidContext(this@CapsaApplication)
             modules(capsaAppModule)
         }
+        val repository: CapsaRepository by inject()
+        CoroutineScope(SupervisorJob()).launch { LibraryFiles.fillMissingHashes(repository) }
     }
 }
 

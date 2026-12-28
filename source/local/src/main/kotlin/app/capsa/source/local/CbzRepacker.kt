@@ -6,7 +6,9 @@ import java.io.File
 import java.io.InputStream
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
+import kotlin.math.abs
 
 internal const val HEADER_BYTES = 32
 
@@ -56,8 +58,17 @@ internal class CbzRepacker(
         if (totalBytes > maxBytes) throw OversizedComicException()
     }
 
-    private companion object {
-        const val FIXED_TIME_MS = 1_000_000_000_000L
+    companion object {
+        private const val FIXED_TIME_MS = 1_000_000_000_000L
+
+        /** Zip dates have no time zone, so the date shifts when the phone travels. */
+        private const val MAX_ZONE_SHIFT_MS = 26 * 60 * 60 * 1000L
+
+        /** Whether [cbz] was converted from another archive, going by the date given to its pages. */
+        fun isRepacked(cbz: File): Boolean = ZipFile(cbz).use { zip ->
+            val first = zip.entries().asSequence().firstOrNull()
+            first != null && abs(first.time - FIXED_TIME_MS) <= MAX_ZONE_SHIFT_MS
+        }
     }
 }
 

@@ -56,6 +56,7 @@ data class WorkSourceEntity(
     val uriOrRemoteId: String,
     val format: String,
     val localCachePath: String?,
+    val contentHash: String?,
     val securityStatus: String,
     val securitySummary: String?,
     val updatedAt: Long,

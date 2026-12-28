@@ -21,7 +21,7 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [x] Named "Capsa Server". A name of its own can wait until it is useful to other apps.
 - [x] Self-hosting and a free hosted version come first. Paid plans are decided later.
 
-**Can go on without these:** joining titles imported separately, then file hashes (Step 0 of Milestone 3).
+**Can go on without these:** the shared position format, then joining titles imported separately (Step 0 of Milestone 3).
 
 ---
 
@@ -113,7 +113,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [x] Several volumes in one file: detected automatically, or split by hand in the reader
 - [ ] Join titles that were imported separately, and move a file to another title
 - [ ] Volumes of a comic PDF, from its outline
-- [ ] A content hash on every imported file
+- [x] A content hash on every imported file, filled in for books already in the library
 - [ ] Store the text around new highlights, so a repeated phrase is not ambiguous
 
 **Step 1 — Manga on the server**

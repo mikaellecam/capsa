@@ -166,6 +166,10 @@ interface WorkSourceDao {
     )
     suspend fun getRemovedFilePaths(): List<String>
 
+    /** Leaves `updatedAt` alone: the hash is not an edit, and the preferred source is the one updated last. */
+    @Query("UPDATE work_sources SET contentHash = :contentHash WHERE id = :sourceId AND contentHash IS NULL")
+    suspend fun setMissingContentHash(sourceId: String, contentHash: String)
+
     @Query("SELECT * FROM work_sources")
     suspend fun getAllSourcesIncludingDeleted(): List<WorkSourceEntity>
 

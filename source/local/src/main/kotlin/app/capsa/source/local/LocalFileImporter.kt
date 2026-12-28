@@ -75,9 +75,11 @@ class LocalFileImporter(
         val copiedBytes = LocalImportSupport.copyUriToFile(context, uri, workspace.tempFile)
         if (copiedBytes <= 0L) return buildUnreadableReport(displayName, startMs)
 
+        val contentHash = LibraryFiles.sha256(workspace.tempFile)
         ComicArchiveConverter.convertInPlace(workspace.tempFile, displayName, startMs)?.let { return it }
 
         LibraryFiles.findIdentical(workspace.tempFile, repository.getLiveFileSources())?.let { existing ->
+            repository.setMissingContentHash(existing.id, contentHash)
             return LibraryFiles.duplicateReport(displayName, existing, startMs)
         }
 
@@ -100,7 +102,7 @@ class LocalFileImporter(
             uri = uri,
             displayName = displayName,
             format = format,
-            finalLibraryFile = finalLibraryFile,
+            contentHash = contentHash,
             finalReport = finalReport,
             extracted = extracted,
         )
@@ -179,7 +181,7 @@ class LocalFileImporter(
         uri: Uri,
         displayName: String,
         format: FileFormat,
-        finalLibraryFile: File,
+        contentHash: String,
         finalReport: SecurityReport,
         extracted: ExtractedMetadata,
     ): String {
@@ -217,7 +219,8 @@ class LocalFileImporter(
             displayName = displayName,
             uriOrRemoteId = uri.toString(),
             format = format,
-            localCachePath = finalLibraryFile.absolutePath,
+            localCachePath = finalReport.outputFilePath,
+            contentHash = contentHash,
             securityStatus = finalReport.status,
             securitySummary = finalReport.summary,
             updatedAt = now,
