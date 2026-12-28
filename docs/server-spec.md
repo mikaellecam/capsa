@@ -401,8 +401,23 @@ Audiobooks, instant updates between open devices, an iOS app.
 - Self-hosting and a free hosted version come first. Paid plans are decided later.
 - Licence: AGPL-3.0-or-later for the server. Capsa stays GPL-3.0-or-later.
 - The server has its own repository.
+- Name: Capsa Server. It can get a name of its own if it becomes useful well beyond Capsa.
 
-**Open**
+---
 
-- Name: Capsa Server is a working name.
-- Whether the free hosted version stores any files. This document covers self-hosting only: section 1 rules out public sign-up and exposure to the internet, and a hosted version would need both.
+## 14. Free hosted version: questions for later
+
+Noted on 2026-12-29. Nothing here is decided, and none of it blocks the self-hosted server. The rest of this document covers self-hosting only: section 1 rules out public sign-up and exposure to the internet, and a hosted version needs both.
+
+| Question | Suggestion |
+|---|---|
+| Does it store files? | Without them, another device must get the file from its original source or import it by hand. Launch with sync only, then add a small private allowance per account, such as 1 GB. |
+| How do self-hosted, free and paid differ? | Same program, with one setting: the storage allowance per account. Unlimited by default when self-hosted. |
+| What happens when the allowance is full? | Progress keeps syncing. Only new uploads stop. |
+| What about abandoned accounts? | Warn by email, then delete the files after a long inactivity |
+| Can the host see users' files? | Technically yes, because the server makes covers and streams pages. Say so clearly. |
+| Can users share files with each other? | No: it sharply raises the legal risk |
+| Who is legally responsible? | Probably a company rather than a person. Ask a lawyer. |
+| What does the law require? | To check with a lawyer before launch: reports and takedowns, repeat infringers, private copying, and GDPR, including export and deletion |
+| Can users move between hosted and self-hosted? | Yes, in both directions, with everything they have |
+| Can closed features be added later? | Only if outside contributors have signed an agreement. Decide before accepting outside code. |

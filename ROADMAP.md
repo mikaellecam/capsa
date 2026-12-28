@@ -18,9 +18,8 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [x] Several accounts from the start: yes. Capsa itself never needs one, and asks for nothing personal until the user creates one.
 - [x] AGPL-3.0-or-later for the server: yes
 - [x] In its own repository: yes
-- [ ] The server's name: "Capsa Server", or a Roman name of its own
+- [x] Named "Capsa Server". A name of its own can wait until it is useful to other apps.
 - [x] Self-hosting and a free hosted version come first. Paid plans are decided later.
-- [ ] Free hosted version: whether it stores any files, and the legal side (needs a lawyer before launch)
 
 **Can go on without these:** joining titles imported separately, then file hashes (Step 0 of Milestone 3).
 
@@ -105,7 +104,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 
 - [x] Server specification: data model, API, build order
 - [x] Sync engine design: every action and conflict mapped, merge rules tested by simulation ([docs/sync-engine.md](docs/sync-engine.md))
-- [ ] Confirm the open decisions (listed at the top of this file)
+- [x] Confirm the open decisions (listed at the top of this file)
 
 **Step 0 — Prepare Capsa**
 - [x] EPUB positions that do not depend on the screen or font size
@@ -132,6 +131,9 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 **Step 3 — Web dashboard**
 - [ ] Upload, organise, metadata and cover editing, duplicates, stats, accounts and devices
 - [ ] OPDS catalog and KOReader progress sync, for other apps and e-readers
+
+**Later — Free hosted version**
+- [ ] Answer the open questions in [the server spec](docs/server-spec.md), section 14, including legal advice
 
 ---
 
