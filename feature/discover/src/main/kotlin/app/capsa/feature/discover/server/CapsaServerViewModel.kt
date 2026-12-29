@@ -11,6 +11,7 @@ import app.capsa.core.model.MediaType
 import app.capsa.core.model.SecurityReport
 import app.capsa.source.server.CapsaServerClient
 import app.capsa.source.server.NotPairedException
+import app.capsa.source.server.PasswordChangeNeededException
 import app.capsa.source.server.ServerException
 import app.capsa.source.server.ServerFile
 import app.capsa.source.server.ServerPart
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 
 internal data class ServerProblem(val message: String, val isNotPaired: Boolean)
 
@@ -34,6 +36,10 @@ internal data class CapsaServerUiState(
     val lastAddress: String = "",
     val isConnecting: Boolean = false,
     val connectMessage: String? = null,
+    /** The password was right, but only for the first time. */
+    val needsNewPassword: Boolean = false,
+    /** From a scanned QR code, until the user has decided. */
+    val invitation: ServerInvitation? = null,
 
     val query: String = "",
     /** Null for everything. */
@@ -95,6 +101,7 @@ internal class CapsaServerViewModel(
                         server = server,
                         lastAddress = it.server?.url ?: it.lastAddress,
                         connectMessage = it.connectMessage.takeIf { server == null },
+                        invitation = it.invitation,
                     )
                 }
                 loadMore()
@@ -102,7 +109,21 @@ internal class CapsaServerViewModel(
         }
     }
 
-    fun connect(address: String, code: String) {
+    fun signIn(address: String, username: String, password: String, newPassword: String?) =
+        connect(address) { CapsaServerClient.login(it, username.trim(), password, newPassword, Build.MODEL) }
+
+    /** Asks first: a link can come from anywhere. */
+    fun onInvitation(invitation: ServerInvitation) = _uiState.update { it.copy(invitation = invitation) }
+
+    fun declineInvitation() = _uiState.update { it.copy(invitation = null) }
+
+    fun acceptInvitation() {
+        val invitation = _uiState.value.invitation ?: return
+        _uiState.update { it.copy(invitation = null, lastAddress = invitation.address) }
+        connect(invitation.address) { CapsaServerClient.pair(it, invitation.code, Build.MODEL) }
+    }
+
+    private fun connect(address: String, exchange: suspend (HttpUrl) -> CapsaServer) {
         val url = CapsaServerClient.parseAddress(address)
         if (url == null) {
             _uiState.update { it.copy(connectMessage = "Enter an address such as 192.168.1.10") }
@@ -112,12 +133,13 @@ internal class CapsaServerViewModel(
         _uiState.update { it.copy(isConnecting = true, connectMessage = null) }
         connectJob = viewModelScope.launch {
             try {
-                val server = CapsaServerClient.pair(url, code.trim(), Build.MODEL)
-                repository.preferencesStore.setCapsaServer(server)
+                repository.preferencesStore.setCapsaServer(exchange(url))
                 sync.start()
             } catch (e: UnreachableException) {
                 val hint = if ("://" in address) "" else " If it uses https, start the address with https://"
                 _uiState.update { it.copy(connectMessage = e.message + hint) }
+            } catch (e: PasswordChangeNeededException) {
+                _uiState.update { it.copy(connectMessage = e.message, needsNewPassword = true) }
             } catch (e: ServerException) {
                 _uiState.update { it.copy(connectMessage = e.message) }
             }

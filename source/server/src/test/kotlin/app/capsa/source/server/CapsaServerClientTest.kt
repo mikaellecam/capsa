@@ -95,6 +95,25 @@ class CapsaServerClientTest {
     }
 
     @Test
+    fun `signs in with a password`() {
+        val paired = """{"deviceId":"d1","token":"secret","accountName":"Ana"}"""
+        val about = "GET /api/v1/server" to (200 to """{"name":"Capsa Server","epoch":"e"}""")
+        withServer(mapOf(about, "POST /api/v1/login" to (200 to paired))) { home ->
+            val address = CapsaServerClient.parseAddress(home)!!
+            val server = CapsaServerClient.login(address, "ana", "first", "my \"own\"", "Phone")
+            assertEquals(CapsaServer(home, "Ana", "d1", "secret"), server)
+            val sent = """{"username":"ana","password":"first","newPassword":"my \"own\"","deviceName":"Phone"}"""
+            assertTrue(requests.last(), requests.last().endsWith(sent))
+        }
+        withServer(mapOf(about, "POST /api/v1/login" to (403 to """{"code":"password_change_needed"}"""))) { home ->
+            val address = CapsaServerClient.parseAddress(home)!!
+            assertThrows(PasswordChangeNeededException::class.java) {
+                runBlocking { CapsaServerClient.login(address, "ana", "first", null, "Phone") }
+            }
+        }
+    }
+
+    @Test
     fun `syncs and adds titles`() {
         val answers = mapOf(
             "POST /api/v1/titles/t1/add" to (204 to ""),

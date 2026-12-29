@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -65,6 +66,7 @@ import app.capsa.feature.discover.SourcesPluginsScreen
 import app.capsa.feature.discover.opds.OpdsScreen
 import app.capsa.feature.discover.server.CapsaServerScreen
 import app.capsa.feature.discover.server.ServerDownloads
+import app.capsa.feature.discover.server.ServerInvitation
 import app.capsa.feature.discover.server.ServerSync
 import app.capsa.feature.library.LibraryScreen
 import app.capsa.feature.library.WorkDetailsScreen
@@ -128,6 +130,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val incomingImportReport by incomingImports.report.collectAsStateWithLifecycle()
+            val invitation by incomingImports.invitation.collectAsStateWithLifecycle()
 
             CapsaTheme(preferences = themePrefs) {
                 CompositionLocalProvider(LocalVolumeKeyInterceptor provides volumeKeyInterceptor) {
@@ -144,6 +147,8 @@ class MainActivity : ComponentActivity() {
                             keepOnDevice = remember { serverDownloads.toActions() },
                             incomingImportReport = incomingImportReport,
                             onDismissImportReport = incomingImports::dismissReport,
+                            invitation = invitation,
+                            onInvitationShown = incomingImports::onInvitationShown,
                         )
                     }
                 }
@@ -192,8 +197,15 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW) {
-            intent.data?.let(incomingImports::importFile)
+            intent.data?.let(incomingImports::open)
         }
+    }
+}
+
+@Composable
+private fun OpenServerForInvitation(invitation: ServerInvitation?, navController: NavHostController) {
+    LaunchedEffect(invitation) {
+        if (invitation != null) navController.navigate(CapsaRoutes.CAPSA_SERVER) { launchSingleTop = true }
     }
 }
 
@@ -204,6 +216,8 @@ private fun CapsaAppRoot(
     keepOnDevice: KeepOnDevice,
     incomingImportReport: SecurityReport?,
     onDismissImportReport: () -> Unit,
+    invitation: ServerInvitation?,
+    onInvitationShown: () -> Unit,
 ) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
@@ -223,6 +237,8 @@ private fun CapsaAppRoot(
             BookReaderPreloader.prewarmContinueBook(appContext, repository)
         }
     }
+
+    OpenServerForInvitation(invitation, navController)
 
     fun openReader(workId: String, mediaType: MediaType, chapterIndex: Int = -1) {
         val route = when (mediaType) {
@@ -482,6 +498,8 @@ private fun CapsaAppRoot(
                         sync = serverSync,
                         onBack = { navController.popBackStack() },
                         onRead = ::openReader,
+                        invitation = invitation,
+                        onInvitationShown = onInvitationShown,
                     )
                 }
 

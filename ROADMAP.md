@@ -122,7 +122,9 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [x] Server: Docker image and compose file, built from the source (amd64 tested)
 - [ ] Server: check a real CBR
 - [ ] Server: set by hand where each volume of a file starts
-- [x] Capsa: connect with a code, browse and search the server's titles
+- [x] Server: accounts with an admin, and web pages for the first setup, sign-in, devices, users and library scans
+- [x] Server: a command line that can do the same, with JSON for scripts and AI agents
+- [x] Capsa: sign in with username and password, or scan the QR code of the server; browse and search the server's titles
 - [x] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
 - [x] Capsa: add a comic on the server to the library
 - [x] Progress sync for comics on the server: position, percent, status and rating, with an offer to go where another device stopped
@@ -137,7 +139,8 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [ ] Replace the "Serverless sync" rows on the profile page (WebDAV, S3, Syncthing), which are not built
 
 **Step 3 — Web dashboard**
-- [ ] Upload, organise, metadata and cover editing, duplicates, stats, accounts and devices
+- [ ] Upload, organise, metadata and cover editing, duplicates, stats
+- [ ] Sign in with OpenID Connect
 - [ ] OPDS catalog and KOReader progress sync, for other apps and e-readers
 
 **Later — Free hosted version**

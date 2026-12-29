@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.MediaType
 import app.capsa.feature.discover.SourcesPluginsTopHeader
 import coil3.SingletonImageLoader
@@ -41,6 +42,8 @@ fun CapsaServerScreen(
     sync: ServerSync,
     onBack: () -> Unit,
     onRead: (workId: String, mediaType: MediaType, chapterIndex: Int) -> Unit,
+    invitation: ServerInvitation? = null,
+    onInvitationShown: () -> Unit = {},
 ) {
     val viewModel: CapsaServerViewModel = viewModel(factory = CapsaServerViewModel.factory(repository, sync))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,6 +56,12 @@ fun CapsaServerScreen(
         val target = uiState.readerTarget ?: return@LaunchedEffect
         viewModel.onReaderOpened()
         onRead(target.workId, target.mediaType, target.chapterIndex)
+    }
+
+    LaunchedEffect(invitation) {
+        if (invitation == null) return@LaunchedEffect
+        viewModel.onInvitation(invitation)
+        onInvitationShown()
     }
 
     BackHandler(enabled = openTitle != null) { viewModel.closeTitle() }
@@ -79,7 +88,7 @@ fun CapsaServerScreen(
 
         val client = viewModel.client
         if (uiState.isReady && uiState.server == null) {
-            ConnectServerForm(uiState = uiState, onConnect = viewModel::connect)
+            ConnectServerForm(uiState = uiState, onConnect = viewModel::signIn)
         } else if (client != null) {
             val context = LocalContext.current
             // Covers need this device's key, so the app's usual image loader can't fetch them.
@@ -120,6 +129,10 @@ fun CapsaServerScreen(
         }
     }
 
+    uiState.invitation?.takeIf { uiState.isReady }?.let {
+        InvitationDialog(it, uiState.server, viewModel::acceptInvitation, viewModel::declineInvitation)
+    }
+
     if (isDisconnecting) {
         DisconnectDialog(
             onConfirm = {
@@ -132,6 +145,35 @@ fun CapsaServerScreen(
 }
 
 @Composable
+private fun InvitationDialog(
+    invitation: ServerInvitation,
+    current: CapsaServer?,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    val colors = LocalCapsaColors.current
+    val text = if (current == null) {
+        "Only connect if you made this QR code yourself, on ${invitation.address}"
+    } else {
+        "This device is connected to ${current.url} as ${current.accountName}. Disconnect it first, then scan again."
+    }
+    AlertDialog(
+        onDismissRequest = onDecline,
+        containerColor = colors.surface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.muted,
+        title = { Text(if (current == null) "Connect to this server?" else "Already connected") },
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = if (current == null) onAccept else onDecline) {
+                Text(if (current == null) "Connect" else "OK")
+            }
+        },
+        dismissButton = { if (current == null) TextButton(onClick = onDecline) { Text("Cancel") } },
+    )
+}
+
+@Composable
 private fun DisconnectDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val colors = LocalCapsaColors.current
     AlertDialog(
@@ -140,7 +182,7 @@ private fun DisconnectDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         titleContentColor = colors.onSurface,
         textContentColor = colors.muted,
         title = { Text("Disconnect from your server?") },
-        text = { Text("Your library stays on this device. Connecting again takes a new code from the server.") },
+        text = { Text("Your library stays on this device. To connect again, you sign in again.") },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Disconnect") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

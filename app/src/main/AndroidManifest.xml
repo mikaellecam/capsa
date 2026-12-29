@@ -65,6 +65,14 @@
                 <data android:mimeType="application/x-cbr" />
                 <data android:mimeType="application/x-cb7" />
             </intent-filter>
+
+            <!-- The QR code of a Capsa Server -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="capsa" android:host="connect" />
+            </intent-filter>
         </activity>
 
         <service

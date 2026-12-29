@@ -1,7 +1,7 @@
 # Capsa Server — Specification
 
-> **Status:** the scan, the catalog, pairing, covers, pages and downloads are built. Capsa can connect, browse and read. Comics on the server can be added to the library, and their progress is synced. Books and everything else in the library are not synced yet.
-> **Scope:** the server, its API, the sync rules, and what Capsa for Android must change to use them. The web dashboard and desktop app are only outlined.
+> **Status:** the scan, the catalog, accounts, covers, pages and downloads are built, with web pages and a command line to set the server up. Capsa can connect, browse and read. Comics on the server can be added to the library, and their progress is synced. Books and everything else in the library are not synced yet.
+> **Scope:** the server, its API, the sync rules, and what Capsa for Android must change to use them. The rest of the web dashboard and the desktop app are only outlined.
 
 ## 1. Purpose
 
@@ -281,7 +281,8 @@ All addresses start with `/api/v1`. Errors have a stable `code` and a readable `
 | Method and path | Purpose | Step |
 |---|---|---|
 | `GET /server` | Name, version, epoch, supported features. No login needed. | 1 |
-| `POST /pair` | Exchange a pairing code for a device token | 1 |
+| `POST /login` | Exchange a username and password for a device token. A temporary password needs `newPassword` too | 1 |
+| `POST /pair` | Exchange the code of a QR code for a device token | 1 |
 | `GET /devices`, `DELETE /devices/{id}` | List and disconnect devices | 1 |
 | `POST /sync` | See section 5 | 1 |
 | `GET /titles`, `GET /titles/{id}` | Browse and search the catalog | 1 |
@@ -306,14 +307,18 @@ Page and cover addresses change when their content does, so devices can cache th
 
 ## 9. Security
 
-- **Pairing:** the server prints a one-time code, valid for 10 minutes. In step 1 this is a command, `capsa-server pair`; later the dashboard shows a QR code.
+- **Accounts:** a username and a password, hashed with Argon2id. The first visitor of a new server creates the admin, on the web page or with `capsa-server account add <name> --admin`.
+- **Admins** add people, reset passwords and look after the library. They are readers too, and cannot see what others read. The server always keeps at least one.
+- **A password from an admin** is temporary: it only lets its owner choose their own. Giving one out disconnects all devices of that account.
+- **Connecting Capsa:** address, username and password, or a QR code from the web page. The QR code holds a one-time code, valid for 10 minutes, and leads to `capsa://connect`. Capsa asks before it connects.
+- **Command line:** does everything the web pages do, for scripts and AI agents: `--json`, no questions, fixed error codes, passwords from standard input.
 - **Tokens:** each device has its own random 256-bit token. The server stores only its hash, and Capsa keeps it encrypted with the Android Keystore, as it does for OPDS logins.
-- **Dashboard:** password login first, then OpenID Connect.
+- **Browsers** get a token like any device, in a cookie that scripts cannot read, and it only works on the web pages. Forms sent by other websites are refused. OpenID Connect comes later.
 - **OPDS and KOReader** use separate passwords, because KOReader sends an MD5 of its password.
 - **Connection:** HTTPS, or `http://` on the user's own network only. These are the rules Capsa already applies to OPDS servers. An address typed without `http://` or `https://` means a server at home, on port 7272.
 - **Uploads** go through the same checks as Capsa's Pre-Import Security Gate: real file type, path traversal, archive size and count limits.
 - **Capsa does not trust the server.** Downloaded files pass through `PreImportSecurityGate` as usual. Each streamed page must be a real image, by magic bytes, and within the pixel limit before it is decoded.
-- Paths from requests are never used on disk: files are looked up by id. Pairing and login attempts are limited.
+- Paths from requests are never used on disk: files are looked up by id. Pairing and login attempts are limited for each address, so nobody can keep others from signing in. Behind a proxy all clients share one address.
 
 ---
 
@@ -375,7 +380,8 @@ Useful even without a server.
 ### Step 3 — Web dashboard
 
 - [ ] Upload, organise, fix metadata and covers, resolve suggested duplicates
-- [ ] Stats, history and undo, devices, accounts, scan status
+- [x] Accounts, devices, scan status
+- [ ] Stats, history and undo
 - [ ] OPDS catalog and KOReader sync
 
 Reading in the browser is a separate decision, to be made after this step.

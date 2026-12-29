@@ -154,7 +154,11 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
         }.getOrNull()
         throw when {
             code == "not_paired" -> NotPairedException()
-            code == "wrong_code" -> ServerException("This code is wrong, already used, or more than 10 minutes old.")
+            code == "wrong_password" -> ServerException("The username or the password is wrong.")
+            code == "password_change_needed" -> PasswordChangeNeededException()
+            code == "bad_password" -> ServerException("A password needs at least 8 characters.")
+            code == "too_many_attempts" -> ServerException("Too many attempts. Wait a moment, then try again.")
+            code == "wrong_code" -> ServerException("This QR code was already used, or is more than 10 minutes old.")
             code == "title_not_found" -> ServerException("This title is no longer on the server.")
             code == "file_not_found" -> ServerException("This file is not on the server now.")
             isRedirect -> ServerException("The server moved to another address. Try it with https://.")
@@ -212,6 +216,14 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
     private data class PairRequest(val code: String, val deviceName: String)
 
     @Serializable
+    private data class LoginRequest(
+        val username: String,
+        val password: String,
+        val newPassword: String?,
+        val deviceName: String,
+    )
+
+    @Serializable
     private data class Paired(val deviceId: String, val token: String, val accountName: String)
 
     companion object {
@@ -240,14 +252,30 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
                 .build()
         }
 
-        /** Exchanges the [code] shown by the server for a key of this device's own. */
-        suspend fun pair(address: HttpUrl, code: String, deviceName: String): CapsaServer {
+        /** Exchanges the [code] of a QR code for a key of this device's own. */
+        suspend fun pair(address: HttpUrl, code: String, deviceName: String): CapsaServer =
+            connect(address, "pair", json.encodeToString(PairRequest.serializer(), PairRequest(code, deviceName)))
+
+        /**
+         * Exchanges a password for a key of this device's own, so the password is not kept. [newPassword] replaces one
+         * that was given out by an admin: without it, that ends in a [PasswordChangeNeededException].
+         */
+        suspend fun login(
+            address: HttpUrl,
+            username: String,
+            password: String,
+            newPassword: String?,
+            deviceName: String,
+        ): CapsaServer {
+            val request = LoginRequest(username, password, newPassword, deviceName)
+            return connect(address, "login", json.encodeToString(LoginRequest.serializer(), request))
+        }
+
+        private suspend fun connect(address: HttpUrl, path: String, body: String): CapsaServer {
             val client = CapsaServerClient(address, token = null, pageCache = null)
-            // The code only goes to something that answers like a Capsa Server.
+            // A password or code only goes to something that answers like a Capsa Server.
             client.read(Request.Builder().url(client.api("server")), About.serializer())
-            val body = json.encodeToString(PairRequest.serializer(), PairRequest(code, deviceName))
-            val request = Request.Builder().url(client.api("pair"))
-                .post(body.toRequestBody(JSON_TYPE))
+            val request = Request.Builder().url(client.api(path)).post(body.toRequestBody(JSON_TYPE))
             val paired = client.read(request, Paired.serializer())
             return CapsaServer(address.toString(), paired.accountName, paired.deviceId, paired.token)
         }
