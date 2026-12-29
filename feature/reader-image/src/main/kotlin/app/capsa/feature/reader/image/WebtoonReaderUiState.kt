@@ -11,6 +11,8 @@ data class WebtoonReaderUiState(
     val activeChapterId: String? = null,
     val archiveSource: ComicArchivePageSource? = null,
     val isOpening: Boolean = true,
+    /** Why there is nothing to read, when the server could not give the file. */
+    val problem: String? = null,
     val realTiles: List<ComicStripTile> = emptyList(),
     val stripCount: Int = 0,
     val canCutFile: Boolean = false,

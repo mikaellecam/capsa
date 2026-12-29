@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.model.MediaType
 import app.capsa.feature.discover.SourcesPluginsTopHeader
 import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
@@ -38,12 +39,19 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 fun CapsaServerScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
+    onRead: (workId: String, mediaType: MediaType, chapterIndex: Int) -> Unit,
 ) {
     val viewModel: CapsaServerViewModel = viewModel(factory = CapsaServerViewModel.factory(repository))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     val openTitle = uiState.openTitle
     var isDisconnecting by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.readerTarget) {
+        val target = uiState.readerTarget ?: return@LaunchedEffect
+        viewModel.onReaderOpened()
+        onRead(target.workId, target.mediaType, target.chapterIndex)
+    }
 
     BackHandler(enabled = openTitle != null) { viewModel.closeTitle() }
 
@@ -90,9 +98,10 @@ fun CapsaServerScreen(
             if (openTitle != null) {
                 ServerTitleContent(
                     title = openTitle,
-                    details = uiState.details,
-                    problem = uiState.detailsProblem,
+                    uiState = uiState,
                     covers = covers,
+                    onRead = { part -> viewModel.read(part, context) },
+                    onDismissReport = viewModel::dismissReport,
                     onRetry = { viewModel.open(openTitle) },
                     onConnectAgain = viewModel::connectAgain,
                 )

@@ -3,15 +3,19 @@ package app.capsa.source.server
 import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.MediaType
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.Cache
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
@@ -36,7 +40,8 @@ class CapsaServerClientTest {
         requests += head + "\n" + CharArray(length).also { reader.read(it) }.concatToString()
         val (status, body) = answers.entries.first { head.startsWith(it.key) }.value
         val size = body.toByteArray().size
-        val headers = "Location: https://example.org/\r\nContent-Length: $size\r\nConnection: close"
+        val headers = "Cache-Control: private, max-age=31536000, immutable\r\nLocation: https://example.org/\r\n" +
+            "Content-Length: $size\r\nConnection: close"
         client.getOutputStream().write("HTTP/1.1 $status X\r\n$headers\r\n\r\n$body".toByteArray())
     }
 
@@ -104,6 +109,43 @@ class CapsaServerClientTest {
         }
         assertTrue("Couldn't reach" in messageOf { client("http://127.0.0.1:1/").titles() })
         assertTrue("own network" in messageOf { client("http://93.184.216.34/").titles() })
+    }
+
+    @Test
+    fun `reads pages once and saves files`() {
+        val answers = mapOf(
+            "GET /api/v1/files/f1/pages " to (200 to """{"version":"v1","pages":[{"width":8,"height":9},{}]}"""),
+            "GET /api/v1/files/f1/pages/2?v=v1 " to (200 to "image"),
+            "GET /api/v1/files/f1 " to (200 to "book"),
+            "GET /api/v1/files/gone" to (404 to """{"code":"file_not_found","message":"x"}"""),
+        )
+        val folder = Files.createTempDirectory("capsa").toFile()
+        withServer(answers) { home ->
+            Cache(File(folder, "pages"), 1_000_000L).use { cache ->
+                val client = CapsaServerClient(CapsaServer(home, "Ana", "d1", "secret"), cache)
+                val list = client.pages("f1")
+                assertEquals(ServerPages("v1", listOf(ServerPage(8, 9), ServerPage(0, 0))), list)
+                repeat(2) { assertEquals("image", client.readPage("f1", list.version, 2).decodeToString()) }
+                assertEquals("the second time it comes from the cache", 2, requests.size)
+
+                val file = File(folder, "book")
+                client.download("f1", file)
+                assertEquals("book", file.readText())
+                assertTrue("not on the server now" in messageOf { client.download("gone", file) })
+                assertTrue("could not be saved" in messageOf { client.download("f1", File(folder, "no/folder")) })
+            }
+        }
+        folder.deleteRecursively()
+    }
+
+    @Test
+    fun `stops at once when a server doesn't answer`() {
+        ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { silent ->
+            val client = client("http://127.0.0.1:${silent.localPort}/")
+            val start = System.nanoTime()
+            assertNull(runBlocking { withTimeoutOrNull(200) { client.titles() } })
+            assertTrue(System.nanoTime() - start < 5_000_000_000L)
+        }
     }
 
     @Test

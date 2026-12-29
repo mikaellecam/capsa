@@ -17,7 +17,7 @@ class CapsaRepository(
     CollectionBackupRepository by RoomCollectionBackupRepository(database) {
 
     /**
-     * Holds the chapters read on websites. The readers treat it like the library, but it is gone when the app closes
+     * Holds what is read on websites and on a Capsa Server without being in the library. The readers treat it like the library, but it is gone when the app closes
      * and nothing in it shows up in the library, the stats or a backup.
      */
     val online: CapsaRepository by lazy { CapsaRepository(openOnlineDatabase(), preferencesStore, openOnlineDatabase) }
@@ -42,5 +42,12 @@ class CapsaRepository(
 
     companion object {
         const val ONLINE_WORK_PREFIX = "online-"
+
+        /** A title of a Capsa Server, which is also an online one. */
+        const val SERVER_WORK_PREFIX = "online-server-"
+
+        /** Whether this is a chapter of a website that is not followed. */
+        fun isWebChapter(workId: String): Boolean =
+            workId.startsWith(ONLINE_WORK_PREFIX) && !workId.startsWith(SERVER_WORK_PREFIX)
     }
 }

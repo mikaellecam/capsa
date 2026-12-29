@@ -32,6 +32,9 @@ enum class SourceType {
 
     /** A series followed on a website: the address is the chapter being read, and its pages are only cached. */
     WEB,
+
+    /** A file on the reader's own Capsa Server, by its id there. */
+    CAPSA_SERVER,
 }
 
 @Serializable

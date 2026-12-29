@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +49,7 @@ fun MangaReaderScreen(
             workId = workId,
             initialChapterIndex = initialChapterIndex,
             repository = repository,
+            cacheDir = LocalContext.current.cacheDir,
         ),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,6 +100,7 @@ fun MangaReaderScreen(
                 }
             },
             onToggleHud = viewModel::onToggleHud,
+            onRetryOpening = viewModel::onRetryOpening,
             onNavigateNext = {
                 val next = pagerState.currentPage + 1
                 if (next < uiState.spreads.size) {

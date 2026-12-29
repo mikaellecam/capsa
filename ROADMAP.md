@@ -122,7 +122,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [ ] Server: check a real CBR, and package it with Docker
 - [ ] Server: set by hand where each volume of a file starts
 - [x] Capsa: connect with a code, browse and search the server's titles
-- [ ] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
+- [x] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
 - [ ] Capsa: add to library, "Keep on this device"
 - [ ] Progress sync for titles on the server
 

@@ -125,10 +125,12 @@ internal object ImageTilingDecoder {
         }
     }
 
-    fun supportsRegionDecoding(format: ComicImageFormat): Boolean = when (format) {
+    /** A format that is not known yet gets the benefit of the doubt: it is checked again once the image is loaded. */
+    fun supportsRegionDecoding(format: ComicImageFormat?): Boolean = when (format) {
         ComicImageFormat.JPEG,
         ComicImageFormat.PNG,
         ComicImageFormat.WEBP,
+        null,
         -> true
         ComicImageFormat.GIF,
         ComicImageFormat.AVIF,
@@ -146,7 +148,7 @@ internal object ImageTilingDecoder {
      * streaming region decoding (`BitmapRegionDecoder`), because only one GPU-safe band is ever
      * decoded into RAM at a time. Non-region-decodable formats keep the strict 32MP guard.
      */
-    fun isWithinStripPixelBudget(width: Int, height: Int, format: ComicImageFormat): Boolean {
+    fun isWithinStripPixelBudget(width: Int, height: Int, format: ComicImageFormat?): Boolean {
         if (width <= 0 || height <= 0) return false
         if (isWithinPixelBudget(width, height)) return true
         if (!supportsRegionDecoding(format)) return false
@@ -159,7 +161,7 @@ internal object ImageTilingDecoder {
     fun buildVerticalTiles(
         pageIndex: Int,
         entryName: String,
-        format: ComicImageFormat,
+        format: ComicImageFormat?,
         width: Int,
         height: Int,
     ): List<ComicStripTile> {

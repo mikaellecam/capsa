@@ -1,5 +1,6 @@
 package app.capsa.feature.discover.server
 
+import android.content.Context
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -7,9 +8,12 @@ import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.MediaType
+import app.capsa.core.model.SecurityReport
 import app.capsa.source.server.CapsaServerClient
 import app.capsa.source.server.NotPairedException
 import app.capsa.source.server.ServerException
+import app.capsa.source.server.ServerFile
+import app.capsa.source.server.ServerPart
 import app.capsa.source.server.ServerTitle
 import app.capsa.source.server.ServerTitleDetails
 import app.capsa.source.server.UnreachableException
@@ -43,9 +47,20 @@ internal data class CapsaServerUiState(
     val openTitle: ServerTitle? = null,
     val details: ServerTitleDetails? = null,
     val detailsProblem: ServerProblem? = null,
+
+    /** The part whose book is being downloaded. */
+    val downloadingPartId: String? = null,
+    /** Why the last part could not be opened. */
+    val openMessage: String? = null,
+    /** What the Security Gate says about a file that it refused. */
+    val report: SecurityReport? = null,
+    /** For the screen to open, once. */
+    val readerTarget: ReaderTarget? = null,
 )
 
 internal class CapsaServerViewModel(private val repository: CapsaRepository) : ViewModel() {
+
+    private val opener = ServerTitleOpener(repository)
 
     private val _uiState = MutableStateFlow(CapsaServerUiState())
     val uiState: StateFlow<CapsaServerUiState> = _uiState.asStateFlow()
@@ -57,12 +72,14 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
     private var connectJob: Job? = null
     private var titlesJob: Job? = null
     private var detailsJob: Job? = null
+    private var readJob: Job? = null
 
     init {
         viewModelScope.launch {
             repository.preferencesStore.capsaServer.collect { server ->
                 titlesJob?.cancel()
                 detailsJob?.cancel()
+                readJob?.cancel()
                 client = server?.let(::CapsaServerClient)
                 _uiState.update {
                     CapsaServerUiState(
@@ -170,8 +187,61 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
 
     fun closeTitle() {
         detailsJob?.cancel()
-        _uiState.update { it.copy(openTitle = null, details = null, detailsProblem = null) }
+        readJob?.cancel()
+        _uiState.update {
+            it.copy(
+                openTitle = null,
+                details = null,
+                detailsProblem = null,
+                downloadingPartId = null,
+                openMessage = null,
+                report = null,
+            )
+        }
     }
+
+    /** Opens [part], or for null the title where it was left. */
+    fun read(part: ServerPart?, context: Context) {
+        val details = _uiState.value.details ?: return
+        val current = client ?: return
+        val chosen = part ?: details.parts.firstOrNull() ?: return
+        val file = details.files.firstOrNull { it.id == chosen.fileId } ?: return
+        readJob?.cancel()
+        _uiState.update { it.copy(downloadingPartId = null, openMessage = null, report = null) }
+        readJob = viewModelScope.launch {
+            val target = if (file.isComic) {
+                opener.openComic(details, part)
+            } else {
+                opener.findInLibrary(file) ?: download(current, chosen, file, context.applicationContext)
+            }
+            _uiState.update { it.copy(readerTarget = target) }
+        }
+    }
+
+    private suspend fun download(
+        client: CapsaServerClient,
+        part: ServerPart,
+        file: ServerFile,
+        context: Context,
+    ): ReaderTarget? {
+        _uiState.update { it.copy(downloadingPartId = part.id) }
+        return try {
+            val report = opener.importBook(client, file, context)
+            val target = report.workId?.let { opener.targetOf(it) }
+            if (target == null) _uiState.update { it.copy(report = report) }
+            target
+        } catch (e: ServerException) {
+            _uiState.update { it.copy(openMessage = e.message) }
+            null
+        } finally {
+            // When it was replaced by another download, that one has its own mark.
+            _uiState.update { if (it.downloadingPartId == part.id) it.copy(downloadingPartId = null) else it }
+        }
+    }
+
+    fun onReaderOpened() = _uiState.update { it.copy(readerTarget = null) }
+
+    fun dismissReport() = _uiState.update { it.copy(report = null) }
 
     /** Forgets a connection that the server refuses, to make a new one. */
     fun connectAgain() {

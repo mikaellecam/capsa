@@ -2,14 +2,14 @@ package app.capsa.source.server
 
 import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.MediaType
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import okhttp3.Cache
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -19,18 +19,22 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okio.Buffer
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
 
 /** Talks to one Capsa Server. The API is described in `docs/server-spec.md`. */
-class CapsaServerClient private constructor(private val home: HttpUrl, token: String?) {
+class CapsaServerClient private constructor(private val home: HttpUrl, token: String?, pageCache: Cache?) {
 
-    constructor(server: CapsaServer) : this(server.url.toHttpUrl(), server.token)
+    /** Pages that were read are kept in [pageCache], which forgets the ones not read for longest. */
+    constructor(server: CapsaServer, pageCache: Cache? = null) : this(server.url.toHttpUrl(), server.token, pageCache)
 
     /** Sends the device's key, and only ever to this server. It also loads the covers. */
     val httpClient: OkHttpClient = baseClient
         .let { if (home.isHttps) it else it.forHomeServer(home) }
         .newBuilder()
+        .cache(pageCache)
         .addInterceptor { chain ->
             val url = chain.request().url
             if (!url.isSameServer(home)) throw ServerException("This link leads outside the server.")
@@ -52,6 +56,24 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
     suspend fun title(id: String): ServerTitleDetails =
         read(Request.Builder().url(api("titles", id)), ServerTitleDetails.serializer())
 
+    /** Every page of a comic, in reading order. */
+    suspend fun pages(fileId: String): ServerPages =
+        read(Request.Builder().url(api("files", fileId, "pages")), ServerPages.serializer())
+
+    /**
+     * Page [number] of a comic, counted from 1, exactly as stored in the file. [version] is the one its page list came
+     * with. This blocks, as decoding the image does, and its thread must not be interrupted. Nothing has checked that
+     * it is an image.
+     */
+    fun readPage(fileId: String, version: String, number: Int): ByteArray {
+        val url = api("files", fileId, "pages", number.toString()).newBuilder().addQueryParameter("v", version).build()
+        return execute(Request.Builder().url(url)) { it.readLimited(MAX_PAGE_BYTES).readByteArray() }
+    }
+
+    /** Saves a whole file to [destination]. Nothing in it has been checked. */
+    suspend fun download(fileId: String, destination: File) =
+        send(Request.Builder().url(api("files", fileId))) { it.saveTo(destination) }
+
     /** Removes this device from the server. */
     suspend fun disconnect(deviceId: String) = send(Request.Builder().url(api("devices", deviceId)).delete()) { }
 
@@ -65,44 +87,91 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
     private suspend fun <T> read(request: Request.Builder, type: DeserializationStrategy<T>): T =
         send(request) { response ->
             try {
-                json.decodeFromString(type, response.readLimited())
+                json.decodeFromString(type, response.readLimited(MAX_ANSWER_BYTES).readUtf8())
             } catch (e: SerializationException) {
                 throw ServerException(NOT_A_SERVER, e)
             }
         }
 
+    /** Stopping cancels the call. Interrupting its thread instead would switch the page cache off for good. */
     private suspend fun <T> send(request: Request.Builder, read: (Response) -> T): T =
-        try {
-            runInterruptible(Dispatchers.IO) {
-                httpClient.newCall(request.build()).execute().use { read(it.requireSuccess()) }
-            }
-        } catch (e: IOException) {
-            // Stopping a request also ends in an IOException, which is not a problem to show.
-            currentCoroutineContext().ensureActive()
-            throw e as? ServerException ?: UnreachableException(home.host, e)
+        suspendCancellableCoroutine { waiting ->
+            val call = httpClient.newCall(request.build())
+            waiting.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) =
+                        waiting.resumeWithException(e.asServerException())
+
+                    override fun onResponse(call: Call, response: Response) =
+                        waiting.resumeWith(runCatching { response.readWith(read) })
+                },
+            )
         }
+
+    private fun <T> execute(request: Request.Builder, read: (Response) -> T): T =
+        try {
+            httpClient.newCall(request.build()).execute()
+        } catch (e: IOException) {
+            throw e.asServerException()
+        }.readWith(read)
+
+    private fun <T> Response.readWith(read: (Response) -> T): T =
+        try {
+            use { read(it.requireSuccess()) }
+        } catch (e: IOException) {
+            throw e.asServerException()
+        }
+
+    private fun IOException.asServerException() = this as? ServerException ?: UnreachableException(home.host, this)
 
     private fun Response.requireSuccess(): Response {
         if (isSuccessful) return this
-        val code = runCatching { json.decodeFromString(ApiError.serializer(), readLimited()).code }.getOrNull()
+        val code = runCatching {
+            json.decodeFromString(ApiError.serializer(), readLimited(MAX_ANSWER_BYTES).readUtf8()).code
+        }.getOrNull()
         throw when {
             code == "not_paired" -> NotPairedException()
             code == "wrong_code" -> ServerException("This code is wrong, already used, or more than 10 minutes old.")
             code == "title_not_found" -> ServerException("This title is no longer on the server.")
+            code == "file_not_found" -> ServerException("This file is not on the server now.")
             isRedirect -> ServerException("The server moved to another address. Try it with https://.")
             code == null && this.code == 404 -> ServerException(NOT_A_SERVER)
             else -> ServerException("The server answered with error ${this.code}.")
         }
     }
 
-    private fun Response.readLimited(): String {
+    private fun Response.readLimited(maxBytes: Long): Buffer {
         val buffer = Buffer()
         val source = body?.source() ?: throw ServerException("The server sent an empty answer.")
         while (source.read(buffer, 16_384L) != -1L) {
-            if (buffer.size > MAX_ANSWER_BYTES) throw ServerException("The server's answer is too large.")
+            if (buffer.size > maxBytes) throw ServerException("The server's answer is too large.")
         }
-        return buffer.readUtf8()
+        return buffer
     }
+
+    private fun Response.saveTo(destination: File) {
+        val input = body?.byteStream() ?: throw ServerException("The server sent an empty answer.")
+        val chunk = ByteArray(64 * 1024)
+        var total = 0L
+        saving { destination.outputStream() }.use { output ->
+            while (true) {
+                val count = input.read(chunk)
+                if (count < 0) return
+                total += count
+                if (total > MAX_FILE_BYTES) throw ServerException("This file is too large to open on this device.")
+                saving { output.write(chunk, 0, count) }
+            }
+        }
+    }
+
+    /** A full device is not a problem of the connection. */
+    private inline fun <T> saving(write: () -> T): T =
+        try {
+            write()
+        } catch (e: IOException) {
+            throw ServerException("This file could not be saved. The device may be full.", e)
+        }
 
     @Serializable
     private data class ApiError(val code: String)
@@ -120,6 +189,10 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
         private const val DEFAULT_PORT = 7272
         private const val PAGE_SIZE = 100
         private const val MAX_ANSWER_BYTES = 8L * 1024L * 1024L
+        private const val MAX_PAGE_BYTES = 64L * 1024L * 1024L
+
+        /** The same as for files from other places. */
+        private const val MAX_FILE_BYTES = 250L * 1024L * 1024L
         private const val NOT_A_SERVER = "There is no Capsa Server at this address."
 
         private val json = Json {
@@ -139,7 +212,7 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
 
         /** Exchanges the [code] shown by the server for a key of this device's own. */
         suspend fun pair(address: HttpUrl, code: String, deviceName: String): CapsaServer {
-            val client = CapsaServerClient(address, token = null)
+            val client = CapsaServerClient(address, token = null, pageCache = null)
             // The code only goes to something that answers like a Capsa Server.
             client.read(Request.Builder().url(client.api("server")), About.serializer())
             val body = json.encodeToString(PairRequest.serializer(), PairRequest(code, deviceName))

@@ -1,15 +1,19 @@
 package app.capsa.feature.discover.server
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,8 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.core.designsystem.SecurityGateBannerCard
 import app.capsa.core.model.partLabel
 import app.capsa.source.server.ServerFile
 import app.capsa.source.server.ServerPart
@@ -28,14 +34,18 @@ import app.capsa.source.server.ServerTitleDetails
 @Composable
 internal fun ServerTitleContent(
     title: ServerTitle,
-    details: ServerTitleDetails?,
-    problem: ServerProblem?,
+    uiState: CapsaServerUiState,
     covers: ServerCovers,
+    /** Gets null to go on where the title was left. */
+    onRead: (ServerPart?) -> Unit,
+    onDismissReport: () -> Unit,
     onRetry: () -> Unit,
     onConnectAgain: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalCapsaColors.current
+    val details = uiState.details
+    val problem = uiState.detailsProblem
     val files = remember(details) { details?.files.orEmpty().associateBy { it.id } }
 
     LazyColumn(
@@ -44,6 +54,29 @@ internal fun ServerTitleContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "about") { ServerTitleHeader(title, details, covers) }
+        if (details?.parts.orEmpty().any { files[it.fileId]?.isMissing == false }) {
+            item(key = "read") {
+                Button(
+                    onClick = { onRead(null) },
+                    enabled = uiState.downloadingPartId == null,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = colors.onAccent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (uiState.downloadingPartId == null) "Read" else "Downloading…")
+                }
+            }
+        }
+        uiState.openMessage?.let { message ->
+            item(key = "message") {
+                Text(text = message, color = colors.blocked, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        uiState.report?.let { report ->
+            item(key = "report") { SecurityGateBannerCard(report = report, onDismiss = onDismissReport) }
+        }
         details?.description?.takeIf { it.isNotBlank() }?.let { description ->
             item(key = "description") {
                 Text(text = description, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
@@ -54,7 +87,12 @@ internal fun ServerTitleContent(
             details == null -> item(key = "loading") { ServerLoading() }
         }
         items(details?.parts.orEmpty(), key = { it.id }) { part ->
-            ServerPartRow(part = part, file = files[part.fileId])
+            ServerPartRow(
+                part = part,
+                file = files[part.fileId],
+                isDownloading = part.id == uiState.downloadingPartId,
+                onClick = { onRead(part) },
+            )
         }
     }
 }
@@ -82,13 +120,16 @@ private fun ServerTitleHeader(title: ServerTitle, details: ServerTitleDetails?, 
 }
 
 @Composable
-private fun ServerPartRow(part: ServerPart, file: ServerFile?) {
+private fun ServerPartRow(part: ServerPart, file: ServerFile?, isDownloading: Boolean, onClick: () -> Unit) {
     val colors = LocalCapsaColors.current
     val isMissing = file == null || file.isMissing
     Column {
         HorizontalDivider(thickness = 0.75.dp, color = colors.border.copy(alpha = 0.7f))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !isMissing && !isDownloading, role = Role.Button, onClick = onClick)
+                .heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -100,6 +141,7 @@ private fun ServerPartRow(part: ServerPart, file: ServerFile?) {
             )
             val pageCount = part.pageCount ?: file?.pageCount
             val note = when {
+                isDownloading -> "Downloading…"
                 isMissing -> "Not on the server now"
                 pageCount != null -> if (pageCount == 1) "1 page" else "$pageCount pages"
                 else -> file?.format

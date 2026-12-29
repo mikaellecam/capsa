@@ -22,6 +22,7 @@ import app.capsa.core.model.previousPartInFile
 import app.capsa.core.model.savedFilePosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,12 +31,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import kotlin.math.abs
 
 class MangaReaderViewModel(
     private val workId: String,
     initialChapterIndex: Int,
     private val repository: CapsaRepository,
+    cacheDir: File,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -52,7 +55,8 @@ class MangaReaderViewModel(
 
     /** Files are opened one after the other: a quick second tap must not close the file the first one is opening. */
     private val fileMutex = Mutex()
-    private val openFile = OpenComicFile()
+    private val openFile = OpenComicFile(ServerComics(repository.preferencesStore.capsaServer, cacheDir))
+    private var aheadJob: Job? = null
     private var pendingStart = PartStart.SAVED
 
     /** Turning back from a volume shows the end of the one before. That is not a place reached by reading it. */
@@ -128,14 +132,23 @@ class MangaReaderViewModel(
         if (sources == null || !areChaptersLoaded) return@withLock
         val target = clampChapterIndex(index ?: _uiState.value.activeChapterIndex, latestChapters)
         val chapterId = latestChapters.getOrNull(target)?.id
-        val previous = openFile.switchTo(sourceForPart(sources, latestChapters, latestChapters.getOrNull(target)))
+        val source = sourceForPart(sources, latestChapters, latestChapters.getOrNull(target))
+        if (openFile.mustWaitFor(source)) _uiState.update { it.copy(isOpening = true) }
+        val previous = openFile.switchTo(source)
         if (index != null) {
             pendingStart = start
             lastInitializedChapterId = null
         }
         // The list can change while a file opens, and the chapter with it.
         val current = latestChapters.indexOfFirst { it.id == chapterId }.takeIf { it >= 0 } ?: target
-        _uiState.update { it.copy(activeChapterIndex = current, archiveSource = openFile.archive, isOpening = false) }
+        _uiState.update {
+            it.copy(
+                activeChapterIndex = current,
+                archiveSource = openFile.archive,
+                problem = openFile.problem,
+                isOpening = false,
+            )
+        }
         recomputeDerivedState(syncPager = previous != null)
         previous?.close()
     }
@@ -207,6 +220,20 @@ class MangaReaderViewModel(
             )
         }
         if (!isAtEndByTurningBack) persistProgress(state, spread)
+        loadAhead(state.firstPageInFile + spread.lastPageNumber - 1)
+    }
+
+    /** Tries again to open a file that the server could not give. */
+    fun onRetryOpening() {
+        viewModelScope.launch { openActivePart() }
+    }
+
+    /** [page] counts from the start of the file. */
+    private fun loadAhead(page: Int) {
+        val next = latestChapters.getOrNull(_uiState.value.activeChapterIndex + 1)
+        val nextSource = next?.let { sourceForPart(latestSources.orEmpty(), latestChapters, it) }
+        aheadJob?.cancel()
+        aheadJob = viewModelScope.launch { openFile.loadAhead(page, nextSource) }
     }
 
     private fun markStarted() {
@@ -401,6 +428,7 @@ class MangaReaderViewModel(
             workId: String,
             initialChapterIndex: Int,
             repository: CapsaRepository,
+            cacheDir: File,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -408,6 +436,7 @@ class MangaReaderViewModel(
                     workId = workId,
                     initialChapterIndex = initialChapterIndex,
                     repository = repository,
+                    cacheDir = cacheDir,
                 ) as T
             }
         }

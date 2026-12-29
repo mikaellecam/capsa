@@ -70,12 +70,17 @@ internal fun WebtoonStripCanvas(
     uiState: WebtoonReaderUiState,
     listState: LazyListState,
     onToggleHud: () -> Unit,
+    onRetryOpening: () -> Unit,
     onContinueNext: () -> Unit,
     onReplayEpisode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isOpening) {
         ReaderOpeningIndicator(modifier.fillMaxSize())
+        return
+    }
+    if (uiState.problem != null) {
+        ReaderProblemNotice(uiState.problem, onRetryOpening, onToggleHud, modifier.fillMaxSize())
         return
     }
     val activeArchive = uiState.archiveSource
@@ -225,12 +230,15 @@ private fun RealWebtoonTileStrip(
         archiveSource.peekCachedTile(tile = tile, maxWidthPx = targetWidthPx)
     }
 
+    var attempt by remember(archiveSource, tile.id) { mutableIntStateOf(0) }
     val decodedState by produceState<Pair<Boolean, Bitmap?>>(
         initialValue = (initialCached == null) to initialCached,
-        key1 = archiveSource,
-        key2 = tile.id,
-        key3 = targetWidthPx,
+        archiveSource,
+        tile.id,
+        targetWidthPx,
+        attempt,
     ) {
+        if (value.second == null) value = true to null
         if (initialCached != null && !initialCached.isRecycled) {
             value = false to initialCached
             return@produceState
@@ -269,7 +277,15 @@ private fun RealWebtoonTileStrip(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(colors.surfaceLow),
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (archiveSource.isStreamed) {
+                        ReaderPageProblem(
+                            message = "Image ${tile.pageIndex + 1} could not be loaded",
+                            onRetry = { attempt++ },
+                        )
+                    }
+                }
             }
         }
     }

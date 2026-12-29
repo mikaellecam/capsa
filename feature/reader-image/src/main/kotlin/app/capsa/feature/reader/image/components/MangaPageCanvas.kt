@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,12 +62,17 @@ internal fun MangaPagerCanvas(
     pagerState: PagerState,
     onZoomChanged: (Int, Float) -> Unit,
     onToggleHud: () -> Unit,
+    onRetryOpening: () -> Unit,
     onNavigateNext: () -> Unit,
     onNavigatePrevious: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isOpening) {
         ReaderOpeningIndicator(modifier.fillMaxSize())
+        return
+    }
+    if (uiState.problem != null) {
+        ReaderProblemNotice(uiState.problem, onRetryOpening, onToggleHud, modifier.fillMaxSize())
         return
     }
     if (uiState.archiveSource == null || uiState.spreads.isEmpty()) {
@@ -241,12 +247,15 @@ private fun MangaPageSurface(
     val colors = LocalCapsaColors.current
     val density = LocalDensity.current
     val targetMaxDimPx = with(density) { 960.dp.roundToPx().coerceIn(1400, 2400) }
+    var attempt by remember(archiveSource, pageInFile) { mutableIntStateOf(0) }
     val decodedState by produceState<Pair<Boolean, Bitmap?>>(
         initialValue = true to null,
-        key1 = archiveSource,
-        key2 = pageInFile,
-        key3 = autoCrop,
+        archiveSource,
+        pageInFile,
+        autoCrop,
+        attempt,
     ) {
+        if (value.second == null) value = true to null
         value = false to archiveSource.decodePage(pageInFile, targetMaxDimPx, autoCrop)
     }
 
@@ -263,6 +272,10 @@ private fun MangaPageSurface(
                 contentDescription = "Page ${pageIndex + 1}",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
+            )
+            archiveSource.isStreamed -> ReaderPageProblem(
+                message = "Page ${pageIndex + 1} could not be loaded",
+                onRetry = { attempt++ },
             )
             else -> Text(
                 text = "Unable to decode page ${pageIndex + 1}",

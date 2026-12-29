@@ -262,7 +262,7 @@ Capsa downloads the whole file on first opening, then reads it like any local bo
 
 ### 7.4 On the device
 
-- Streamed pages go to a cache with a size limit, oldest removed first.
+- Streamed pages go to a cache of 500 MB, those not read for longest removed first.
 - **Keep on this device** downloads a chapter, a volume or a whole title, and protects it from that limit.
 - Without a connection, whatever is on the device opens normally and progress syncs later.
 
@@ -350,7 +350,8 @@ Useful even without a server.
 - [x] Scan, covers, page streaming, downloads, pairing
 - [ ] `PUT /files/{id}/parts`, `POST /titles/{id}/add`, a Docker image, and a test with a real CBR
 - [x] Capsa: connect and browse
-- [ ] Capsa: stream, add, keep on this device
+- [x] Capsa: stream comics, download EPUB and PDF
+- [ ] Capsa: add, keep on this device
 - [ ] Sync limited to titles on the server, using the final `/sync` request: what the server creates comes down, `position` and `progress` go both ways
 
 **Done when** a series that exists only on the server can be read on the phone, away from home and back, and resumes on the right page.

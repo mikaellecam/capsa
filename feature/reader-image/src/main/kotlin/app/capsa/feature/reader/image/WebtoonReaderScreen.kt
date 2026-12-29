@@ -27,6 +27,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -62,6 +63,7 @@ fun WebtoonReaderScreen(
             workId = workId,
             initialChapterIndex = initialChapterIndex,
             repository = repository,
+            cacheDir = LocalContext.current.cacheDir,
         ),
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -144,6 +146,7 @@ fun WebtoonReaderScreen(
             uiState = uiState,
             listState = listState,
             onToggleHud = viewModel::onToggleHud,
+            onRetryOpening = viewModel::onRetryOpening,
             onContinueNext = { viewModel.onContinueNextEpisode(onNoNextChapter = onBack) },
             onReplayEpisode = {
                 viewModel.onPauseAutoScroll()

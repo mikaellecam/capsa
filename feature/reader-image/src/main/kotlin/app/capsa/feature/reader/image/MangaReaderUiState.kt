@@ -14,6 +14,8 @@ data class MangaReaderUiState(
     val prefs: ImageReaderPreferences = ImageReaderPreferences(),
     val archiveSource: ComicArchivePageSource? = null,
     val isOpening: Boolean = true,
+    /** Why there is nothing to read, when the server could not give the file. */
+    val problem: String? = null,
     val totalPages: Int = 0,
     /** Where the chapter starts in its file. Every other page index counts from there. */
     val firstPageInFile: Int = 0,
@@ -37,7 +39,7 @@ data class MangaReaderUiState(
             append(" · ")
             append(if (prefs.layoutMode == MangaLayoutMode.DOUBLE_SPREAD) "Spread" else "Single")
             if (archiveSource != null) {
-                append(" · CBZ")
+                append(if (archiveSource.isStreamed) " · Capsa Server" else " · CBZ")
             }
         }
 

@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -21,7 +22,8 @@ enum class ComicImageFormat {
 data class ComicPageMeta(
     val pageIndex: Int,
     val entryName: String,
-    val format: ComicImageFormat,
+    /** Null for a page on a server, until it is loaded. */
+    val format: ComicImageFormat?,
     val width: Int,
     val height: Int,
     val tileCount: Int,
@@ -32,7 +34,7 @@ data class ComicStripTile(
     val pageIndex: Int,
     val tileIndex: Int,
     val entryName: String,
-    val format: ComicImageFormat,
+    val format: ComicImageFormat?,
     val sourceWidth: Int,
     val sourceHeight: Int,
     val cropTop: Int,
@@ -46,18 +48,23 @@ data class ComicStripTile(
 }
 
 /**
- * Local CBZ (`ZipFile`) reader with strict magic-byte image validation, natural page ordering,
+ * Reader of the images of a comic, from a local CBZ or a Capsa Server, with strict magic-byte image validation, natural page ordering,
  * decompression-bomb protection, pooled GPU-safe vertical tiling (`BitmapRegionDecoder`) for
  * ultra-tall webtoon strips (> 8192px), and margin auto-cropping.
  */
-class ComicArchivePageSource private constructor(
-    private val zipFile: ZipFile,
+class ComicArchivePageSource internal constructor(
+    private val images: ComicImages,
     val pages: List<ComicPageMeta>,
     val webtoonTiles: List<ComicStripTile>,
 ) : Closeable {
 
-    private val zipLock = Any()
     private val regionDecoderPool = TiledRegionDecoderPool()
+
+    /** What the tiles of a server turned out to be, by name. */
+    private val loadedFormats = ConcurrentHashMap<String, ComicImageFormat>()
+
+    /** Whether the pages come from a server, so one that failed can be tried again. */
+    val isStreamed: Boolean get() = images.isStreamed
 
     @Volatile
     private var isClosed: Boolean = false
@@ -83,8 +90,9 @@ class ComicArchivePageSource private constructor(
         val cacheKey = "p:${meta.entryName}:$safeMaxDim:$autoCrop"
         bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@withContext it }
 
-        val bytes = readEntryBytesSafely(meta.entryName) ?: return@withContext null
-        val bitmap = ImageTilingDecoder.decodePageBitmap(bytes, meta.format, safeMaxDim, autoCrop)
+        val bytes = readImage(meta.entryName) ?: return@withContext null
+        val format = meta.format ?: detectImageFormat(bytes, HEADER_BYTES) ?: return@withContext null
+        val bitmap = ImageTilingDecoder.decodePageBitmap(bytes, format, safeMaxDim, autoCrop)
         if (bitmap != null && !isClosed && !bitmap.isRecycled) {
             bitmapCache.put(cacheKey, bitmap)
         }
@@ -110,11 +118,18 @@ class ComicArchivePageSource private constructor(
         val cacheKey = "t:${tile.id}:$safeMaxWidth"
         bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }?.let { return@withContext it }
 
+        var firstRead: ByteArray? = null
+        val format = tile.format ?: loadedFormats[tile.entryName] ?: run {
+            firstRead = readStreamedTile(tile)
+            loadedFormats[tile.entryName]
+        } ?: return@withContext null
         val decoded = ImageTilingDecoder.decodeTileBitmap(
-            tile = tile,
+            tile = tile.copy(format = format),
             targetWidthPx = safeMaxWidth,
             regionPool = regionDecoderPool,
-            bytesProvider = { readEntryBytesSafely(tile.entryName) },
+            bytesProvider = {
+                firstRead ?: if (tile.format == null) readStreamedTile(tile) else readImage(tile.entryName)
+            },
         )
         if (decoded != null && !isClosed && !decoded.isRecycled) {
             bitmapCache.put(cacheKey, decoded)
@@ -134,17 +149,28 @@ class ComicArchivePageSource private constructor(
         }
     }
 
-    private fun readEntryBytesSafely(entryName: String): ByteArray? {
-        synchronized(zipLock) {
-            if (isClosed) return null
-            val entry = zipFile.getEntry(entryName) ?: return null
-            if (entry.size > MAX_ENTRY_BYTES) return null
-            return runCatching {
-                zipFile.getInputStream(entry).use { input ->
-                    ComicArchiveUtils.readBoundedBytes(input, MAX_ENTRY_BYTES)
-                }
-            }.getOrNull()
+    /** Loads the pages at [pageIndices] of a streamed comic, so that they are there when the reader arrives. */
+    suspend fun loadAhead(pageIndices: IntRange) {
+        if (!isStreamed) return
+        for (index in pageIndices) {
+            val name = pages.getOrNull(index)?.entryName ?: return
+            withContext(Dispatchers.IO) { if (!isClosed) images.loadAhead(name) }
         }
+    }
+
+    private fun readImage(name: String): ByteArray? = if (isClosed) null else images.read(name)
+
+    /** Tiles were cut from what the server says about an image, so the image itself has to agree. */
+    private fun readStreamedTile(tile: ComicStripTile): ByteArray? {
+        val bytes = readImage(tile.entryName) ?: return null
+        val format = detectImageFormat(bytes, HEADER_BYTES)
+        val (width, height) = ImageTilingDecoder.decodeBounds(bytes) ?: return null
+        val isAsExpected = width == tile.sourceWidth && height == tile.sourceHeight
+        if (format == null || !isAsExpected || !ImageTilingDecoder.isWithinStripPixelBudget(width, height, format)) {
+            return null
+        }
+        loadedFormats[tile.entryName] = format
+        return bytes
     }
 
     override fun close() {
@@ -152,9 +178,7 @@ class ComicArchivePageSource private constructor(
         isClosed = true
         regionDecoderPool.close()
         bitmapCache.evictAll()
-        synchronized(zipLock) {
-            runCatching { zipFile.close() }
-        }
+        images.close()
     }
 
     companion object {
@@ -166,6 +190,7 @@ class ComicArchivePageSource private constructor(
         const val TARGET_TILE_HEIGHT_PX: Int = 2048
         const val MAX_BALANCED_TILE_HEIGHT_PX: Int = 2560
         const val MAX_ENTRY_BYTES: Int = 64 * 1024 * 1024
+        private const val HEADER_BYTES: Int = 64
         private const val DEFAULT_PAGE_MAX_DIM_PX: Int = 2400
         private const val DEFAULT_TILE_MAX_WIDTH_PX: Int = 1600
 
@@ -192,7 +217,7 @@ class ComicArchivePageSource private constructor(
             }
 
             return ComicArchivePageSource(
-                zipFile = zip,
+                images = ZipImages(zip),
                 pages = validPages,
                 webtoonTiles = allTiles,
             )
@@ -242,7 +267,7 @@ class ComicArchivePageSource private constructor(
             if (!ComicArchiveUtils.isSafeImageCandidateEntry(entry)) return null
             val header = runCatching {
                 zip.getInputStream(entry).use { stream ->
-                    ComicArchiveUtils.readHeaderBytes(stream, 64)
+                    ComicArchiveUtils.readHeaderBytes(stream, HEADER_BYTES)
                 }
             }.getOrNull() ?: return null
             val format = ComicArchiveUtils.detectImageFormat(header) ?: return null

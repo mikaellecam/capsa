@@ -20,6 +20,7 @@ import app.capsa.core.model.overallProgress
 import app.capsa.core.model.previousPartInFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,11 +31,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class WebtoonReaderViewModel(
     private val workId: String,
     initialChapterIndex: Int,
     private val repository: CapsaRepository,
+    cacheDir: File,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -51,7 +54,9 @@ class WebtoonReaderViewModel(
 
     /** Files are opened one after the other: a quick second tap must not close the file the first one is opening. */
     private val fileMutex = Mutex()
-    private val openFile = OpenComicFile()
+    private val openFile = OpenComicFile(ServerComics(repository.preferencesStore.capsaServer, cacheDir))
+    private var aheadJob: Job? = null
+    private var loadedAheadFrom: Pair<String?, Int>? = null
     private var pendingStart = PartStart.SAVED
     private var lastInitializedChapterId: String? = null
 
@@ -137,14 +142,23 @@ class WebtoonReaderViewModel(
         if (sources == null || !areChaptersLoaded) return@withLock
         val target = clampEpisodeIndex(index ?: _uiState.value.activeChapterIndex, latestChapters)
         val chapterId = latestChapters.getOrNull(target)?.id
-        val previous = openFile.switchTo(sourceForPart(sources, latestChapters, latestChapters.getOrNull(target)))
+        val source = sourceForPart(sources, latestChapters, latestChapters.getOrNull(target))
+        if (openFile.mustWaitFor(source)) _uiState.update { it.copy(isOpening = true) }
+        val previous = openFile.switchTo(source)
         if (index != null) {
             pendingStart = start
             lastInitializedChapterId = null
         }
         // The list can change while a file opens, and the chapter with it.
         val current = latestChapters.indexOfFirst { it.id == chapterId }.takeIf { it >= 0 } ?: target
-        _uiState.update { it.copy(activeChapterIndex = current, archiveSource = openFile.archive, isOpening = false) }
+        _uiState.update {
+            it.copy(
+                activeChapterIndex = current,
+                archiveSource = openFile.archive,
+                problem = openFile.problem,
+                isOpening = false,
+            )
+        }
         recomputeDerivedState()
         previous?.close()
     }
@@ -186,6 +200,19 @@ class WebtoonReaderViewModel(
         }
     }
 
+    /** Tries again to open a file that the server could not give. */
+    fun onRetryOpening() {
+        viewModelScope.launch { openActivePart() }
+    }
+
+    /** [page] counts from the start of the file. */
+    private fun loadAhead(page: Int) {
+        val next = latestChapters.getOrNull(_uiState.value.activeChapterIndex + 1)
+        val nextSource = next?.let { sourceForPart(latestSources.orEmpty(), latestChapters, it) }
+        aheadJob?.cancel()
+        aheadJob = viewModelScope.launch { openFile.loadAhead(page, nextSource) }
+    }
+
     private fun markStarted() {
         if (startedMarked) return
         startedMarked = true
@@ -205,6 +232,11 @@ class WebtoonReaderViewModel(
         val state = _uiState.value
         if (place.index > state.targetStrip.index) markStarted()
         _uiState.update { it.copy(targetStrip = place) }
+        val page = state.realTiles.getOrNull(place.index)?.pageIndex
+        if (page != null && state.activeChapterId to page != loadedAheadFrom) {
+            loadedAheadFrom = state.activeChapterId to page
+            loadAhead(page)
+        }
         val stripCount = state.stripCount.coerceAtLeast(1)
         val currentStripNumber = (place.index + 1).coerceIn(1, stripCount)
         val reachedEnd = episodeProgress >= 0.96f || currentStripNumber >= stripCount
@@ -412,6 +444,7 @@ class WebtoonReaderViewModel(
             workId: String,
             initialChapterIndex: Int,
             repository: CapsaRepository,
+            cacheDir: File,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -419,6 +452,7 @@ class WebtoonReaderViewModel(
                     workId = workId,
                     initialChapterIndex = initialChapterIndex,
                     repository = repository,
+                    cacheDir = cacheDir,
                 ) as T
             }
         }

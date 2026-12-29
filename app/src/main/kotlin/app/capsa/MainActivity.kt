@@ -223,9 +223,9 @@ private fun CapsaAppRoot(
         }
     }
 
-    /** Only chapters that are not in the library yet can be followed. */
+    /** Only chapters of a website that are not in the library yet can be followed. */
     fun followAction(workId: String): (() -> Unit)? =
-        if (workId.startsWith(CapsaRepository.ONLINE_WORK_PREFIX)) {
+        if (CapsaRepository.isWebChapter(workId)) {
             { navController.navigate(CapsaRoutes.followSeries(workId)) }
         } else {
             null
@@ -456,6 +456,7 @@ private fun CapsaAppRoot(
                     CapsaServerScreen(
                         repository = repository,
                         onBack = { navController.popBackStack() },
+                        onRead = ::openReader,
                     )
                 }
 
