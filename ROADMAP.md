@@ -13,6 +13,7 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [ ] Reopen that EPUB: same page? Change the font size and back: still the same page?
 - [ ] Import a real manga folder: one title per series, volumes in the right order, and reading moves from one volume to the next
 - [ ] Import one big file with several volumes: split correctly, or easy to fix with "Volumes in this file"?
+- [ ] Reopen a real webtoon halfway through an episode: same spot?
 
 **Decisions, before any server code** (section 13 of [the server spec](docs/server-spec.md))
 - [x] Several accounts from the start: yes. Capsa itself never needs one, and asks for nothing personal until the user creates one.
@@ -21,7 +22,7 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [x] Named "Capsa Server". A name of its own can wait until it is useful to other apps.
 - [x] Self-hosting and a free hosted version come first. Paid plans are decided later.
 
-**Can go on without these:** the server repository and its folder scan (Step 1 of Milestone 3), and joining titles imported separately (Step 0).
+**Can go on without these:** connecting Capsa to the server (Step 1 of Milestone 3), and joining titles imported separately (Step 0).
 
 ---
 
@@ -117,7 +118,9 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [ ] Store the text around new highlights, so a repeated phrase is not ambiguous
 
 **Step 1 — Manga on the server**
-- [ ] Server: folder scan, covers, page streaming, downloads, device pairing
+- [x] Server: folder scan, covers, page streaming, downloads, device pairing (in the `capsa-server` repository, local for now)
+- [ ] Server: check a real CBR, and package it with Docker
+- [ ] Server: set by hand where each volume of a file starts
 - [ ] Capsa: connect, browse, add to library, stream pages, "Keep on this device"
 - [ ] Progress sync for titles on the server
 

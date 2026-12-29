@@ -1,6 +1,6 @@
 # Capsa Server — Specification
 
-> **Status:** design, nothing built yet.
+> **Status:** the scan, the catalog, pairing, covers, pages and downloads are built. Capsa cannot connect yet, and nothing is synced.
 > **Scope:** the server, its API, the sync rules, and what Capsa for Android must change to use them. The web dashboard and desktop app are only outlined.
 
 ## 1. Purpose
@@ -245,12 +245,14 @@ From step 2, the history can undo a single change, or everything one device did 
 
 ### 7.1 Scanning
 
-A scan runs at start, on request and on a schedule. It hashes only files whose size or modification time changed. A half-copied file is left alone until its size stops changing.
+A scan runs at start, on request and on a schedule. It hashes only files whose size or modification time changed. A half-copied file is left alone until it has not been written to for 10 seconds, and did not change while it was read.
+
+When too many files are gone at once (section 6), `capsa-server scan --accept-missing` confirms that they were removed on purpose. Two files with the same content count as one: the second is ignored, and takes over if the first goes. Links are not followed. Files outside the `Books`, `Manga` and `Webtoons` folders are reported and skipped.
 
 ### 7.2 Comics
 
 - Pages are sent from the archive exactly as stored, so nothing is re-encoded by default. A smaller version can be requested for a slow connection.
-- CBR and CB7 are slow to read page by page. The server unpacks them once into `/cache` and leaves the original untouched.
+- CBR and CB7 are slow to read page by page. The server unpacks them once into `/cache` and leaves the original untouched. Above 10 GB, those not read for longest are removed.
 - Page lists give each page's width and height, so the webtoon reader can lay out the strip before the images arrive.
 - Capsa loads the next few pages ahead, then the start of the next chapter near the end of the current one.
 
@@ -345,7 +347,8 @@ Useful even without a server.
 
 ### Step 1 — Manga on the server
 
-- [ ] Scan, covers, page streaming, downloads, pairing
+- [x] Scan, covers, page streaming, downloads, pairing
+- [ ] `PUT /files/{id}/parts`, `POST /titles/{id}/add`, a Docker image, and a test with a real CBR
 - [ ] Capsa: connect, browse, add, stream, keep on this device
 - [ ] Sync limited to titles on the server, using the final `/sync` request: what the server creates comes down, `position` and `progress` go both ways
 
