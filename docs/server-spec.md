@@ -351,7 +351,8 @@ Useful even without a server.
 
 - [x] Scan, covers, page streaming, downloads, pairing
 - [x] `POST /titles/{id}/add`
-- [ ] `PUT /files/{id}/parts`, a Docker image, and a test with a real CBR
+- [x] A Docker image
+- [ ] `PUT /files/{id}/parts`, and a test with a real CBR
 - [x] Capsa: connect and browse
 - [x] Capsa: stream comics, download EPUB and PDF
 - [x] Capsa: add a comic to the library

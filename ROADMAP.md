@@ -119,7 +119,8 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 
 **Step 1 — Manga on the server**
 - [x] Server: folder scan, covers, page streaming, downloads, device pairing (in the `capsa-server` repository, private for now)
-- [ ] Server: check a real CBR, and package it with Docker
+- [x] Server: Docker image and compose file, built from the source (amd64 tested)
+- [ ] Server: check a real CBR
 - [ ] Server: set by hand where each volume of a file starts
 - [x] Capsa: connect with a code, browse and search the server's titles
 - [x] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
