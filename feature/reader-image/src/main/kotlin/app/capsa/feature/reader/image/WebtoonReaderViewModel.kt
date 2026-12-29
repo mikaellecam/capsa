@@ -12,6 +12,7 @@ import app.capsa.core.model.ReadingSession
 import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
+import app.capsa.core.model.buildStripLocator
 import app.capsa.core.model.computeResumeChapterIndex
 import app.capsa.core.model.cutPart
 import app.capsa.core.model.joinToPrevious
@@ -19,6 +20,7 @@ import app.capsa.core.model.overallProgress
 import app.capsa.core.model.previousPartInFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class WebtoonReaderViewModel(
     private val workId: String,
@@ -157,13 +160,13 @@ class WebtoonReaderViewModel(
 
         // The saved page can only be restored once the file is open and its length is known.
         val chapterChanged = stripCount > 0 && activeChapter?.id != lastInitializedChapterId
-        val nextTargetStrip = if (chapterChanged) {
+        val nextTarget = if (chapterChanged) {
             lastInitializedChapterId = activeChapter?.id
             val start = pendingStart
             pendingStart = PartStart.SAVED
-            if (start == PartStart.SAVED) resolveSavedStripIndex(activeChapter, stripCount) else 0
+            if (start == PartStart.SAVED) savedStripPlace(activeChapter, realTiles) else StripPlace()
         } else {
-            current.targetStripIndex.coerceIn(0, (stripCount - 1).coerceAtLeast(0))
+            current.targetStrip
         }
 
         _uiState.update { state ->
@@ -177,7 +180,7 @@ class WebtoonReaderViewModel(
                 realTiles = realTiles,
                 stripCount = stripCount,
                 canCutFile = openFile.canCut(activeChapter),
-                targetStripIndex = nextTargetStrip,
+                targetStrip = nextTarget,
                 scrollSyncToken = if (chapterChanged) state.scrollSyncToken + 1 else state.scrollSyncToken,
             )
         }
@@ -190,7 +193,7 @@ class WebtoonReaderViewModel(
     }
 
     /** [syncToken] is the last restore request the list has carried out; until it is current, its strip is stale. */
-    fun onProgressChanged(currentStripIndex: Int, episodeProgress: Float, syncToken: Int) {
+    fun onProgressChanged(place: StripPlace, episodeProgress: Float, syncToken: Int) {
         if (_uiState.value.stripCount <= 0 || syncToken != _uiState.value.scrollSyncToken) return
         if (initialProgressSnapshot == null) {
             initialProgressSnapshot = episodeProgress
@@ -200,9 +203,10 @@ class WebtoonReaderViewModel(
         }
 
         val state = _uiState.value
-        if (currentStripIndex > state.targetStripIndex) markStarted()
+        if (place.index > state.targetStrip.index) markStarted()
+        _uiState.update { it.copy(targetStrip = place) }
         val stripCount = state.stripCount.coerceAtLeast(1)
-        val currentStripNumber = (currentStripIndex + 1).coerceIn(1, stripCount)
+        val currentStripNumber = (place.index + 1).coerceIn(1, stripCount)
         val reachedEnd = episodeProgress >= 0.96f || currentStripNumber >= stripCount
         val chapter = latestChapters.getOrNull(state.activeChapterIndex)
         val overallFraction = if (latestChapters.isNotEmpty()) {
@@ -217,22 +221,30 @@ class WebtoonReaderViewModel(
             highWaterProgress = overallFraction
         }
         viewModelScope.launch {
-            if (chapter != null) {
-                repository.updateChapterProgress(
-                    chapterId = chapter.id,
-                    currentPage = currentStripNumber,
-                    isRead = chapter.isRead || reachedEnd,
-                    progressLocator = "strip:$currentStripNumber/$stripCount",
-                )
-            }
-            if (shouldUpdateWork) {
-                repository.updateWorkProgress(
-                    workId = workId,
-                    progressPercent = overallFraction,
-                    chapterLabel = chapterLabel,
-                )
+            // The last place is saved as the reader closes, which would cancel it halfway.
+            withContext(NonCancellable) {
+                if (chapter != null) {
+                    repository.updateChapterProgress(
+                        chapterId = chapter.id,
+                        currentPage = currentStripNumber,
+                        isRead = chapter.isRead || reachedEnd,
+                        progressLocator = locatorOf(state, place),
+                    )
+                }
+                if (shouldUpdateWork) {
+                    repository.updateWorkProgress(
+                        workId = workId,
+                        progressPercent = overallFraction,
+                        chapterLabel = chapterLabel,
+                    )
+                }
             }
         }
+    }
+
+    private fun locatorOf(state: WebtoonReaderUiState, place: StripPlace): String? {
+        val imageCount = state.archiveSource?.pages?.size ?: return null
+        return place.toFilePosition(state.realTiles)?.let { buildStripLocator(it, imageCount) }
     }
 
     fun onToggleHud() {
@@ -294,7 +306,7 @@ class WebtoonReaderViewModel(
                     chapterId = current.id,
                     currentPage = count,
                     isRead = true,
-                    progressLocator = "strip:$count/$count",
+                    progressLocator = locatorOf(state, StripPlace(count - 1, 1f)),
                 )
             }
         }
@@ -419,10 +431,4 @@ private fun clampEpisodeIndex(activeIndex: Int, chapters: List<Chapter>): Int {
     } else {
         activeIndex.coerceAtLeast(0)
     }
-}
-
-private fun resolveSavedStripIndex(activeChapter: Chapter?, stripCount: Int): Int {
-    val saved = activeChapter?.currentPage ?: 0
-    val maxIdx = (stripCount - 1).coerceAtLeast(0)
-    return if (saved > 0) (saved - 1).coerceIn(0, maxIdx) else 0
 }

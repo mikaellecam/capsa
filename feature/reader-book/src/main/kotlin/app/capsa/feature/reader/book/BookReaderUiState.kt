@@ -12,6 +12,7 @@ import app.capsa.core.model.FileFormat
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
 import app.capsa.core.model.computeResumeChapterIndex
+import app.capsa.core.model.savedFilePosition
 import app.capsa.feature.reader.book.dictionary.ActiveDefinitionPopover
 import app.capsa.feature.reader.book.translation.ActiveTranslationPopover
 import java.util.Locale
@@ -397,7 +398,8 @@ internal fun resolveInitialBookResume(
     if (isPdf) {
         // A PDF is stored as one chapter, so a requested chapter says nothing about the page.
         val saved = dbChapters.firstOrNull()?.takeIf { it.lastReadAt != null }
-        val savedPage = saved?.progressLocator?.let(::extractChapterFromLocator)?.minus(1)
+        val savedPage = saved?.savedFilePosition()?.page
+            ?: saved?.progressLocator?.let(::extractChapterFromLocator)?.minus(1)
         val progressFallback = ((work?.progressPercent ?: 0f) * maxUnit).toInt()
         return BookResume((savedPage ?: progressFallback).coerceIn(0, maxUnit))
     }

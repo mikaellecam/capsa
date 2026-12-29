@@ -17,10 +17,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +40,13 @@ import app.capsa.feature.reader.image.components.WebtoonBottomHudSheet
 import app.capsa.feature.reader.image.components.WebtoonStripCanvas
 import app.capsa.feature.reader.image.components.WebtoonTopHud
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+private const val SCROLL_PAUSE_MS = 300L
 
 @Composable
 fun WebtoonReaderScreen(
@@ -63,17 +69,19 @@ fun WebtoonReaderScreen(
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
 
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = uiState.targetStripIndex)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = uiState.targetStrip.index)
 
-    // Until the list reaches the restored strip, the strip it shows is not one the reader chose.
-    var syncedToken by remember { mutableIntStateOf(-1) }
-    val syncToken = uiState.scrollSyncToken
-    val syncTarget = uiState.targetStripIndex
+    // The list keeps its distance in pixels when the strips change size, which is another place in the image.
+    val viewportWidth by remember { derivedStateOf { listState.layoutInfo.viewportSize.width } }
+    val syncRequest = Triple(uiState.scrollSyncToken, viewportWidth, uiState.sidePaddingDp)
 
-    LaunchedEffect(syncToken) {
-        val maxIdx = (uiState.stripCount - 1).coerceAtLeast(0)
-        listState.scrollToItem(syncTarget.coerceIn(0, maxIdx))
-        syncedToken = syncToken
+    // Until the list reaches the place asked for, the one it shows is not one the reader chose.
+    var syncedRequest by remember { mutableStateOf<Any?>(null) }
+    val syncedToken = if (syncedRequest == syncRequest) uiState.scrollSyncToken else -1
+
+    LaunchedEffect(syncRequest) {
+        listState.scrollToPlace(uiState.targetStrip, uiState.stripCount)
+        syncedRequest = syncRequest
     }
 
     LaunchedEffect(uiState.autoScrollPlaying, uiState.autoScrollSpeed, uiState.activeChapterId) {
@@ -96,6 +104,10 @@ fun WebtoonReaderScreen(
         derivedStateOf { computeEpisodeProgress(listState, uiState.stripCount) }
     }
 
+    val reportProgress by rememberUpdatedState {
+        viewModel.onProgressChanged(listState.place(uiState.stripCount), episodeProgress, syncedToken)
+    }
+
     LaunchedEffect(
         currentStripIndex,
         episodeProgress >= 0.98f,
@@ -104,12 +116,21 @@ fun WebtoonReaderScreen(
         uiState.stripCount,
         syncedToken,
     ) {
-        viewModel.onProgressChanged(currentStripIndex, episodeProgress, syncedToken)
+        reportProgress()
+        // Within a strip, the place is saved once scrolling pauses. The first value counts too: the list may have moved
+        // since the line above.
+        snapshotFlow { listState.place(uiState.stripCount) }.collectLatest {
+            delay(SCROLL_PAUSE_MS)
+            reportProgress()
+        }
     }
 
     LifecycleStartEffect(viewModel) {
         viewModel.onScreenStarted()
-        onStopOrDispose { viewModel.onScreenStopped() }
+        onStopOrDispose {
+            reportProgress()
+            viewModel.onScreenStopped()
+        }
     }
 
     val progressPct = (episodeProgress * 100f).roundToInt().coerceIn(0, 100)
@@ -217,6 +238,26 @@ fun WebtoonReaderScreen(
     }
 }
 
+private suspend fun LazyListState.scrollToPlace(place: StripPlace, stripCount: Int) {
+    val index = place.index.coerceIn(0, (stripCount - 1).coerceAtLeast(0))
+    scrollToItem(index)
+    // Its height is only known once it is on screen.
+    val height = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: return
+    scrollToItem(index, (height * place.fraction).roundToInt())
+}
+
+private fun LazyListState.place(stripCount: Int): StripPlace {
+    // Below the last strip there is only the end of the episode.
+    if (firstVisibleItemIndex >= stripCount) return StripPlace((stripCount - 1).coerceAtLeast(0), 1f)
+    return StripPlace(firstVisibleItemIndex, firstItemFraction())
+}
+
+/** How much of the first visible strip has scrolled past. */
+private fun LazyListState.firstItemFraction(): Float {
+    val first = layoutInfo.visibleItemsInfo.firstOrNull()?.takeIf { it.size > 0 } ?: return 0f
+    return (-first.offset.toFloat() / first.size.toFloat()).coerceIn(0f, 1f)
+}
+
 private suspend fun runAutoScrollLoop(
     listState: LazyListState,
     pxPerSecond: Float,
@@ -244,12 +285,6 @@ private fun computeEpisodeProgress(listState: LazyListState, stripCount: Int): F
     val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()
     if (lastVisible != null && lastVisible.index >= stripCount) return 1f
 
-    val firstVisible = layoutInfo.visibleItemsInfo.firstOrNull()
-    val itemFraction = if (firstVisible != null && firstVisible.size > 0) {
-        (-firstVisible.offset.toFloat() / firstVisible.size.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    return ((listState.firstVisibleItemIndex.toFloat() + itemFraction) / stripCount.toFloat())
+    return ((listState.firstVisibleItemIndex.toFloat() + listState.firstItemFraction()) / stripCount.toFloat())
         .coerceIn(0f, 1f)
 }

@@ -14,7 +14,8 @@ data class WebtoonReaderUiState(
     val realTiles: List<ComicStripTile> = emptyList(),
     val stripCount: Int = 0,
     val canCutFile: Boolean = false,
-    val targetStripIndex: Int = 0,
+    /** Where the reader is, for the list to go to when it opens or changes size. */
+    val targetStrip: StripPlace = StripPlace(),
     val scrollSyncToken: Int = 0,
     val sidePaddingDp: Int = 0,
     val autoScrollSpeed: Float = DEFAULT_AUTO_SCROLL_SPEED,

@@ -137,7 +137,7 @@ fun mergeParts(existing: List<Chapter>, incoming: List<Chapter>, liveSourceIds: 
         // The title had this file in one piece, with a page to go back to. It stays in one piece.
         if (whole != null && hasNoOtherPart) {
             val pageCount = incoming.sumOf { it.pageCount }
-            return listOf(whole.copy(sourceId = incoming.first().sourceId, firstPage = 0, pageCount = pageCount))
+            return listOf(whole.withFile(incoming.first().sourceId, firstPage = 0, pageCount = pageCount))
         }
     }
     return incoming.mapNotNull { part ->
@@ -145,11 +145,15 @@ fun mergeParts(existing: List<Chapter>, incoming: List<Chapter>, liveSourceIds: 
         when {
             same.isEmpty() -> part
             same.any { it.sourceId in liveSourceIds } -> null
-            else -> same.first().copy(
-                sourceId = part.sourceId,
-                firstPage = part.firstPage,
-                pageCount = part.pageCount,
-            )
+            else -> same.first().withFile(part.sourceId, part.firstPage, part.pageCount)
         }
     }
 }
+
+/** The saved place counts from the start of the file, so it is only kept when the part starts at the same page. */
+private fun Chapter.withFile(sourceId: String, firstPage: Int, pageCount: Int): Chapter = copy(
+    sourceId = sourceId,
+    firstPage = firstPage,
+    pageCount = pageCount,
+    progressLocator = progressLocator.takeIf { firstPage == this.firstPage },
+)

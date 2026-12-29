@@ -13,11 +13,13 @@ import app.capsa.core.model.ReadingSession
 import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.core.model.WorkSource
+import app.capsa.core.model.buildPageLocator
 import app.capsa.core.model.computeResumeChapterIndex
 import app.capsa.core.model.cutPart
 import app.capsa.core.model.joinToPrevious
 import app.capsa.core.model.overallProgress
 import app.capsa.core.model.previousPartInFile
+import app.capsa.core.model.savedFilePosition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -151,7 +153,7 @@ class MangaReaderViewModel(
         val nextPageZeroBased = if (chapterChanged) {
             lastInitializedChapterId = activeChapter?.id
             val restored = when (pendingStart) {
-                PartStart.SAVED -> resolveSavedPageZeroBased(activeChapter, totalPages)
+                PartStart.SAVED -> resolveSavedPageZeroBased(activeChapter, pages)
                 PartStart.BEGINNING -> 0
                 PartStart.END -> totalPages - 1
             }
@@ -235,7 +237,10 @@ class MangaReaderViewModel(
                     chapterId = chapter.id,
                     currentPage = pageNumber,
                     isRead = chapter.isRead || pageNumber >= totalPages,
-                    progressLocator = "page:$pageNumber/$totalPages",
+                    progressLocator = buildPageLocator(
+                        page = state.firstPageInFile + pageNumber - 1,
+                        pageCount = state.archiveSource?.pages?.size ?: totalPages,
+                    ),
                 )
             }
             if (shouldUpdateWork) {
@@ -417,8 +422,10 @@ private fun clampChapterIndex(activeIndex: Int, chapters: List<Chapter>): Int {
     }
 }
 
-private fun resolveSavedPageZeroBased(activeChapter: Chapter?, totalPages: Int): Int {
-    val saved = activeChapter?.currentPage ?: 1
-    val maxIndex = (totalPages - 1).coerceAtLeast(0)
-    return if (saved > 0) (saved - 1).coerceIn(0, maxIndex) else 0
+/** Counted from the first of [pages], the ones of the chapter in its file. */
+private fun resolveSavedPageZeroBased(activeChapter: Chapter?, pages: IntRange): Int {
+    val inFile = activeChapter?.savedFilePosition()?.page
+    if (inFile != null && inFile in pages) return inFile - pages.first
+    val saved = (activeChapter?.currentPage ?: 0) - 1
+    return saved.coerceIn(0, (pages.count() - 1).coerceAtLeast(0))
 }

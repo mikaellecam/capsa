@@ -135,7 +135,7 @@ Chapter (Chapters/Volumes for Manga/Webtoon, or single/multi-file parts for Book
 ├── sourceId -> WorkSource.id
 ├── number: Float?, volume: Float?, title: String
 ├── isRead: Boolean, isDownloaded: Boolean
-├── progressLocator: String? (Readium Locator JSON for EPUB, or pageIndex/scrollOffset JSON for images)
+├── progressLocator: String? (JSON, the same for every device: docs/server-spec.md, section 4)
 └── lastReadAt, updatedAt
 
 Annotation (Highlights & Bookmarks)

@@ -1,6 +1,7 @@
 package app.capsa.feature.reader.book
 
 import app.capsa.core.model.Chapter
+import app.capsa.core.model.buildPageLocator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,6 +53,8 @@ class ResumePositionTest {
         val pdf = listOf(chapter(0, pages = 300).openedAt(index = 119, page = 120, now = 1))
         assertEquals(119 to 0, resume(pdf, units = 300, pdf = true))
         assertEquals(119 to 0, resume(pdf, requested = 0, units = 300, pdf = true))
+        val shared = pdf.map { it.copy(progressLocator = buildPageLocator(page = 41, pageCount = 300)) }
+        assertEquals("the format shared by every device", 41 to 0, resume(shared, units = 300, pdf = true))
     }
 
     @Test

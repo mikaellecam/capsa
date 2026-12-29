@@ -1,6 +1,7 @@
 package app.capsa.feature.reader.book
 
 import app.capsa.core.model.Chapter
+import app.capsa.core.model.buildPageLocator
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -39,6 +40,7 @@ internal fun Chapter.savedPosition(): Double? {
 
 /** The place on screen. A chapter closed before it was laid out only has a page number. */
 internal fun BookReaderUiState.currentLocator(): String {
+    if (activeContent is ActiveBookContent.Pdf) return buildPageLocator(currentIndex, totalUnits)
     val position = positionInChapter
     val chapter = (activeContent as? ActiveBookContent.Epub)?.engine?.chapters?.getOrNull(currentIndex)
     if (position == null || chapter == null) return buildLocatorJson(currentIndex + 1, overallProgressFraction)

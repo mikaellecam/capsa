@@ -12,6 +12,7 @@ import app.capsa.core.model.BookSearchHit
 import app.capsa.core.model.Chapter
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.Work
+import app.capsa.core.model.buildPageLocator
 import app.capsa.feature.reader.book.dictionary.BookReaderDictionaryController
 import app.capsa.feature.reader.book.translation.BookReaderTranslationController
 import kotlinx.coroutines.Dispatchers
@@ -618,7 +619,7 @@ internal class BookReaderViewModel(
                         repository = repository,
                         workId = workId,
                         chapter = storedChapterAt(safeIndex, content),
-                        locator = buildLocatorJson(safeIndex + 1, progress),
+                        locator = buildPageLocator(safeIndex, totalUnits.coerceAtLeast(1)),
                         virtualPageIndex = safeIndex,
                         totalVirtualPages = totalUnits.coerceAtLeast(1),
                         progress = progress,

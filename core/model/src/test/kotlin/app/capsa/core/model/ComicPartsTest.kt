@@ -101,6 +101,13 @@ class ComicPartsTest {
         assertEquals("a:0" to "b", merged.id to merged.sourceId)
         assertEquals(40 to 90, merged.currentPage to merged.pageCount)
 
+        val place = buildPageLocator(39, 100)
+        val withPlace = listOf(part(1f).copy(currentPage = 40, progressLocator = place))
+        val sameStart = mergeParts(withPlace, listOf(part(1f, file = "b")), emptySet()).single()
+        val otherStart = mergeParts(withPlace, listOf(part(1f, file = "b", firstPage = 5)), emptySet()).single()
+        assertEquals(place, sameStart.progressLocator)
+        assertEquals("counted in the whole file", null, otherStart.progressLocator)
+
         val chapters = listOf(
             part(1f, 1f, file = "b", pages = 20),
             part(1f, 2f, file = "b", firstPage = 20, pages = 70),

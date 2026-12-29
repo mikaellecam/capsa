@@ -162,7 +162,8 @@ A position has to mean the same thing on a phone, a tablet and a computer. Today
 - `inChapter` is the share of the chapter's text before the first visible character, so it survives a change of font. Spaces are not counted, and each `img` or `svg` counts as one character, so every device gets the same number.
 - An EPUB position changes only when the reader turns a page. A new font size or screen changes the page, not the position. Otherwise it would slip back a little each time.
 - `spineIndex` counts from 0, over the readable files of the spine.
-- Pages and images count from 1.
+- Pages and images count from 1, over the whole file even when it holds several volumes.
+- `page` is the last page on screen when two are shown. `inImage` is the share of the image above the top of the screen.
 - `currentPage` and `pageCount` of an EPUB become local values, worked out from the position when the book opens. They are not synced.
 - Positions in the old formats are still read, and are rewritten the next time the title is opened.
 
@@ -335,7 +336,7 @@ Each step is finished when it has been **used for real reading for a week**, not
 Useful even without a server.
 
 - [x] EPUB positions that do not depend on the screen (section 4), including reading the old ones
-- [ ] The same format for comics, webtoons and PDF, whose positions already do not depend on the screen
+- [x] The same format for comics, webtoons and PDF
 - [x] Series made of several files: import, linking by hand, and reading from one file to the next
 - [x] Several volumes in one file: detection, and splitting by hand
 - [ ] Join titles imported separately, move a file to another title, and read the outline of a PDF

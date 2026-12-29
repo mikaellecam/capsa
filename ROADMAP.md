@@ -21,7 +21,7 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [x] Named "Capsa Server". A name of its own can wait until it is useful to other apps.
 - [x] Self-hosting and a free hosted version come first. Paid plans are decided later.
 
-**Can go on without these:** the shared position format, then joining titles imported separately (Step 0 of Milestone 3).
+**Can go on without these:** the server repository and its folder scan (Step 1 of Milestone 3), and joining titles imported separately (Step 0).
 
 ---
 
@@ -108,7 +108,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 
 **Step 0 — Prepare Capsa**
 - [x] EPUB positions that do not depend on the screen or font size
-- [ ] The shared position format for comics, webtoons and PDF
+- [x] The shared position format for comics, webtoons and PDF; webtoons reopen at the exact spot inside a strip
 - [x] Series made of several files: a folder import groups them, and the comic readers move from one file to the next
 - [x] Several volumes in one file: detected automatically, or split by hand in the reader
 - [ ] Join titles that were imported separately, and move a file to another title
