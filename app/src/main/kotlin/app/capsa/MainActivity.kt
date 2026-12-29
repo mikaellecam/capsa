@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ import app.capsa.feature.discover.SmartBrowserScreen
 import app.capsa.feature.discover.SourcesPluginsScreen
 import app.capsa.feature.discover.opds.OpdsScreen
 import app.capsa.feature.discover.server.CapsaServerScreen
+import app.capsa.feature.discover.server.ServerSync
 import app.capsa.feature.library.LibraryScreen
 import app.capsa.feature.library.WorkDetailsScreen
 import app.capsa.feature.rankings.ActivityStatsScreen
@@ -86,6 +88,7 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
     private val repository: CapsaRepository by inject()
     private val localFileImporter: LocalFileImporter by inject()
+    private val serverSync: ServerSync by inject()
     private val incomingImports: IncomingImportViewModel by viewModels {
         viewModelFactory {
             initializer { IncomingImportViewModel(applicationContext, localFileImporter, repository) }
@@ -134,6 +137,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         CapsaAppRoot(
                             repository = repository,
+                            serverSync = serverSync,
                             incomingImportReport = incomingImportReport,
                             onDismissImportReport = incomingImports::dismissReport,
                         )
@@ -162,6 +166,16 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onStart() {
+        super.onStart()
+        serverSync.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        serverSync.startSoon()
+    }
+
     override fun onDestroy() {
         BookReaderPreloader.clear()
         super.onDestroy()
@@ -182,6 +196,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CapsaAppRoot(
     repository: CapsaRepository,
+    serverSync: ServerSync,
     incomingImportReport: SecurityReport?,
     onDismissImportReport: () -> Unit,
 ) {
@@ -218,6 +233,7 @@ private fun CapsaAppRoot(
             if (repository.continuesOnWebsite(work.id)) {
                 navController.navigate(CapsaRoutes.webSeries(work, resume = true))
             } else {
+                serverSync.bringUpToDate(work.id)
                 openReader(work.id, work.mediaType, chapterIndex)
             }
         }
@@ -350,6 +366,7 @@ private fun CapsaAppRoot(
                     ),
                 ) { entry ->
                     val workId = entry.arguments?.getString("workId").orEmpty()
+                    DisposableEffect(Unit) { onDispose { serverSync.startSoon() } }
                     MangaReaderScreen(
                         workId = workId,
                         initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
@@ -370,6 +387,7 @@ private fun CapsaAppRoot(
                     ),
                 ) { entry ->
                     val workId = entry.arguments?.getString("workId").orEmpty()
+                    DisposableEffect(Unit) { onDispose { serverSync.startSoon() } }
                     WebtoonReaderScreen(
                         workId = workId,
                         initialChapterIndex = entry.arguments?.getInt("chapter") ?: -1,
@@ -455,6 +473,7 @@ private fun CapsaAppRoot(
                 composable(CapsaRoutes.CAPSA_SERVER) {
                     CapsaServerScreen(
                         repository = repository,
+                        sync = serverSync,
                         onBack = { navController.popBackStack() },
                         onRead = ::openReader,
                     )

@@ -1,5 +1,6 @@
 package app.capsa.feature.discover.server
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.CapsaFilterChipRow
@@ -30,6 +32,7 @@ import app.capsa.core.model.MediaType
 import app.capsa.feature.discover.opds.OpdsMessage
 import app.capsa.feature.discover.opds.OpdsSearchField
 import app.capsa.source.server.ServerTitle
+import java.util.Date
 
 private val KindLabels = mapOf(
     "All" to null,
@@ -41,6 +44,7 @@ private val KindLabels = mapOf(
 @Composable
 internal fun ServerTitleGrid(
     uiState: CapsaServerUiState,
+    syncStatus: SyncStatus,
     viewModel: CapsaServerViewModel,
     covers: ServerCovers,
     gridState: LazyGridState,
@@ -62,6 +66,13 @@ internal fun ServerTitleGrid(
                     selected = KindLabels.entries.first { it.value == uiState.kind }.key,
                     onSelect = { viewModel.selectKind(KindLabels[it]) },
                 )
+                syncStatus.text()?.let {
+                    Text(
+                        text = it,
+                        color = LocalCapsaColors.current.muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
         items(uiState.titles, key = { it.id }) { title ->
@@ -81,6 +92,17 @@ internal fun ServerTitleGrid(
                 )
             }
         }
+    }
+}
+
+/** Nothing before the first sync. */
+@Composable
+private fun SyncStatus.text(): String? {
+    val time = lastSuccessMs?.let { DateFormat.getTimeFormat(LocalContext.current).format(Date(it)) }
+    return when {
+        problem != null && time != null -> "Not synced since $time. $problem"
+        problem != null -> "Not synced. $problem"
+        else -> time?.let { "Synced at $it" }
     }
 }
 

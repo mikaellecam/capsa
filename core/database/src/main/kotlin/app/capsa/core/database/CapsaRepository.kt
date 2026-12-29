@@ -14,7 +14,8 @@ class CapsaRepository(
 ) : WorkRepository by RoomWorkRepository(database),
     ReaderContentRepository by RoomReaderContentRepository(database),
     StoredFileRepository by RoomStoredFileRepository(database),
-    CollectionBackupRepository by RoomCollectionBackupRepository(database) {
+    CollectionBackupRepository by RoomCollectionBackupRepository(database),
+    SyncRepository by RoomSyncRepository(database) {
 
     /**
      * Holds what is read on websites and on a Capsa Server without being in the library. The readers treat it like the library, but it is gone when the app closes

@@ -5,6 +5,7 @@ import app.capsa.core.database.CapsaDatabase
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.database.ThemePreferencesStore
 import app.capsa.core.security.PreImportSecurityGate
+import app.capsa.feature.discover.server.ServerSync
 import app.capsa.source.local.LibraryFiles
 import app.capsa.source.local.LocalFileImporter
 import kotlinx.coroutines.CoroutineScope
@@ -33,4 +34,5 @@ val capsaAppModule = module {
     single { CapsaRepository(get(), get()) { CapsaDatabase.createInMemory(androidContext()) } }
     single { PreImportSecurityGate() }
     single { LocalFileImporter(get()) }
+    single { ServerSync(androidContext(), get()) }
 }

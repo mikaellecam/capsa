@@ -47,6 +47,9 @@ internal data class CapsaServerUiState(
     val openTitle: ServerTitle? = null,
     val details: ServerTitleDetails? = null,
     val detailsProblem: ServerProblem? = null,
+    /** Whether the open title is in the library, or null while that is not known. */
+    val isInLibrary: Boolean? = null,
+    val isAdding: Boolean = false,
 
     /** The part whose book is being downloaded. */
     val downloadingPartId: String? = null,
@@ -58,7 +61,10 @@ internal data class CapsaServerUiState(
     val readerTarget: ReaderTarget? = null,
 )
 
-internal class CapsaServerViewModel(private val repository: CapsaRepository) : ViewModel() {
+internal class CapsaServerViewModel(
+    private val repository: CapsaRepository,
+    private val sync: ServerSync,
+) : ViewModel() {
 
     private val opener = ServerTitleOpener(repository)
 
@@ -73,6 +79,7 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
     private var titlesJob: Job? = null
     private var detailsJob: Job? = null
     private var readJob: Job? = null
+    private var libraryJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -80,6 +87,7 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
                 titlesJob?.cancel()
                 detailsJob?.cancel()
                 readJob?.cancel()
+                libraryJob?.cancel()
                 client = server?.let(::CapsaServerClient)
                 _uiState.update {
                     CapsaServerUiState(
@@ -106,6 +114,7 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
             try {
                 val server = CapsaServerClient.pair(url, code.trim(), Build.MODEL)
                 repository.preferencesStore.setCapsaServer(server)
+                sync.start()
             } catch (e: UnreachableException) {
                 val hint = if ("://" in address) "" else " If it uses https, start the address with https://"
                 _uiState.update { it.copy(connectMessage = e.message + hint) }
@@ -174,7 +183,11 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
     fun open(title: ServerTitle) {
         val current = client ?: return
         detailsJob?.cancel()
-        _uiState.update { it.copy(openTitle = title, details = null, detailsProblem = null) }
+        libraryJob?.cancel()
+        _uiState.update { it.copy(openTitle = title, details = null, detailsProblem = null, isInLibrary = null) }
+        libraryJob = viewModelScope.launch {
+            repository.observeWork(title.id).collect { work -> _uiState.update { it.copy(isInLibrary = work != null) } }
+        }
         detailsJob = viewModelScope.launch {
             try {
                 val details = current.title(title.id)
@@ -188,6 +201,7 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
     fun closeTitle() {
         detailsJob?.cancel()
         readJob?.cancel()
+        libraryJob?.cancel()
         _uiState.update {
             it.copy(
                 openTitle = null,
@@ -200,6 +214,31 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
         }
     }
 
+    fun addToLibrary() {
+        val details = _uiState.value.details ?: return
+        val current = client ?: return
+        if (_uiState.value.isAdding) return
+        _uiState.update { it.copy(isAdding = true, openMessage = null) }
+        viewModelScope.launch {
+            // First, or a deletion that the server has not heard of yet would take the title out again.
+            val problem = sync.start().await() ?: addAndWait(current, details)
+            _uiState.update { it.copy(isAdding = false, openMessage = problem ?: it.openMessage) }
+        }
+    }
+
+    /** Returns what went wrong. */
+    private suspend fun addAndWait(client: CapsaServerClient, details: ServerTitleDetails): String? {
+        try {
+            client.addToLibrary(details.id)
+        } catch (e: ServerException) {
+            return e.message
+        }
+        sync.start().await()?.let { return it }
+        opener.keepWhatWasRead(details)
+        sync.start()
+        return null
+    }
+
     /** Opens [part], or for null the title where it was left. */
     fun read(part: ServerPart?, context: Context) {
         val details = _uiState.value.details ?: return
@@ -209,6 +248,7 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
         readJob?.cancel()
         _uiState.update { it.copy(downloadingPartId = null, openMessage = null, report = null) }
         readJob = viewModelScope.launch {
+            sync.bringUpToDate(details.id)
             val target = if (file.isComic) {
                 opener.openComic(details, part)
             } else {
@@ -251,10 +291,11 @@ internal class CapsaServerViewModel(private val repository: CapsaRepository) : V
     private fun ServerException.toProblem() = ServerProblem(message, isNotPaired = this is NotPairedException)
 
     companion object {
-        fun factory(repository: CapsaRepository): ViewModelProvider.Factory =
+        fun factory(repository: CapsaRepository, sync: ServerSync): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = CapsaServerViewModel(repository) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    CapsaServerViewModel(repository, sync) as T
             }
     }
 }

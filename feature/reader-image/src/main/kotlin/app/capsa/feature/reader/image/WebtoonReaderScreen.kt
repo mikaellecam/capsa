@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
+import app.capsa.feature.reader.image.components.PlaceElsewhereNotice
 import app.capsa.feature.reader.image.components.ReaderPartControls
 import app.capsa.feature.reader.image.components.WebtoonAutoScrollBadge
 import app.capsa.feature.reader.image.components.WebtoonBottomHudSheet
@@ -153,6 +154,15 @@ fun WebtoonReaderScreen(
                 coroutineScope.launch { listState.animateScrollToItem(0) }
             },
         )
+
+        uiState.placeElsewhere?.let { place ->
+            PlaceElsewhereNotice(
+                place = place,
+                onGo = viewModel::onGoToPlaceElsewhere,
+                onDismiss = viewModel::onDismissPlaceElsewhere,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
 
         if (uiState.brightnessDim > 0.005f) {
             Box(

@@ -13,7 +13,8 @@ interface WorkDao {
         SELECT * FROM works
         WHERE deletedAt IS NULL AND (
             status != 'PLAN_TO_READ' OR id IN (
-                SELECT workId FROM work_sources WHERE localCachePath IS NOT NULL AND deletedAt IS NULL
+                SELECT workId FROM work_sources
+                WHERE (localCachePath IS NOT NULL OR sourceType = 'CAPSA_SERVER') AND deletedAt IS NULL
             )
         )
         ORDER BY COALESCE(lastReadAt, updatedAt) DESC
@@ -51,7 +52,8 @@ interface WorkDao {
     @Query(
         """
         UPDATE works
-        SET progressPercent = :progressPercent,
+        SET readingRound = readingRound + (:startsRound AND :progressPercent < progressPercent),
+            progressPercent = :progressPercent,
             currentChapterLabel = COALESCE(:chapterLabel, currentChapterLabel),
             startedAt = COALESCE(startedAt, :nowMs),
             lastReadAt = :nowMs,
@@ -64,6 +66,7 @@ interface WorkDao {
         progressPercent: Float,
         chapterLabel: String?,
         nowMs: Long,
+        startsRound: Boolean = false,
     )
 
     @Query(
@@ -117,7 +120,12 @@ interface WishlistDao {
 
 @Dao
 interface WorkSourceDao {
-    @Query("SELECT DISTINCT workId FROM work_sources WHERE localCachePath IS NOT NULL AND deletedAt IS NULL")
+    @Query(
+        """
+        SELECT DISTINCT workId FROM work_sources
+        WHERE (localCachePath IS NOT NULL OR sourceType = 'CAPSA_SERVER') AND deletedAt IS NULL
+        """,
+    )
     fun observeWorkIdsWithFile(): Flow<List<String>>
 
     @Query("SELECT * FROM work_sources WHERE workId = :workId AND deletedAt IS NULL ORDER BY updatedAt DESC")
@@ -165,6 +173,15 @@ interface WorkSourceDao {
         """,
     )
     suspend fun getRemovedFilePaths(): List<String>
+
+    /** Titles with a file that came from this device, which may be the only copy. */
+    @Query(
+        """
+        SELECT DISTINCT workId FROM work_sources
+        WHERE localCachePath IS NOT NULL AND sourceType != 'CAPSA_SERVER' AND deletedAt IS NULL
+        """,
+    )
+    suspend fun getWorkIdsWithOwnFile(): List<String>
 
     /** Leaves `updatedAt` alone: the hash is not an edit, and the preferred source is the one updated last. */
     @Query("UPDATE work_sources SET contentHash = :contentHash WHERE id = :sourceId AND contentHash IS NULL")

@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +46,11 @@ class WorkDetailsViewModel(
 
     init {
         observeAndBackfillStaleEpubChapters()
+        viewModelScope.launch {
+            // Here or, through a sync, on another device.
+            repository.observeWork(workId).dropWhile { it == null }.first { it == null }
+            _isDeleted.value = true
+        }
     }
 
     private val collectionsSnapshotFlow = combine(
@@ -225,7 +232,6 @@ class WorkDetailsViewModel(
         viewModelScope.launch {
             repository.softDeleteWork(workId)
             LibraryFiles.purgeRemoved(appContext, repository)
-            _isDeleted.value = true
         }
     }
 

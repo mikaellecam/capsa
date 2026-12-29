@@ -2,6 +2,8 @@ package app.capsa.source.server
 
 import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.MediaType
+import app.capsa.core.model.SyncAnswer
+import app.capsa.core.model.SyncRequest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
@@ -73,6 +75,21 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
     /** Saves a whole file to [destination]. Nothing in it has been checked. */
     suspend fun download(fileId: String, destination: File) =
         send(Request.Builder().url(api("files", fileId))) { it.saveTo(destination) }
+
+    /** Puts a title in the library of this account. It arrives with the next sync. */
+    suspend fun addToLibrary(titleId: String) =
+        send(Request.Builder().url(api("titles", titleId, "add")).post(ByteArray(0).toRequestBody())) { }
+
+    suspend fun sync(request: SyncRequest): SyncAnswer {
+        val body = json.encodeToString(SyncRequest.serializer(), request).toRequestBody(JSON_TYPE)
+        return read(Request.Builder().url(api("sync")).post(body), SyncAnswer.serializer())
+    }
+
+    /** Null when [address] does not lead to this server. Nothing has checked that it is an image. */
+    suspend fun cover(address: String, width: Int): ByteArray? {
+        val url = coverUrl(address, width)?.toHttpUrlOrNull()?.takeIf { it.isSameServer(home) } ?: return null
+        return send(Request.Builder().url(url)) { it.readLimited(MAX_PAGE_BYTES).readByteArray() }
+    }
 
     /** Removes this device from the server. */
     suspend fun disconnect(deviceId: String) = send(Request.Builder().url(api("devices", deviceId)).delete()) { }
@@ -193,6 +210,7 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
 
         /** The same as for files from other places. */
         private const val MAX_FILE_BYTES = 250L * 1024L * 1024L
+        private val JSON_TYPE = "application/json".toMediaType()
         private const val NOT_A_SERVER = "There is no Capsa Server at this address."
 
         private val json = Json {
@@ -217,7 +235,7 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
             client.read(Request.Builder().url(client.api("server")), About.serializer())
             val body = json.encodeToString(PairRequest.serializer(), PairRequest(code, deviceName))
             val request = Request.Builder().url(client.api("pair"))
-                .post(body.toRequestBody("application/json".toMediaType()))
+                .post(body.toRequestBody(JSON_TYPE))
             val paired = client.read(request, Paired.serializer())
             return CapsaServer(address.toString(), paired.accountName, paired.deviceId, paired.token)
         }

@@ -2,8 +2,11 @@ package app.capsa.source.server
 
 import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.MediaType
+import app.capsa.core.model.SyncChange
+import app.capsa.core.model.SyncRequest
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.buildJsonObject
 import okhttp3.Cache
 import okhttp3.Request
 import org.junit.Assert.assertEquals
@@ -88,6 +91,30 @@ class CapsaServerClientTest {
             assertTrue("Authorization: Bearer secret" in requests.last())
             assertTrue("Host: ${home.removePrefix("http://").removeSuffix("/")}" in requests.last())
             CapsaServerClient(server).disconnect("d1")
+        }
+    }
+
+    @Test
+    fun `syncs and adds titles`() {
+        val answers = mapOf(
+            "POST /api/v1/titles/t1/add" to (204 to ""),
+            "POST /api/v1/sync" to (
+                200 to """{"epoch":"e","startOver":false,"cursor":7,"more":false,"later":1,"results":[],"changes":[
+                    {"kind":"work","id":"t1","group":"rating","rev":7,"changedAt":5,"value":{"rating":8.5}}]}"""
+                ),
+            "GET /api/v1/titles/t1/cover" to (200 to "image"),
+        )
+        withServer(answers) { home ->
+            client(home).addToLibrary("t1")
+            val change = SyncChange("work", "t1", "status", baseRev = 0, changedAt = 4, buildJsonObject { })
+            val answer = client(home).sync(SyncRequest(epoch = null, clientNow = 9, changes = listOf(change)))
+            assertEquals(listOf(7L, 5L), answer.changes.single().let { listOf(it.rev, it.changedAt) })
+            val sent = """{"clientNow":9,"changes":[{"kind":"work","id":"t1","group":"status","baseRev":0,""" +
+                """"changedAt":4,"value":{}}]}"""
+            assertTrue(requests.last(), requests.last().endsWith(sent))
+
+            assertEquals("image", client(home).cover("/api/v1/titles/t1/cover?v=1", 100)?.decodeToString())
+            assertNull("the key stays with the server", client(home).cover("https://example.org/cover", 100))
         }
     }
 

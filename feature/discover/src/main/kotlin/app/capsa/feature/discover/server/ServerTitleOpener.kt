@@ -16,6 +16,7 @@ import app.capsa.source.server.ServerFile
 import app.capsa.source.server.ServerPart
 import app.capsa.source.server.ServerTitleDetails
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -29,19 +30,41 @@ internal class ServerTitleOpener(
     private val importer: LocalFileImporter = LocalFileImporter(),
 ) {
     /**
-     * Comics are streamed. Until they can be added to the library, they go to the online one, which is gone when the
-     * app closes. Without a [part], reading goes on where it was left.
+     * Comics are streamed. One that is not in the library goes to the online one, which is gone when the app closes.
+     * Without a [part], reading goes on where it was left.
      */
     suspend fun openComic(title: ServerTitleDetails, part: ServerPart?): ReaderTarget {
+        library.getWork(title.id)?.let { return ReaderTarget(it.id, it.mediaType, library.indexOf(it.id, part)) }
         val online = library.online
-        val workId = CapsaRepository.SERVER_WORK_PREFIX + UUID.nameUUIDFromBytes(title.id.encodeToByteArray())
+        val workId = onlineIdOf(title)
         val known = online.getChaptersForWork(workId)
         online.upsertSources(title.toSources(workId))
         online.upsertChapters(title.toChapters(workId, known, now = System.currentTimeMillis()))
         val work = online.getWork(workId) ?: Work(id = workId, mediaType = title.comicType, title = title.name)
         online.upsertWork(work.copy(mediaType = title.comicType, title = title.name, authors = title.authors))
-        val index = part?.let { online.getChaptersForWork(workId).indexOfFirst { chapter -> chapter.id == it.id } }
-        return ReaderTarget(workId, title.comicType, index ?: -1)
+        return ReaderTarget(workId, title.comicType, online.indexOf(workId, part))
+    }
+
+    private suspend fun CapsaRepository.indexOf(workId: String, part: ServerPart?): Int =
+        if (part == null) -1 else getChaptersForWork(workId).indexOfFirst { it.id == part.id }
+
+    private fun onlineIdOf(title: ServerTitleDetails) =
+        CapsaRepository.SERVER_WORK_PREFIX + UUID.nameUUIDFromBytes(title.id.encodeToByteArray())
+
+    /** Brings what was read of [title] before it was in the library along, now that it is. */
+    suspend fun keepWhatWasRead(title: ServerTitleDetails) {
+        val online = library.online
+        val onlineId = onlineIdOf(title)
+        val read = online.getWork(onlineId)?.takeIf { it.lastReadAt != null } ?: return
+        val added = library.getWork(title.id) ?: return
+        library.upsertChapters(placesToKeep(online.getChaptersForWork(onlineId), library.getChaptersForWork(added.id)))
+        if (read.progressPercent > added.progressPercent) {
+            library.updateWorkProgress(added.id, read.progressPercent, read.currentChapterLabel)
+        }
+        library.markWorkStarted(added.id)
+        online.observeReadingSessions().first()
+            .filter { it.workId == onlineId }
+            .forEach { library.recordSession(it.copy(workId = added.id)) }
     }
 
     /** The title of the library that already has this file. */
@@ -70,6 +93,22 @@ internal class ServerTitleOpener(
         withContext(Dispatchers.IO) { localCachePath?.let { File(it).isFile } == true }
 
     private suspend fun CapsaRepository.upsertSources(sources: List<WorkSource>) = sources.forEach { upsertSource(it) }
+}
+
+/** The chapters [inLibrary] that were [read] later outside it, at the place reached there. */
+internal fun placesToKeep(read: List<Chapter>, inLibrary: List<Chapter>): List<Chapter> {
+    val places = read.associateBy { it.id }
+    return inLibrary.mapNotNull { chapter ->
+        val place = places[chapter.id]?.takeIf { (it.lastReadAt ?: 0L) > (chapter.lastReadAt ?: 0L) }
+        place?.let {
+            chapter.copy(
+                currentPage = it.currentPage,
+                progressLocator = it.progressLocator,
+                isRead = chapter.isRead || it.isRead,
+                lastReadAt = it.lastReadAt,
+            )
+        }
+    }
 }
 
 private val ServerTitleDetails.comicType: MediaType

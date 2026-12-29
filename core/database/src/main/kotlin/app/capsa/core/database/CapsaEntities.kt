@@ -39,6 +39,7 @@ data class WorkEntity(
     val lastReadAt: Long?,
     val updatedAt: Long,
     val deletedAt: Long?,
+    @ColumnInfo(defaultValue = "0") val readingRound: Int = 0,
 )
 
 @Entity(

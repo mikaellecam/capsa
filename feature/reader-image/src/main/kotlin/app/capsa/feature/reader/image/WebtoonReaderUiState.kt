@@ -13,6 +13,8 @@ data class WebtoonReaderUiState(
     val isOpening: Boolean = true,
     /** Why there is nothing to read, when the server could not give the file. */
     val problem: String? = null,
+    /** A chapter that was just read on another device, for the reader to go to. */
+    val placeElsewhere: Chapter? = null,
     val realTiles: List<ComicStripTile> = emptyList(),
     val stripCount: Int = 0,
     val canCutFile: Boolean = false,

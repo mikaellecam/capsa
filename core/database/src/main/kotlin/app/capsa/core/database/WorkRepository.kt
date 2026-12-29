@@ -109,6 +109,7 @@ internal class RoomWorkRepository(
                 progressPercent = clamped,
                 chapterLabel = label,
                 nowMs = now,
+                startsRound = true,
             )
             if (statusOverride != null) {
                 workDao.updateStatus(workId = workId, status = statusOverride.name, updatedAt = now)

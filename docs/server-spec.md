@@ -1,6 +1,6 @@
 # Capsa Server — Specification
 
-> **Status:** the scan, the catalog, pairing, covers, pages and downloads are built. Capsa can connect and browse. It cannot read from the server yet, and nothing is synced.
+> **Status:** the scan, the catalog, pairing, covers, pages and downloads are built. Capsa can connect, browse and read. Comics on the server can be added to the library, and their progress is synced. Books and everything else in the library are not synced yet.
 > **Scope:** the server, its API, the sync rules, and what Capsa for Android must change to use them. The web dashboard and desktop app are only outlined.
 
 ## 1. Purpose
@@ -214,8 +214,10 @@ POST /api/v1/sync
 - `results` answers every change that was sent, with the value that now counts, whether or not it was accepted.
 - At most 1,000 changes travel each way. `more` tells the device to ask again.
 - `changes` and `merged` are applied in the order of `rev`.
+- `startOver: true` means that the cursor is not from this server, or is from after the copy that was restored. Nothing was applied. With the same `epoch`, the device sends everything again; with another one, it forgets what was agreed on.
+- Not built yet: `merged`, the history, and `resend`. When the scan joins two titles, the server hands the progress over to the one that stays.
 - After a server restore, `resend: true` marks values that were already in sync, and the device also sends the merges it knows about.
-- Unknown kinds and groups are ignored by devices and kept by the server.
+- Unknown kinds and groups are ignored by devices. The server gives no result for them, so a device keeps them as unsent.
 
 ### When it runs
 
@@ -348,11 +350,14 @@ Useful even without a server.
 ### Step 1 — Manga on the server
 
 - [x] Scan, covers, page streaming, downloads, pairing
-- [ ] `PUT /files/{id}/parts`, `POST /titles/{id}/add`, a Docker image, and a test with a real CBR
+- [x] `POST /titles/{id}/add`
+- [ ] `PUT /files/{id}/parts`, a Docker image, and a test with a real CBR
 - [x] Capsa: connect and browse
 - [x] Capsa: stream comics, download EPUB and PDF
-- [ ] Capsa: add, keep on this device
-- [ ] Sync limited to titles on the server, using the final `/sync` request: what the server creates comes down, `position` and `progress` go both ways
+- [x] Capsa: add a comic to the library
+- [ ] Capsa: keep on this device
+- [x] Sync limited to comics on the server: what the server creates comes down; position, read, percent, status, rating, details and deletion go both ways
+- [ ] The same for books on the server
 
 **Done when** a series that exists only on the server can be read on the phone, away from home and back, and resumes on the right page.
 

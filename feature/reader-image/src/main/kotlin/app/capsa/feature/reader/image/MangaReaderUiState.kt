@@ -16,6 +16,8 @@ data class MangaReaderUiState(
     val isOpening: Boolean = true,
     /** Why there is nothing to read, when the server could not give the file. */
     val problem: String? = null,
+    /** A chapter that was just read on another device, for the reader to go to. */
+    val placeElsewhere: Chapter? = null,
     val totalPages: Int = 0,
     /** Where the chapter starts in its file. Every other page index counts from there. */
     val firstPageInFile: Int = 0,

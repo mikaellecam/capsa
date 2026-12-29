@@ -118,13 +118,15 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [ ] Store the text around new highlights, so a repeated phrase is not ambiguous
 
 **Step 1 — Manga on the server**
-- [x] Server: folder scan, covers, page streaming, downloads, device pairing (in the `capsa-server` repository, local for now)
+- [x] Server: folder scan, covers, page streaming, downloads, device pairing (in the `capsa-server` repository, private for now)
 - [ ] Server: check a real CBR, and package it with Docker
 - [ ] Server: set by hand where each volume of a file starts
 - [x] Capsa: connect with a code, browse and search the server's titles
 - [x] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
-- [ ] Capsa: add to library, "Keep on this device"
-- [ ] Progress sync for titles on the server
+- [x] Capsa: add a comic on the server to the library
+- [x] Progress sync for comics on the server: position, percent, status and rating, with an offer to go where another device stopped
+- [ ] Capsa: "Keep on this device"
+- [ ] Progress sync for books on the server, which are only downloaded so far
 
 **Step 2 — Everything in sync**
 - [ ] Make Capsa ready for changes coming from other devices ([docs/sync-engine.md](docs/sync-engine.md), section 8)

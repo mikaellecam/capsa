@@ -32,6 +32,7 @@ import app.capsa.feature.reader.image.components.MangaBottomHudSheet
 import app.capsa.feature.reader.image.components.MangaPagerCanvas
 import app.capsa.feature.reader.image.components.MangaTopHud
 import app.capsa.feature.reader.image.components.MangaZoomResetBadge
+import app.capsa.feature.reader.image.components.PlaceElsewhereNotice
 import app.capsa.feature.reader.image.components.ReaderPartControls
 import kotlinx.coroutines.launch
 
@@ -118,6 +119,15 @@ fun MangaReaderScreen(
                 }
             },
         )
+
+        uiState.placeElsewhere?.let { place ->
+            PlaceElsewhereNotice(
+                place = place,
+                onGo = viewModel::onGoToPlaceElsewhere,
+                onDismiss = viewModel::onDismissPlaceElsewhere,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
 
         if (uiState.brightnessDim > 0.005f) {
             Box(

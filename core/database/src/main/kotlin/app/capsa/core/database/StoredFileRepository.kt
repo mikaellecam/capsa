@@ -14,7 +14,7 @@ internal fun volumeLabel(volume: Float?, number: Float?): String? = listOfNotNul
 ).joinToString(" · ").ifEmpty { null }
 
 interface StoredFileRepository {
-    /** Works with a file on the device. They belong in the library even while planned. */
+    /** Works with a file on the device or on a Capsa Server. They belong in the library even while planned. */
     fun observeWorkIdsWithFile(): Flow<Set<String>>
 
     /** Work id to "Vol. 2" or "Ch. 14", for comics that would otherwise all show the same series title. */

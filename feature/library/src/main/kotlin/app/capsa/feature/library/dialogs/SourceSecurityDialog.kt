@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.model.SecurityReport
 import app.capsa.core.model.SecurityStatus
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.WorkSource
 
 @Composable
@@ -274,27 +275,30 @@ private fun SourceSecurityItemCard(
                     )
                 }
             }
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onRequestRemove)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = null,
-                    tint = colors.blocked,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "Remove",
-                    color = colors.blocked,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                )
+            // The server decides about its own files, so one removed here would come back.
+            if (source.sourceType != SourceType.CAPSA_SERVER) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onRequestRemove)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = colors.blocked,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "Remove",
+                        color = colors.blocked,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
             }
         }
     }

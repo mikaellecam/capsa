@@ -1,5 +1,6 @@
 package app.capsa.feature.discover.server
 
+import app.capsa.core.model.Chapter
 import app.capsa.core.model.FileFormat
 import app.capsa.core.model.MediaType
 import app.capsa.core.model.SourceType
@@ -59,5 +60,17 @@ class ServerTitleOpenerTest {
         assertEquals("Book", safeFileName(".."))
         assertEquals("Book.epub", safeFileName("a/.epub"))
         assertEquals("a b.pdf", safeFileName("a\\b.pdf"))
+    }
+
+    @Test
+    fun `keeps the later of two places`() {
+        fun chapter(id: String, page: Int, readAt: Long?, isRead: Boolean = false) = Chapter(
+            id = id, workId = "w", sourceId = "f", title = id, currentPage = page, lastReadAt = readAt, isRead = isRead,
+        )
+        val read = listOf(chapter("a", 5, 100), chapter("b", 6, 100), chapter("c", 0, null), chapter("d", 7, 100))
+        val inLibrary = listOf(chapter("a", 1, 50, isRead = true), chapter("b", 2, 200), chapter("c", 3, 10))
+        val kept = placesToKeep(read, inLibrary)
+        assertEquals(listOf("a" to 5), kept.map { it.id to it.currentPage })
+        assertEquals(true, kept.single().isRead)
     }
 }

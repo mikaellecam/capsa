@@ -16,8 +16,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CollectionEntity::class,
         CollectionEntryEntity::class,
         ReadingSessionEntity::class,
+        SyncShadowEntity::class,
+        SyncStateEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class CapsaDatabase : RoomDatabase() {
@@ -29,6 +31,7 @@ abstract class CapsaDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
     abstract fun collectionEntryDao(): CollectionEntryDao
     abstract fun readingSessionDao(): ReadingSessionDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val DATABASE_NAME: String = "capsa.db"
@@ -63,13 +66,28 @@ abstract class CapsaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE works ADD COLUMN readingRound INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS sync_shadow (kind TEXT NOT NULL, recordId TEXT NOT NULL, " +
+                        "groupName TEXT NOT NULL, value TEXT NOT NULL, rev INTEGER NOT NULL, " +
+                        "mustSend INTEGER NOT NULL, PRIMARY KEY(kind, recordId, groupName))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS sync_state (id INTEGER NOT NULL, accountName TEXT NOT NULL, " +
+                        "epoch TEXT, cursor INTEGER NOT NULL, PRIMARY KEY(id))",
+                )
+            }
+        }
+
         fun create(context: Context): CapsaDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 CapsaDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
 
         /** Same tables, never written to disk. */

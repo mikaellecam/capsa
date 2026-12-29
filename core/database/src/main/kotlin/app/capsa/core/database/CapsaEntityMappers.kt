@@ -75,6 +75,7 @@ fun WorkEntity.toDomain(): Work = Work(
     lastReadAt = lastReadAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
+    readingRound = readingRound,
 )
 
 fun Work.toEntity(): WorkEntity = WorkEntity(
@@ -102,6 +103,7 @@ fun Work.toEntity(): WorkEntity = WorkEntity(
     lastReadAt = lastReadAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
+    readingRound = readingRound,
 )
 
 fun WorkSourceEntity.toDomain(): WorkSource = WorkSource(

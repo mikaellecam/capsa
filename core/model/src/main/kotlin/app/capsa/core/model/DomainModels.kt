@@ -96,6 +96,8 @@ data class Work(
     val lastReadAt: Long? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,
+    /** Goes up when the progress is set back, so an older and higher percentage from another device does not win. */
+    val readingRound: Int = 0,
 ) {
     /** Only a planned book without a file stays out of the library; Next Reads lists it. */
     fun isInLibrary(workIdsWithFile: Set<String>): Boolean =

@@ -38,11 +38,13 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 @Composable
 fun CapsaServerScreen(
     repository: CapsaRepository,
+    sync: ServerSync,
     onBack: () -> Unit,
     onRead: (workId: String, mediaType: MediaType, chapterIndex: Int) -> Unit,
 ) {
-    val viewModel: CapsaServerViewModel = viewModel(factory = CapsaServerViewModel.factory(repository))
+    val viewModel: CapsaServerViewModel = viewModel(factory = CapsaServerViewModel.factory(repository, sync))
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val syncStatus by sync.status.collectAsStateWithLifecycle()
     val colors = LocalCapsaColors.current
     val openTitle = uiState.openTitle
     var isDisconnecting by rememberSaveable { mutableStateOf(false) }
@@ -101,12 +103,19 @@ fun CapsaServerScreen(
                     uiState = uiState,
                     covers = covers,
                     onRead = { part -> viewModel.read(part, context) },
+                    onAddToLibrary = viewModel::addToLibrary,
                     onDismissReport = viewModel::dismissReport,
                     onRetry = { viewModel.open(openTitle) },
                     onConnectAgain = viewModel::connectAgain,
                 )
             } else {
-                ServerTitleGrid(uiState = uiState, viewModel = viewModel, covers = covers, gridState = gridState)
+                ServerTitleGrid(
+                    uiState = uiState,
+                    syncStatus = syncStatus,
+                    viewModel = viewModel,
+                    covers = covers,
+                    gridState = gridState,
+                )
             }
         }
     }

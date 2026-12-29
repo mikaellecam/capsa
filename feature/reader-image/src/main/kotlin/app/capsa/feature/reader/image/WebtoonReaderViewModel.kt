@@ -72,15 +72,18 @@ class WebtoonReaderViewModel(
         observeWorkAndChapters()
         observeSources()
         observePreferences()
+        observeOtherDevices()
     }
 
     private fun observeWorkAndChapters() {
         viewModelScope.launch {
             repository.observeWork(workId).collect { work ->
-                latestWork = work
                 if (work != null) {
-                    highWaterProgress = maxOf(highWaterProgress, work.progressPercent)
+                    // In a new round the title was started again, here or on another device.
+                    val isSameRound = work.readingRound == latestWork?.readingRound
+                    highWaterProgress = maxOf(if (isSameRound) highWaterProgress else 0f, work.progressPercent)
                 }
+                latestWork = work
                 recomputeDerivedState()
             }
         }
@@ -199,6 +202,29 @@ class WebtoonReaderViewModel(
             )
         }
     }
+
+    private fun observeOtherDevices() {
+        viewModelScope.launch {
+            repository.placesFromElsewhere.collect { place ->
+                if (place.workId == workId) _uiState.update { it.copy(placeElsewhere = place) }
+            }
+        }
+    }
+
+    /** Never moves by itself: the reader may be in the middle of a page. */
+    fun onGoToPlaceElsewhere() {
+        val place = _uiState.value.placeElsewhere ?: return
+        onDismissPlaceElsewhere()
+        viewModelScope.launch {
+            // Pages turned since it arrived have taken its place.
+            repository.updateChapterProgress(place.id, place.currentPage, place.isRead, place.progressLocator)
+            latestChapters = repository.getChaptersForWork(workId)
+            val index = latestChapters.indexOfFirst { it.id == place.id }
+            if (index >= 0) openActivePart(index)
+        }
+    }
+
+    fun onDismissPlaceElsewhere() = _uiState.update { it.copy(placeElsewhere = null) }
 
     /** Tries again to open a file that the server could not give. */
     fun onRetryOpening() {

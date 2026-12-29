@@ -146,7 +146,7 @@ fun WorkDetailsScreen(
                         onDismiss = viewModel::dismissSecurityReport,
                         onOpenReader = {
                             viewModel.dismissSecurityReport()
-                            onOpenReader(currentWork, uiState.resumeChapterIndex)
+                            onOpenReader(currentWork, RESUME)
                         },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -382,7 +382,7 @@ private fun WorkDetailsBody(
                 hasStarted = uiState.hasStarted,
                 onPrimaryAction = {
                     if (uiState.sources.isNotEmpty()) {
-                        onOpenReader(work, uiState.resumeChapterIndex)
+                        onOpenReader(work, RESUME)
                     } else {
                         onImportFile()
                     }
@@ -479,3 +479,6 @@ private fun buildVisibleWorkChapterRows(
         }
     }
 }
+
+/** Instead of a chapter: the reader finds the place itself, as it may still arrive from another device. */
+private const val RESUME = -1

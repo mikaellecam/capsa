@@ -1,6 +1,6 @@
 # Capsa Sync Engine
 
-> **Status:** design, nothing built yet. The merge rules were tested by simulation (section 9).
+> **Status:** built for comics on a Capsa Server (title, status, percent, last read, rating, position, read, deletion). The rest is design. The merge rules were tested by simulation (section 9).
 > **Goes with:** [server-spec.md](server-spec.md), which describes the server itself.
 
 This document lists every action that can change a library, what sync does with it, and every awkward situation we know of between one server and any number of devices.
@@ -23,6 +23,7 @@ Each record is split into **groups**. A group always travels whole.
 |---|---|---|---|
 | Title | `details` | titles, authors, description, tags, cover, external ids, type | newest wins |
 | | `status` | status, started, finished | newest wins, but see 4.4 |
+| | `cover` | address on the server | only the server changes it; a cover chosen on a device stays there |
 | | `percent` | reading round, furthest percent | furthest wins, see 4.3 |
 | | `lastRead` | last read time, current chapter label | newest wins |
 | | `rating` | rating | newest wins |
@@ -47,7 +48,7 @@ Three choices matter here:
 
 - **`read` is separate from `position`.** Otherwise, opening a chapter on a tablet that does not yet know it was finished would mark it unread everywhere.
 - **`webPlace` is a single group.** Merged in pieces, it could combine chapter 12's address with chapter 11's page.
-- **`percent` is synced only for titles with one part.** For a series, it depends on how many parts exist, so each device calculates it from the parts that are read.
+- **`percent` of a series depends on how many parts exist.** When the server finds new ones, it lowers the percent itself, in a new reading round.
 
 **New fields always go in a new group.** An existing group never gains a field, because an older version of Capsa would drop it and appear to have changed the group.
 
@@ -265,7 +266,9 @@ The server announces a new **epoch**. Each device then sends **everything**, not
 
 ## 8. What Capsa must change first
 
-Found in the current code. Each of these would cause wrong results once sync runs.
+Found in the code before sync. Each of these would cause wrong results once sync runs for the whole library.
+
+**Done for the comic readers and titles on a server:** the first, third and fifth rows. A title deleted elsewhere stays, unsynced, on a device that has its own file for it.
 
 | Today | Problem | Change |
 |---|---|---|

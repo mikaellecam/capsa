@@ -16,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ internal fun ServerTitleContent(
     covers: ServerCovers,
     /** Gets null to go on where the title was left. */
     onRead: (ServerPart?) -> Unit,
+    onAddToLibrary: () -> Unit,
     onDismissReport: () -> Unit,
     onRetry: () -> Unit,
     onConnectAgain: () -> Unit,
@@ -69,6 +71,12 @@ internal fun ServerTitleContent(
                 }
             }
         }
+        // Books are downloaded into the library when they are opened.
+        if (files.values.any { it.isComic } && uiState.isInLibrary != null) {
+            item(key = "library") {
+                AddToLibraryRow(uiState.isInLibrary, uiState.isAdding, onAddToLibrary)
+            }
+        }
         uiState.openMessage?.let { message ->
             item(key = "message") {
                 Text(text = message, color = colors.blocked, style = MaterialTheme.typography.bodyMedium)
@@ -93,6 +101,22 @@ internal fun ServerTitleContent(
                 isDownloading = part.id == uiState.downloadingPartId,
                 onClick = { onRead(part) },
             )
+        }
+    }
+}
+
+@Composable
+private fun AddToLibraryRow(isInLibrary: Boolean, isAdding: Boolean, onAdd: () -> Unit) {
+    val colors = LocalCapsaColors.current
+    if (isInLibrary) {
+        Text(
+            text = "In your library. Your place is kept on every device.",
+            color = colors.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    } else {
+        OutlinedButton(onClick = onAdd, enabled = !isAdding, modifier = Modifier.fillMaxWidth()) {
+            Text(text = if (isAdding) "Adding…" else "Add to library", color = colors.onSurface)
         }
     }
 }
