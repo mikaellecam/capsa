@@ -36,9 +36,13 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.designsystem.LocalCapsaColors
 import app.capsa.core.designsystem.LocalCoverTransitionHolder
 import app.capsa.core.model.ReadingStatus
+import app.capsa.core.model.SourceType
 import app.capsa.core.model.Work
 import app.capsa.feature.library.components.ChapterListRow
 import app.capsa.feature.library.components.ChapterPartRow
+import app.capsa.feature.library.components.KeepFileButton
+import app.capsa.feature.library.components.KeepOnDevice
+import app.capsa.feature.library.components.KeepOnDeviceRow
 import app.capsa.feature.library.components.WorkChaptersEmptyCard
 import app.capsa.feature.library.components.WorkChaptersHeader
 import app.capsa.feature.library.components.WorkDetailsActionsSection
@@ -65,6 +69,7 @@ fun WorkDetailsScreen(
     onBack: () -> Unit,
     onOpenReader: (Work, Int) -> Unit,
     onOpenWebsite: (Work) -> Unit,
+    keepOnDevice: KeepOnDevice,
 ) {
     val colors = LocalCapsaColors.current
     val context = LocalContext.current
@@ -139,6 +144,7 @@ fun WorkDetailsScreen(
                         onOpenProgressDialog = { showProgressDialog = true },
                         onImportFile = { filePickerLauncher.launch(ImportableMimeTypes) },
                         onOpenReader = onOpenReader,
+                        keepOnDevice = keepOnDevice,
                     )
 
                     WorkDetailsSecurityOverlay(
@@ -324,7 +330,10 @@ private fun WorkDetailsBody(
     onOpenProgressDialog: () -> Unit,
     onImportFile: () -> Unit,
     onOpenReader: (Work, Int) -> Unit,
+    keepOnDevice: KeepOnDevice,
 ) {
+    val downloads by keepOnDevice.downloads.collectAsStateWithLifecycle()
+    val serverFiles = remember(uiState.sources) { uiState.sources.filter { it.sourceType == SourceType.CAPSA_SERVER } }
     val childrenByParent = remember(uiState.chapters, uiState.chapterParentMap) {
         uiState.chapters.indices
             .filter { idx -> uiState.chapterParentMap[idx] != null }
@@ -391,6 +400,10 @@ private fun WorkDetailsBody(
             )
         }
 
+        if (serverFiles.isNotEmpty()) {
+            item(key = "keep_on_device") { KeepOnDeviceRow(serverFiles, downloads, keepOnDevice) }
+        }
+
         if (!work.description.isNullOrBlank() || work.tags.isNotEmpty()) {
             item(key = "synopsis_and_tags") {
                 WorkSynopsisAndTagsSection(
@@ -446,6 +459,9 @@ private fun WorkDetailsBody(
                         chapter = chapter,
                         onClick = { onOpenReader(work, row.index) },
                         modifier = Modifier.padding(start = if (row.isChild) 18.dp else 0.dp),
+                        trailing = serverFiles.firstOrNull { it.id == chapter.sourceId }?.let { file ->
+                            { KeepFileButton(file, downloads[file.id], keepOnDevice) }
+                        },
                     )
                 }
             }

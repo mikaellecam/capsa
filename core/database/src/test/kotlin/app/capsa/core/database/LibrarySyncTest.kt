@@ -174,6 +174,21 @@ class LibrarySyncTest {
     }
 
     @Test
+    fun `a copy on this device stays until the server has another version`() {
+        fun source(hash: String, name: String) =
+            record("source f source", """{"workId":"w","type":"CAPSA_SERVER","name":"$name","hash":"$hash"}""")
+        addTitle()
+        receive(listOf(source("h1", "a.cbz")))
+        rows.sources["f"] = rows.sources.getValue("f").copy(localCachePath = "/copy.cbz", securityStatus = "VERIFIED")
+        receive(listOf(source("h1", "renamed.cbz")))
+        assertEquals("/copy.cbz", rows.sources.getValue("f").localCachePath)
+        assertTrue("not a change to send", toSend().isEmpty())
+        receive(listOf(source("h2", "renamed.cbz")))
+        assertNull(rows.sources.getValue("f").localCachePath)
+        assertEquals("UNVERIFIED", rows.sources.getValue("f").securityStatus)
+    }
+
+    @Test
     fun `groups and records of a newer server are ignored`() {
         addTitle()
         receive(listOf(record("work w mood", """{"mood":"x"}"""), record("shelf s info", """{"name":"x"}""")))

@@ -2,6 +2,7 @@ package app.capsa.core.database
 
 import androidx.room.withTransaction
 import app.capsa.core.model.Chapter
+import app.capsa.core.model.SecurityStatus
 import app.capsa.core.model.SyncAnswer
 import app.capsa.core.model.SyncChange
 import app.capsa.core.model.SyncRecord
@@ -31,6 +32,9 @@ interface SyncRepository {
     suspend fun getServerCovers(): List<ServerCover>
 
     suspend fun setCover(workId: String, path: String)
+
+    /** Records where the copy of a server's file is on this device, or for null that there is none. */
+    suspend fun setKeptFile(sourceId: String, path: String?, status: SecurityStatus, summary: String?)
 }
 
 private const val MAX_CHANGES = 1000
@@ -91,7 +95,7 @@ internal class RoomSyncRepository(private val database: CapsaDatabase) : SyncRep
                 results = answer.results,
                 news = answer.changes,
                 sent = sent,
-                workIdsWithOwnFile = database.workSourceDao().getWorkIdsWithOwnFile().toSet(),
+                workIdsWithOwnFile = database.serverCopyDao().getWorkIdsWithOwnFile().toSet(),
             )
             database.workSourceDao().upsertSources(rows.sources.values.filter { it != sources[it.id] })
             database.chapterDao().upsertChapters(rows.chapters.values.filter { it != chapters[it.id] })
@@ -136,7 +140,10 @@ internal class RoomSyncRepository(private val database: CapsaDatabase) : SyncRep
         }
     }
 
-    override suspend fun setCover(workId: String, path: String) = dao.setCover(workId, path)
+    override suspend fun setCover(workId: String, path: String) = database.serverCopyDao().setCover(workId, path)
+
+    override suspend fun setKeptFile(sourceId: String, path: String?, status: SecurityStatus, summary: String?) =
+        database.serverCopyDao().setKeptFile(sourceId, path, status.name, summary)
 }
 
 private fun SyncChange.key() = SyncKey(kind, id, group)

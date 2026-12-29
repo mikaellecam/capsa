@@ -174,15 +174,6 @@ interface WorkSourceDao {
     )
     suspend fun getRemovedFilePaths(): List<String>
 
-    /** Titles with a file that came from this device, which may be the only copy. */
-    @Query(
-        """
-        SELECT DISTINCT workId FROM work_sources
-        WHERE localCachePath IS NOT NULL AND sourceType != 'CAPSA_SERVER' AND deletedAt IS NULL
-        """,
-    )
-    suspend fun getWorkIdsWithOwnFile(): List<String>
-
     /** Leaves `updatedAt` alone: the hash is not an edit, and the preferred source is the one updated last. */
     @Query("UPDATE work_sources SET contentHash = :contentHash WHERE id = :sourceId AND contentHash IS NULL")
     suspend fun setMissingContentHash(sourceId: String, contentHash: String)

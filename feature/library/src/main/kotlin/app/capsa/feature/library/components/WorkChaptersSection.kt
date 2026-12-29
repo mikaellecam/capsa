@@ -181,6 +181,8 @@ internal fun ChapterListRow(
     chapter: Chapter,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Takes the place of the arrow. */
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     val colors = LocalCapsaColors.current
     val isInProgress = !chapter.isRead && chapter.currentPage > 0
@@ -248,7 +250,7 @@ internal fun ChapterListRow(
                 )
             }
 
-            Icon(
+            trailing?.invoke() ?: Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = "Open chapter",
                 tint = if (chapter.isRead) colors.verified.copy(alpha = 0.7f) else colors.muted,

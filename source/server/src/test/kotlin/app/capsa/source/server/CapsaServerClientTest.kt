@@ -156,8 +156,11 @@ class CapsaServerClientTest {
                 assertEquals("the second time it comes from the cache", 2, requests.size)
 
                 val file = File(folder, "book")
-                client.download("f1", file)
+                val progress = mutableListOf<Pair<Long, Long?>>()
+                client.download("f1", file, onProgress = { done, total -> progress += done to total })
                 assertEquals("book", file.readText())
+                assertEquals(4L to 4L, progress.last())
+                assertTrue("enough room" in messageOf { client.download("f1", file, maxBytes = 3) })
                 assertTrue("not on the server now" in messageOf { client.download("gone", file) })
                 assertTrue("could not be saved" in messageOf { client.download("f1", File(folder, "no/folder")) })
             }

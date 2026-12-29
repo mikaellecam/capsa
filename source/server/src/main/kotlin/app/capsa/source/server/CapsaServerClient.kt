@@ -73,8 +73,13 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
     }
 
     /** Saves a whole file to [destination]. Nothing in it has been checked. */
-    suspend fun download(fileId: String, destination: File) =
-        send(Request.Builder().url(api("files", fileId))) { it.saveTo(destination) }
+    suspend fun download(
+        fileId: String,
+        destination: File,
+        maxBytes: Long = MAX_FILE_BYTES,
+        /** Gets the bytes saved so far, and all there are if the server says so. */
+        onProgress: (Long, Long?) -> Unit = { _, _ -> },
+    ) = send(Request.Builder().url(api("files", fileId))) { it.saveTo(destination, maxBytes, onProgress) }
 
     /** Puts a title in the library of this account. It arrives with the next sync. */
     suspend fun addToLibrary(titleId: String) =
@@ -167,7 +172,9 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
         return buffer
     }
 
-    private fun Response.saveTo(destination: File) {
+    private fun Response.saveTo(destination: File, maxBytes: Long, onProgress: (Long, Long?) -> Unit) {
+        val size = body?.contentLength()?.takeIf { it >= 0 }
+        requireRoom(size ?: 0, maxBytes)
         val input = body?.byteStream() ?: throw ServerException("The server sent an empty answer.")
         val chunk = ByteArray(64 * 1024)
         var total = 0L
@@ -176,10 +183,15 @@ class CapsaServerClient private constructor(private val home: HttpUrl, token: St
                 val count = input.read(chunk)
                 if (count < 0) return
                 total += count
-                if (total > MAX_FILE_BYTES) throw ServerException("This file is too large to open on this device.")
+                requireRoom(total, maxBytes)
                 saving { output.write(chunk, 0, count) }
+                onProgress(total, size)
             }
         }
+    }
+
+    private fun requireRoom(bytes: Long, maxBytes: Long) {
+        if (bytes > maxBytes) throw ServerException("There is not enough room for this file on this device.")
     }
 
     /** A full device is not a problem of the connection. */

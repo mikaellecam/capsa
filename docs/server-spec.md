@@ -265,7 +265,7 @@ Capsa downloads the whole file on first opening, then reads it like any local bo
 ### 7.4 On the device
 
 - Streamed pages go to a cache of 500 MB, those not read for longest removed first.
-- **Keep on this device** downloads a chapter, a volume or a whole title, and protects it from that limit.
+- **Keep on this device** downloads the file of a volume or chapter, or every file of a title, and protects it from that limit. The Security Gate checks it like any other file. When the server gets another version of the file, the copy is dropped and the title is streamed again.
 - Without a connection, whatever is on the device opens normally and progress syncs later.
 
 ### 7.5 Covers
@@ -355,7 +355,7 @@ Useful even without a server.
 - [x] Capsa: connect and browse
 - [x] Capsa: stream comics, download EPUB and PDF
 - [x] Capsa: add a comic to the library
-- [ ] Capsa: keep on this device
+- [x] Capsa: keep comics on this device
 - [x] Sync limited to comics on the server: what the server creates comes down; position, read, percent, status, rating, details and deletion go both ways
 - [ ] The same for books on the server
 

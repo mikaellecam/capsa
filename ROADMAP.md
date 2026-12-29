@@ -125,7 +125,7 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [x] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
 - [x] Capsa: add a comic on the server to the library
 - [x] Progress sync for comics on the server: position, percent, status and rating, with an offer to go where another device stopped
-- [ ] Capsa: "Keep on this device"
+- [x] Capsa: "Keep on this device" for a volume or a whole comic, also with the screen off, checked by the Security Gate
 - [ ] Progress sync for books on the server, which are only downloaded so far
 
 **Step 2 — Everything in sync**

@@ -109,6 +109,29 @@ class LocalFileImporter(
         return finalReport.copy(workId = savedWorkId)
     }
 
+    /**
+     * Checks a comic downloaded for a title that is already in the library, and moves it to Capsa's own files. The
+     * report says where it is, or why it was refused.
+     */
+    suspend fun storeServerComic(context: Context, download: File, displayName: String): SecurityReport =
+        withContext(Dispatchers.IO) {
+            val startMs = System.currentTimeMillis()
+            ComicArchiveConverter.convertInPlace(download, displayName, startMs)?.let { return@withContext it }
+            val report = securityGate.verify(inputFile = download, displayName = displayName)
+            if (report.status == SecurityStatus.REJECTED) return@withContext report
+            if (report.detectedFormat != FileFormat.CBZ) {
+                return@withContext report.copy(
+                    status = SecurityStatus.REJECTED,
+                    summary = "This file is not a comic.",
+                    outputFilePath = null,
+                )
+            }
+            val name = "${LibraryFiles.SERVER_PREFIX}${UuidV7.generate(startMs)}.cbz"
+            val stored = File(File(context.filesDir, "library"), name)
+            LocalImportSupport.moveFileReplacing(download, stored)
+            report.copy(outputFilePath = stored.absolutePath)
+        }
+
     suspend fun importSafFolder(
         context: Context,
         treeUri: Uri,

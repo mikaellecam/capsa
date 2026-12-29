@@ -64,9 +64,11 @@ import app.capsa.feature.discover.SmartBrowserScreen
 import app.capsa.feature.discover.SourcesPluginsScreen
 import app.capsa.feature.discover.opds.OpdsScreen
 import app.capsa.feature.discover.server.CapsaServerScreen
+import app.capsa.feature.discover.server.ServerDownloads
 import app.capsa.feature.discover.server.ServerSync
 import app.capsa.feature.library.LibraryScreen
 import app.capsa.feature.library.WorkDetailsScreen
+import app.capsa.feature.library.components.KeepOnDevice
 import app.capsa.feature.rankings.ActivityStatsScreen
 import app.capsa.feature.rankings.DataTrackersBackupScreen
 import app.capsa.feature.rankings.OnboardingThemeScreen
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private val repository: CapsaRepository by inject()
     private val localFileImporter: LocalFileImporter by inject()
     private val serverSync: ServerSync by inject()
+    private val serverDownloads: ServerDownloads by inject()
     private val incomingImports: IncomingImportViewModel by viewModels {
         viewModelFactory {
             initializer { IncomingImportViewModel(applicationContext, localFileImporter, repository) }
@@ -138,6 +141,7 @@ class MainActivity : ComponentActivity() {
                         CapsaAppRoot(
                             repository = repository,
                             serverSync = serverSync,
+                            keepOnDevice = remember { serverDownloads.toActions() },
                             incomingImportReport = incomingImportReport,
                             onDismissImportReport = incomingImports::dismissReport,
                         )
@@ -197,6 +201,7 @@ class MainActivity : ComponentActivity() {
 private fun CapsaAppRoot(
     repository: CapsaRepository,
     serverSync: ServerSync,
+    keepOnDevice: KeepOnDevice,
     incomingImportReport: SecurityReport?,
     onDismissImportReport: () -> Unit,
 ) {
@@ -329,6 +334,7 @@ private fun CapsaAppRoot(
                             onOpenWebsite = { work ->
                                 navController.navigate(CapsaRoutes.webSeries(work, resume = false))
                             },
+                            keepOnDevice = keepOnDevice,
                         )
                     }
                 }
@@ -620,3 +626,6 @@ private fun CapsaAppRoot(
         }
     }
 }
+
+private fun ServerDownloads.toActions() =
+    KeepOnDevice(downloads = files, onKeep = ::keep, onStop = ::stop, onRemove = ::remove)

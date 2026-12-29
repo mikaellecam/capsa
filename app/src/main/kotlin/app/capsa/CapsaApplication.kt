@@ -5,6 +5,7 @@ import app.capsa.core.database.CapsaDatabase
 import app.capsa.core.database.CapsaRepository
 import app.capsa.core.database.ThemePreferencesStore
 import app.capsa.core.security.PreImportSecurityGate
+import app.capsa.feature.discover.server.ServerDownloads
 import app.capsa.feature.discover.server.ServerSync
 import app.capsa.source.local.LibraryFiles
 import app.capsa.source.local.LocalFileImporter
@@ -35,4 +36,7 @@ val capsaAppModule = module {
     single { PreImportSecurityGate() }
     single { LocalFileImporter(get()) }
     single { ServerSync(androidContext(), get()) }
+    single {
+        ServerDownloads(androidContext(), get(), get(), onStarted = { ServerDownloadService.start(androidContext()) })
+    }
 }

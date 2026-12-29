@@ -2,6 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Comics kept on the device go on downloading while the screen is off -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Allow resolving user-installed offline dictionary apps (Aard2, GoldenDict, ColorDict, Livio) -->
     <queries>
@@ -62,5 +66,10 @@
                 <data android:mimeType="application/x-cb7" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".ServerDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

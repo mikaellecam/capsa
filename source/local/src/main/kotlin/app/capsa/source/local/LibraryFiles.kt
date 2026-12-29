@@ -30,6 +30,7 @@ private const val MAX_BLOCKED_NAMES = 5
 /** Capsa's own copies of imported books (`filesDir/library`) and covers (`filesDir/covers`). */
 object LibraryFiles {
     private const val COMPARE_BUFFER_SIZE = 65_536
+    internal const val SERVER_PREFIX = "server-"
 
     /**
      * Frees the storage of every source and work that has been removed. Call it after marking rows deleted:
@@ -42,6 +43,16 @@ object LibraryFiles {
                 livePaths = repository.getLiveFilePaths(),
                 ownedDirs = listOf("library", "covers").map { File(context.filesDir, it) },
             )
+        }
+    }
+
+    /** Deletes copies of a Capsa Server's files that no title uses any more. The server still has them. */
+    suspend fun deleteUnusedServerFiles(context: Context, repository: CapsaRepository) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            val copies = File(context.filesDir, "library").listFiles { file -> file.name.startsWith(SERVER_PREFIX) }
+            if (copies.isNullOrEmpty()) return@withContext
+            val live = repository.getLiveFilePaths().mapTo(HashSet()) { File(it).canonicalFile }
+            copies.filter { it.canonicalFile !in live }.forEach { it.delete() }
         }
     }
 

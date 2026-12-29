@@ -69,6 +69,28 @@ interface SyncDao {
 
     @Query("SELECT * FROM chapters WHERE id IN (:ids)")
     suspend fun getChapters(ids: List<String>): List<ChapterEntity>
+}
+
+/** The copies of a server's files and covers on this device. */
+@Dao
+interface ServerCopyDao {
+    /** Titles with a file that came from this device, which may be the only copy. */
+    @Query(
+        """
+        SELECT DISTINCT workId FROM work_sources
+        WHERE localCachePath IS NOT NULL AND sourceType != 'CAPSA_SERVER' AND deletedAt IS NULL
+        """,
+    )
+    suspend fun getWorkIdsWithOwnFile(): List<String>
+
+    /** What is on this device is no business of the server's, so `updatedAt` stays. */
+    @Query(
+        """
+        UPDATE work_sources SET localCachePath = :path, securityStatus = :status, securitySummary = :summary
+        WHERE id = :sourceId
+        """,
+    )
+    suspend fun setKeptFile(sourceId: String, path: String?, status: String, summary: String?)
 
     /** Not an edit, so `updatedAt` stays. */
     @Query("UPDATE works SET coverLocalPath = :path WHERE id = :workId")

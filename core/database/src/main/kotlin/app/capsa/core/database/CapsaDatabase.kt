@@ -32,6 +32,7 @@ abstract class CapsaDatabase : RoomDatabase() {
     abstract fun collectionEntryDao(): CollectionEntryDao
     abstract fun readingSessionDao(): ReadingSessionDao
     abstract fun syncDao(): SyncDao
+    abstract fun serverCopyDao(): ServerCopyDao
 
     companion object {
         const val DATABASE_NAME: String = "capsa.db"

@@ -129,6 +129,10 @@ internal fun WorkSourceEntity.withGroup(group: String, value: JsonObject, change
             // The server gives the pages of every kind of comic in the same way.
             format = value.text("format")?.takeUnless { it == "CBR" || it == "CB7" } ?: "CBZ",
             contentHash = value.text("hash"),
+            // The copy on this device is of another version, whose volumes may start elsewhere.
+            localCachePath = localCachePath.takeIf { value.text("hash") == contentHash },
+            securityStatus = if (value.text("hash") == contentHash) securityStatus else "UNVERIFIED",
+            securitySummary = securitySummary.takeIf { value.text("hash") == contentHash },
         )
         GROUP_DELETED -> copy(deletedAt = value.deletedAt(changedAt))
         else -> this
