@@ -9,6 +9,7 @@ import app.capsa.core.database.CapsaRepository
 import app.capsa.core.model.OpdsServer
 import app.capsa.core.model.SecurityReport
 import app.capsa.source.local.LocalFileImporter
+import app.capsa.source.server.ServerException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,7 +125,7 @@ internal class OpdsViewModel(
     private suspend fun searchLibrary(server: OpdsServer, words: String) {
         val found = try {
             client.findBooks(server, words).take(MAX_MATCHES_PER_LIBRARY).map { LibraryMatch(server, it) }
-        } catch (_: OpdsException) {
+        } catch (_: ServerException) {
             null
         }
         _uiState.update { state ->
@@ -168,7 +169,7 @@ internal class OpdsViewModel(
             try {
                 block(server)
                 _uiState.update { it.copy(isLoading = false) }
-            } catch (e: OpdsException) {
+            } catch (e: ServerException) {
                 _uiState.update { it.copy(isLoading = false, error = e.message) }
             }
         }
@@ -199,7 +200,7 @@ internal class OpdsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = (e as? OpdsException)?.message ?: "The download of “${entry.title}” failed."
+                val message = (e as? ServerException)?.message ?: "The download of “${entry.title}” failed."
                 _uiState.update { it.copy(error = message) }
             } finally {
                 folder.deleteRecursively()
@@ -238,7 +239,7 @@ internal class OpdsViewModel(
                 val server = candidate.copy(name = candidate.name.ifEmpty { feed.title.ifEmpty { "My server" } })
                 repository.preferencesStore.updateOpdsServers { saved -> saved.filter { it.url != url } + server }
                 _uiState.update { it.copy(isAdding = false, isCheckingServer = false) }
-            } catch (e: OpdsException) {
+            } catch (e: ServerException) {
                 val hint = if ("://" in address) "" else " If it isn't encrypted, start the address with http://"
                 _uiState.update { it.copy(isCheckingServer = false, addError = e.message + hint) }
             }

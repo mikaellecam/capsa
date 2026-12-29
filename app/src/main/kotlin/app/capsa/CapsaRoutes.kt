@@ -15,6 +15,7 @@ internal object CapsaRoutes {
     const val SOURCES_PLUGINS = "sources_plugins"
     const val SEARCH_SITES = "search_sites"
     const val SERVERS = "servers"
+    const val CAPSA_SERVER = "capsa_server"
     const val ACTIVITY_STATS = "activity_stats"
     const val THEME_STUDIO = "theme_studio"
     const val EBOOK_READING_SETTINGS = "ebook_reading_settings"

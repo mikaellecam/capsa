@@ -99,10 +99,14 @@ internal fun OpdsServerList(
 }
 
 @Composable
-internal fun OpdsSearchField(onSearch: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun OpdsSearchField(
+    onSearch: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    initialQuery: String = "",
+) {
     val colors = LocalCapsaColors.current
     val focusManager = LocalFocusManager.current
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
 
     OutlinedTextField(
         value = query,

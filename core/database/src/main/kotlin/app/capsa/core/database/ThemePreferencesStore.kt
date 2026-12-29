@@ -20,6 +20,7 @@ import app.capsa.core.model.BookPageTurnAnimation
 import app.capsa.core.model.BookProgressBarMode
 import app.capsa.core.model.BookReaderPreferences
 import app.capsa.core.model.BookReaderTheme
+import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.ImageReaderPreferences
 import app.capsa.core.model.MangaDirection
 import app.capsa.core.model.MangaLayoutMode
@@ -32,8 +33,10 @@ import app.capsa.core.model.ThemePreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.IOException
@@ -115,6 +118,19 @@ class ThemePreferencesStore(
         return runCatching { Json.decodeFromString<List<OpdsServer>>(KeystoreCipher.decrypt(encrypted)) }
             .onFailure { Log.w("CapsaPreferences", "Saved servers can't be decrypted and must be added again", it) }
             .getOrDefault(emptyList())
+    }
+
+    val capsaServer: Flow<CapsaServer?> = safePreferences.map { prefs ->
+        prefs[KEY_CAPSA_SERVER]?.let { encrypted ->
+            runCatching { Json.decodeFromString<CapsaServer>(KeystoreCipher.decrypt(encrypted)) }
+                .onFailure { Log.w("CapsaPreferences", "The saved server can't be decrypted", it) }
+                .getOrNull()
+        }
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    suspend fun setCapsaServer(server: CapsaServer?) {
+        val encrypted = server?.let { withContext(Dispatchers.IO) { KeystoreCipher.encrypt(Json.encodeToString(it)) } }
+        dataStore.edit { if (encrypted == null) it -= KEY_CAPSA_SERVER else it[KEY_CAPSA_SERVER] = encrypted }
     }
 
     suspend fun updateTheme(preferences: ThemePreferences) {
@@ -291,6 +307,7 @@ class ThemePreferencesStore(
         val KEY_APP_FONT_ID = stringPreferencesKey("theme_app_font_id")
         val KEY_HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("theme_has_completed_onboarding")
         val KEY_CUSTOM_SEARCH_SITES = stringPreferencesKey("custom_search_sites")
+        val KEY_CAPSA_SERVER = stringPreferencesKey("capsa_server_encrypted")
         val KEY_OPDS_SERVERS = stringPreferencesKey("opds_servers_encrypted")
         val KEY_DEFAULT_SEARCH_SITE = stringPreferencesKey("default_search_site")
         val KEY_CUSTOM_COMIC_SITES = stringPreferencesKey("custom_comic_sites")

@@ -22,7 +22,7 @@ Things only a person can decide or check. Noted on 2026-12-27.
 - [x] Named "Capsa Server". A name of its own can wait until it is useful to other apps.
 - [x] Self-hosting and a free hosted version come first. Paid plans are decided later.
 
-**Can go on without these:** connecting Capsa to the server (Step 1 of Milestone 3), and joining titles imported separately (Step 0).
+**Can go on without these:** reading from the server (Step 1 of Milestone 3), and joining titles imported separately (Step 0).
 
 ---
 
@@ -121,7 +121,9 @@ Our own optional, self-hosted server: it keeps the files and syncs everything be
 - [x] Server: folder scan, covers, page streaming, downloads, device pairing (in the `capsa-server` repository, local for now)
 - [ ] Server: check a real CBR, and package it with Docker
 - [ ] Server: set by hand where each volume of a file starts
-- [ ] Capsa: connect, browse, add to library, stream pages, "Keep on this device"
+- [x] Capsa: connect with a code, browse and search the server's titles
+- [ ] Capsa: stream pages in the manga and webtoon readers; download EPUB and PDF through the Security Gate
+- [ ] Capsa: add to library, "Keep on this device"
 - [ ] Progress sync for titles on the server
 
 **Step 2 — Everything in sync**

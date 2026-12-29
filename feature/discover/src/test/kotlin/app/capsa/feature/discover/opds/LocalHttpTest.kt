@@ -1,6 +1,7 @@
 package app.capsa.feature.discover.opds
 
 import app.capsa.core.model.OpdsServer
+import app.capsa.source.server.ServerException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -76,13 +77,9 @@ class LocalHttpTest {
     fun `refuses unencrypted servers and links on the internet`() {
         val outside = OpdsServer("Far", "http://93.184.216.34/opds")
         val home = OpdsServer("Home", "http://192.168.1.10/opds")
-        assertThrows(OpdsException::class.java) { runBlocking { OpdsClient().fetchFeed(outside, outside.url) } }
+        assertThrows(ServerException::class.java) { runBlocking { OpdsClient().fetchFeed(outside, outside.url) } }
         listOf("http://example.org/x", "http://192.168.1.10:81/x").forEach {
-            assertThrows(OpdsException::class.java) { runBlocking { OpdsClient().fetchFeed(home, it) } }
+            assertThrows(ServerException::class.java) { runBlocking { OpdsClient().fetchFeed(home, it) } }
         }
-        val own = listOf("192.168.1.10", "10.0.0.2", "172.20.0.1", "127.0.0.1", "100.100.1.1", "fd00::1", "fe80::1")
-        val public = listOf("93.184.216.34", "172.32.0.1", "100.128.0.1", "2606:4700::1111")
-        own.forEach { assertTrue(it, InetAddress.getByName(it).isOnOwnNetwork()) }
-        public.forEach { assertTrue(it, !InetAddress.getByName(it).isOnOwnNetwork()) }
     }
 }

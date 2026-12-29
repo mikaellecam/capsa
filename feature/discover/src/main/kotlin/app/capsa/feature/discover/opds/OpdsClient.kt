@@ -4,6 +4,11 @@ import android.util.Log
 import app.capsa.core.model.OpdsServer
 import app.capsa.feature.discover.MAX_BROWSER_DOWNLOAD_BYTES
 import app.capsa.feature.discover.streamWithSizeLimit
+import app.capsa.source.server.ServerException
+import app.capsa.source.server.forHomeServer
+import app.capsa.source.server.fromAlias
+import app.capsa.source.server.isSameServer
+import app.capsa.source.server.toAlias
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -18,9 +23,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** [message] is written for the user. */
-internal class OpdsException(override val message: String) : IOException(message)
-
 internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) {
 
     suspend fun fetchFeed(server: OpdsServer, url: String): OpdsFeed = withContext(Dispatchers.IO) {
@@ -30,7 +32,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
                 parseOpdsFeed(bytes, response.request.url.fromAlias(server.url.toHttpUrl()))
             } catch (e: Exception) {
                 Log.w("CapsaOpds", "Unreadable catalog", e)
-                throw OpdsException("This address is not an OPDS catalog.")
+                throw ServerException("This address is not an OPDS catalog.")
             }
         }
     }
@@ -43,7 +45,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
             }
         }
         val url = template?.let { buildSearchUrl(it, query, base) }
-            ?: throw OpdsException("This catalog can't be searched.")
+            ?: throw ServerException("This catalog can't be searched.")
         return fetchFeed(server, url)
     }
 
@@ -61,11 +63,11 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     suspend fun resolveDownload(server: OpdsServer, entry: OpdsEntry): OpdsDownload =
         entry.download
             ?: entry.feedUrl?.let { fetchFeed(server, it).bestDownload() }
-            ?: throw OpdsException("“${entry.title}” has no format Capsa can open.")
+            ?: throw ServerException("“${entry.title}” has no format Capsa can open.")
 
     suspend fun download(server: OpdsServer, url: String, destination: File) = withContext(Dispatchers.IO) {
         execute(server, url) { response ->
-            val body = response.body ?: throw OpdsException("The server sent an empty file.")
+            val body = response.body ?: throw ServerException("The server sent an empty file.")
             body.byteStream().use { streamWithSizeLimit(it, destination, MAX_BROWSER_DOWNLOAD_BYTES) }
         }
     }
@@ -73,7 +75,7 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
     private fun <T> execute(server: OpdsServer, url: String, read: (Response) -> T): T {
         val home = server.url.toHttpUrl()
         val target = url.toHttpUrlOrNull()?.takeIf { it.isHttps || it.isSameServer(home) }
-            ?: throw OpdsException("This link isn't encrypted and leads outside the server.")
+            ?: throw ServerException("This link isn't encrypted and leads outside the server.")
         val client = if (target.isHttps) httpClient else httpClient.forHomeServer(home)
         val request = Request.Builder()
             .url(if (target.isHttps) target else target.toAlias())
@@ -82,27 +84,27 @@ internal class OpdsClient(private val httpClient: OkHttpClient = defaultClient) 
         return try {
             client.newCall(request.build()).execute().use { read(it.requireSuccess()) }
         } catch (e: IOException) {
-            throw e as? OpdsException ?: unreachable(target, e)
+            throw e as? ServerException ?: unreachable(target, e)
         }
     }
 
     private fun Response.requireSuccess(): Response = when {
         isSuccessful -> this
-        code == 401 || code == 403 -> throw OpdsException("The server refused the login.")
-        isRedirect -> throw OpdsException("The server moved to another address. Try it with https://.")
-        else -> throw OpdsException("The server answered with error $code.")
+        code == 401 || code == 403 -> throw ServerException("The server refused the login.")
+        isRedirect -> throw ServerException("The server moved to another address. Try it with https://.")
+        else -> throw ServerException("The server answered with error $code.")
     }
 
-    private fun unreachable(target: HttpUrl, cause: IOException): OpdsException {
+    private fun unreachable(target: HttpUrl, cause: IOException): ServerException {
         Log.w("CapsaOpds", "Request to ${target.host} failed", cause)
-        return OpdsException("Couldn't reach ${target.host}.")
+        return ServerException("Couldn't reach ${target.host}.")
     }
 
     private fun Response.readLimited(): ByteArray {
         val buffer = Buffer()
-        val source = body?.source() ?: throw OpdsException("The server sent an empty page.")
+        val source = body?.source() ?: throw ServerException("The server sent an empty page.")
         while (source.read(buffer, 16_384L) != -1L) {
-            if (buffer.size > MAX_FEED_BYTES) throw OpdsException("This catalog page is too large.")
+            if (buffer.size > MAX_FEED_BYTES) throw ServerException("This catalog page is too large.")
         }
         return buffer.readByteArray()
     }

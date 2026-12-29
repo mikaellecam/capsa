@@ -1,0 +1,89 @@
+package app.capsa.feature.discover.server
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.capsa.core.designsystem.LocalCapsaColors
+
+@Composable
+internal fun ConnectServerForm(
+    uiState: CapsaServerUiState,
+    onConnect: (address: String, code: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalCapsaColors.current
+    var address by rememberSaveable(uiState.lastAddress) { mutableStateOf(uiState.lastAddress) }
+    var code by rememberSaveable { mutableStateOf("") }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = "Your own server keeps your books and comics at home, so they don't fill up this device.",
+            color = colors.onSurface,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = "To get a code, run “capsa-server pair” with your account name on the server.",
+            color = colors.muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedTextField(
+            value = address,
+            onValueChange = { address = it },
+            singleLine = true,
+            label = { Text("Server address") },
+            placeholder = { Text("192.168.1.10") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = code,
+            onValueChange = { code = it },
+            singleLine = true,
+            label = { Text("Code") },
+            placeholder = { Text("ABCD-2345") },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        uiState.connectMessage?.let {
+            Text(text = it, color = colors.blocked, style = MaterialTheme.typography.bodySmall)
+        }
+        Button(
+            onClick = { onConnect(address, code) },
+            enabled = address.isNotBlank() && code.isNotBlank() && !uiState.isConnecting,
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (uiState.isConnecting) "Connecting…" else "Connect")
+        }
+    }
+}

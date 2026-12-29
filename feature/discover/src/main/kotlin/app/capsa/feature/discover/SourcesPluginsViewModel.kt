@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import app.capsa.core.database.CapsaRepository
+import app.capsa.core.model.CapsaServer
 import app.capsa.core.model.SearchSite
 import app.capsa.core.model.SearchSites
 import app.capsa.core.model.SecurityReport
@@ -29,6 +30,7 @@ internal data class SourcesPluginsUiState(
     val showComics: Boolean? = null,
     /** The sites of that side. */
     val searchSites: SearchSites = SearchSites(),
+    val capsaServer: CapsaServer? = null,
 )
 
 internal class SourcesPluginsViewModel(
@@ -45,6 +47,11 @@ internal class SourcesPluginsViewModel(
                 repository.preferencesStore.searchSites(comics).collect { sites ->
                     _uiState.update { it.copy(showComics = comics, searchSites = sites) }
                 }
+            }
+        }
+        viewModelScope.launch {
+            repository.preferencesStore.capsaServer.collect { server ->
+                _uiState.update { it.copy(capsaServer = server) }
             }
         }
         viewModelScope.launch {

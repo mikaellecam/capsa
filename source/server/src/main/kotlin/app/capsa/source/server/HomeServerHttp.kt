@@ -1,4 +1,4 @@
-package app.capsa.feature.discover.opds
+package app.capsa.source.server
 
 import okhttp3.Dns
 import okhttp3.HttpUrl
@@ -14,20 +14,20 @@ import java.net.Proxy
  */
 private const val HOME_SERVER_ALIAS = "home-server.capsa.invalid"
 
-internal fun HttpUrl.toAlias(): HttpUrl = newBuilder().host(HOME_SERVER_ALIAS).build()
+fun HttpUrl.toAlias(): HttpUrl = newBuilder().host(HOME_SERVER_ALIAS).build()
 
 /** Undoes [toAlias], so links in a page resolve against the real address. */
-internal fun HttpUrl.fromAlias(server: HttpUrl): HttpUrl =
+fun HttpUrl.fromAlias(server: HttpUrl): HttpUrl =
     if (host == HOME_SERVER_ALIAS) newBuilder().host(server.host).build() else this
 
 /** A client that reaches only [server], and only while it is on the reader's own network. */
-internal fun OkHttpClient.forHomeServer(server: HttpUrl): OkHttpClient = newBuilder()
+fun OkHttpClient.forHomeServer(server: HttpUrl): OkHttpClient = newBuilder()
     .proxy(Proxy.NO_PROXY)
     .dns(
         object : Dns {
             override fun lookup(hostname: String): List<InetAddress> =
                 InetAddress.getAllByName(server.host).filter { it.isOnOwnNetwork() }.ifEmpty {
-                    throw OpdsException("http:// only works for servers on your own network. Use https:// instead.")
+                    throw ServerException("http:// only works for servers on your own network. Use https:// instead.")
                 }
         },
     )
@@ -43,7 +43,7 @@ internal fun OkHttpClient.forHomeServer(server: HttpUrl): OkHttpClient = newBuil
     }
     .build()
 
-internal fun HttpUrl.isSameServer(other: HttpUrl): Boolean =
+fun HttpUrl.isSameServer(other: HttpUrl): Boolean =
     scheme == other.scheme && host == other.host && port == other.port
 
 private fun HttpUrl.hostHeader(): String {

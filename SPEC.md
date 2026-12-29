@@ -282,6 +282,7 @@ capsa/
 │   └── rankings/            # Personal ratings, tier lists, reading stats, tracker sync UI
 ├── source/
 │   ├── local/               # SAF folder scanner, EPUB/ComicInfo.xml metadata extractor
+│   ├── server/              # Capsa Server client, and the rules for reaching a server at home
 │   ├── opds/                # OPDS 1.2 & 2.0 parser/client
 │   ├── plugins/             # Sandboxed QuickJS runtime + JS plugin contract & loader
 │   └── trackers/            # AniList, Hardcover, MAL, Open Library, CSV/XML importers

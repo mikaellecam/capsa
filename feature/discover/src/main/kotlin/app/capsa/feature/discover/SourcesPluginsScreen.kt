@@ -51,6 +51,7 @@ fun SourcesPluginsScreen(
     repository: CapsaRepository,
     onBack: () -> Unit,
     onOpenServers: () -> Unit,
+    onOpenCapsaServer: () -> Unit,
     startOnSearchSites: Boolean = false,
 ) {
     val firstStep = if (startOnSearchSites) SourceStep.SEARCH_SITES else SourceStep.PICKER
@@ -98,6 +99,7 @@ fun SourcesPluginsScreen(
                     viewModel = viewModel,
                     onOpenSearchSites = { step = SourceStep.SEARCH_SITES },
                     onOpenServers = onOpenServers,
+                    onOpenCapsaServer = onOpenCapsaServer,
                 )
                 SourceTypeRow(
                     icon = Icons.Rounded.Extension,
@@ -121,6 +123,7 @@ fun SourcesPluginsScreen(
 internal fun SourcesPluginsTopHeader(
     title: String,
     onBack: () -> Unit,
+    actions: @Composable () -> Unit = {},
 ) {
     val colors = LocalCapsaColors.current
 
@@ -151,6 +154,8 @@ internal fun SourcesPluginsTopHeader(
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        actions()
     }
 }

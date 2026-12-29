@@ -25,6 +25,7 @@ detekt {
             "core/database/src",
             "core/designsystem/src",
             "source/local/src",
+            "source/server/src",
             "feature/library/src",
             "feature/reader-book/src",
             "feature/reader-image/src",

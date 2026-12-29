@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ internal fun SourceConnections(
     viewModel: SourcesPluginsViewModel,
     onOpenSearchSites: () -> Unit,
     onOpenServers: () -> Unit,
+    onOpenCapsaServer: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -89,8 +91,14 @@ internal fun SourceConnections(
         onClick = onOpenSearchSites,
     )
     SourceTypeRow(
+        icon = Icons.Rounded.Home,
+        title = "Capsa Server",
+        subtitle = uiState.capsaServer?.let { "Connected as ${it.accountName}" } ?: "Connect your own server",
+        onClick = onOpenCapsaServer,
+    )
+    SourceTypeRow(
         icon = Icons.Rounded.Dns,
-        title = if (showComics) "Your server" else "Libraries and servers",
+        title = if (showComics) "Other servers" else "Libraries and servers",
         subtitle = if (showComics) {
             "Komga, Kavita or any other OPDS server"
         } else {

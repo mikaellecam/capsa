@@ -1,6 +1,6 @@
 # Capsa Server — Specification
 
-> **Status:** the scan, the catalog, pairing, covers, pages and downloads are built. Capsa cannot connect yet, and nothing is synced.
+> **Status:** the scan, the catalog, pairing, covers, pages and downloads are built. Capsa can connect and browse. It cannot read from the server yet, and nothing is synced.
 > **Scope:** the server, its API, the sync rules, and what Capsa for Android must change to use them. The web dashboard and desktop app are only outlined.
 
 ## 1. Purpose
@@ -308,7 +308,7 @@ Page and cover addresses change when their content does, so devices can cache th
 - **Tokens:** each device has its own random 256-bit token. The server stores only its hash, and Capsa keeps it encrypted with the Android Keystore, as it does for OPDS logins.
 - **Dashboard:** password login first, then OpenID Connect.
 - **OPDS and KOReader** use separate passwords, because KOReader sends an MD5 of its password.
-- **Connection:** HTTPS, or `http://` on the user's own network only. These are the rules Capsa already applies to OPDS servers.
+- **Connection:** HTTPS, or `http://` on the user's own network only. These are the rules Capsa already applies to OPDS servers. An address typed without `http://` or `https://` means a server at home, on port 7272.
 - **Uploads** go through the same checks as Capsa's Pre-Import Security Gate: real file type, path traversal, archive size and count limits.
 - **Capsa does not trust the server.** Downloaded files pass through `PreImportSecurityGate` as usual. Each streamed page must be a real image, by magic bytes, and within the pixel limit before it is decoded.
 - Paths from requests are never used on disk: files are looked up by id. Pairing and login attempts are limited.
@@ -349,7 +349,8 @@ Useful even without a server.
 
 - [x] Scan, covers, page streaming, downloads, pairing
 - [ ] `PUT /files/{id}/parts`, `POST /titles/{id}/add`, a Docker image, and a test with a real CBR
-- [ ] Capsa: connect, browse, add, stream, keep on this device
+- [x] Capsa: connect and browse
+- [ ] Capsa: stream, add, keep on this device
 - [ ] Sync limited to titles on the server, using the final `/sync` request: what the server creates comes down, `position` and `progress` go both ways
 
 **Done when** a series that exists only on the server can be read on the phone, away from home and back, and resumes on the right page.
